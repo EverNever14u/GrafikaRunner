@@ -18,8 +18,11 @@ EditorBuildSettings:
     path: Assets/Scenes/Game.unity
     guid: 6767fb308d43b23449247edd9e28f35e
   - enabled: 1
-    path: Assets/Scenes/TestScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/EndGame.unity
+    guid: f16d6b460b159d146bfa90b89b4f8be8
+  - enabled: 1
+    path: Assets/Scenes/GameWon.unity
+    guid: a67daaac589f98a40ade3f21daf85917
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

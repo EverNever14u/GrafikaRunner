@@ -45,4 +45,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   rock: {fileID: 555869823402493543, guid: e09c4479d9112fb45a5928b1d10c9227, type: 3}
-  spawnTime: 2
+  rock2: {fileID: 555869823402493543, guid: bd49c6ea57a13de45beed2a275e2861b, type: 3}
+  tallRock: {fileID: 2124381610344938175, guid: 603a364a61577b145bb4dfd6bf687cad, type: 3}
+  spawnTimeRock: 2.5
+  spawnTimeRock2: 3
+  spawnTimeTallRock: 3.5
