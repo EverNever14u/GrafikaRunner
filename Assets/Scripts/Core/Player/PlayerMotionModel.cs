@@ -4,12 +4,13 @@ using ToTheStars.Core.Terrain;
 namespace ToTheStars.Core.Player
 {
     /// <summary>
-    /// Deterministyczny model ruchu gracza po profilu terenu (bez fizyki Unity).
+    /// Deterministyczny model ruchu statku po terenie 2D (bez fizyki Unity).
     /// <list type="bullet">
-    /// <item>Na ziemi: przyspieszenie wzdłuż zbocza a = −g·sinθ − drag·v (docisk zwiększa g).</item>
-    /// <item>Oderwanie: <see cref="LaunchRule"/>.</item>
-    /// <item>W powietrzu: rzut ukośny; przy lądowaniu prędkość rzutowana na zbocze.</item>
-    /// <item>Zawsze do przodu: prędkość postępowa ≥ minForwardSpeed.</item>
+    /// <item>Wzdłuż trasy: przyspieszenie z wymiennej strategii <see cref="IBoostModel"/> − opór liniowy i kwadratowy.</item>
+    /// <item>W bok: bezwładność (przyspieszenie od skrętu, wygaszanie), słabe spychanie przez boczne nachylenie.</item>
+    /// <item>Oderwanie: <see cref="LaunchRule"/> na prędkości pionowej wynikającej z gradientu (∂h/∂z·vz + ∂h/∂x·vx).</item>
+    /// <item>W powietrzu: rzut ukośny, słabszy skręt; lądowanie = rzut prędkości na płaszczyznę styczną.</item>
+    /// <item>Zawsze do przodu: prędkość postępowa ≥ minForwardSpeed; |x| ≤ trackHalfWidth.</item>
     /// </list>
     /// Duże kroki są dzielone na stałe podkroki, więc wynik nie zależy od FPS.
     /// </summary>
@@ -19,17 +20,13 @@ namespace ToTheStars.Core.Player
 
         readonly ITerrainField field;
         readonly MotionSettings settings;
+        readonly IBoostModel boost;
 
-        public PlayerMotionModel(ITerrainField field, MotionSettings settings)
+        public PlayerMotionModel(ITerrainField field, MotionSettings settings, IBoostModel boost)
         {
             this.field = field ?? throw new ArgumentNullException(nameof(field));
             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        }
-
-        /// <summary>Wygoda dla torów 1D (testy): profil h(z) owinięty w pole niezależne od x.</summary>
-        public PlayerMotionModel(IHeightProfile profile, MotionSettings settings)
-            : this(profile == null ? null : new ProfileField(profile, settings?.trackHalfWidth ?? 0f), settings)
-        {
+            this.boost = boost ?? throw new ArgumentNullException(nameof(boost));
         }
 
         public PlayerState CreateStartState(float z)
@@ -53,50 +50,89 @@ namespace ToTheStars.Core.Player
 
         PlayerState GroundStep(PlayerState s, PlayerInput input, float dt)
         {
-            float g = Gravity(input);
-            float slope0 = field.Sample(s.X, s.Z).DhDz;
-            Direction(slope0, out float cos0, out float sin0);
+            var ground0 = field.Sample(s.X, s.Z);
+            Direction(ground0.DhDz, out float cos0, out float sin0);
 
-            float speed = s.Speed;
-            speed += (-g * sin0 - settings.linearDrag * speed) * dt;
-            speed = ClampSpeed(speed, cos0);
+            // prędkość wzdłuż zbocza (w kierunku jazdy)
+            float speed = s.VZ / cos0;
+            var context = new BoostContext(sin0, speed, settings.gravity, input, airborne: false);
+            float acceleration = boost.Acceleration(context, dt)
+                                 - settings.linearDrag * speed
+                                 - settings.quadraticDrag * speed * speed;
+            speed = ClampSpeed(speed + acceleration * dt, cos0);
 
             float vz = speed * cos0;
+            float vx = Lateral(s.VX, input, ground0.DhDx, airborne: false, dt);
             float z1 = s.Z + vz * dt;
-            float x1 = Lateral(s.X, input, dt);
+            float x1 = ClampToTrack(s.X + vx * dt, ref vx);
 
             var ground1 = field.Sample(x1, z1);
-            float slope1 = ground1.DhDz;
-            Direction(slope1, out float cos1, out float sin1);
-            float vyFollowing = speed * sin1;
+            Direction(ground1.DhDz, out float cos1, out _);
+            float vz1 = speed * cos1;
+            float vyFollowing = vz1 * ground1.DhDz + vx * ground1.DhDx;
 
             float required = LaunchRule.RequiredVerticalAcceleration(s.VY, vyFollowing, dt);
-            if (LaunchRule.ShouldLaunch(required, g))
+            if (LaunchRule.ShouldLaunch(required, Gravity(input)))
             {
-                // ziemia ucieka spod gracza — kontynuujemy lot z dotychczasową prędkością pionową
-                var flying = new PlayerState(s.X, s.Y, s.Z, vz, s.VY, true);
+                // ziemia ucieka spod statku — kontynuujemy lot z dotychczasową prędkością pionową
+                var flying = new PlayerState(s.X, s.Y, s.Z, vz, s.VY, true, vx);
                 return AirStep(flying, input, dt);
             }
 
-            return new PlayerState(x1, ground1.Height, z1, speed * cos1, vyFollowing, false);
+            return new PlayerState(x1, ground1.Height, z1, vz1, vyFollowing, false, vx);
         }
 
         PlayerState AirStep(PlayerState s, PlayerInput input, float dt)
         {
+            // dokładny rzut w obrębie podkroku (nie półjawny Euler, który „spada” 2× szybciej w pierwszym kroku
+            // i kłóciłby się z regułą oderwania — statek lądowałby w tym samym podkroku, w którym się oderwał)
             float g = Gravity(input);
+            float y = s.Y + s.VY * dt - 0.5f * g * dt * dt;
             float vy = s.VY - g * dt;
             float vz = Math.Min(Math.Max(s.VZ, settings.minForwardSpeed), settings.maxSpeed);
+            float vx = Lateral(s.VX, input, 0f, airborne: true, dt);
             float z = s.Z + vz * dt;
-            float y = s.Y + vy * dt;
-            float x = Lateral(s.X, input, dt);
+            float x = ClampToTrack(s.X + vx * dt, ref vx);
 
             var ground = field.Sample(x, z);
-            if (y > ground.Height) return new PlayerState(x, y, z, vz, vy, true);
+            if (y > ground.Height) return new PlayerState(x, y, z, vz, vy, true, vx);
 
-            // lądowanie: zachowujemy tylko składową prędkości styczną do zbocza
-            Direction(ground.DhDz, out float cos, out float sin);
-            float speed = ClampSpeed(vz * cos + vy * sin, cos);
-            return new PlayerState(x, ground.Height, z, speed * cos, speed * sin, false);
+            // lądowanie: zostaje tylko składowa prędkości styczna do terenu
+            float nx = -ground.DhDx, nz = -ground.DhDz;
+            float inv = 1f / (float)Math.Sqrt(nx * nx + 1f + nz * nz);
+            nx *= inv; float ny = inv; nz *= inv;
+            float dot = vx * nx + vy * ny + vz * nz;
+            float tx = vx - dot * nx;
+            float tz = vz - dot * nz;
+
+            Direction(ground.DhDz, out float cos, out _);
+            float speed = ClampSpeed(tz / cos, cos);
+            float landedVz = speed * cos;
+            float landedVx = Math.Min(Math.Max(tx, -settings.maxLateralSpeed), settings.maxLateralSpeed);
+            float landedVy = landedVz * ground.DhDz + landedVx * ground.DhDx;
+            return new PlayerState(x, ground.Height, z, landedVz, landedVy, false, landedVx);
+        }
+
+        float Lateral(float vx, PlayerInput input, float slopeX, bool airborne, float dt)
+        {
+            float steer = Math.Min(Math.Max(input.Horizontal, -1f), 1f);
+            float acceleration = steer * settings.lateralAcceleration * (airborne ? settings.airControl : 1f);
+            if (!airborne)
+            {
+                float sinX = slopeX / (float)Math.Sqrt(1f + slopeX * slopeX);
+                acceleration -= settings.lateralSlopeInfluence * settings.gravity * sinX;
+            }
+
+            vx += (acceleration - settings.lateralDamping * vx) * dt;
+            return Math.Min(Math.Max(vx, -settings.maxLateralSpeed), settings.maxLateralSpeed);
+        }
+
+        float ClampToTrack(float x, ref float vx)
+        {
+            float hw = settings.trackHalfWidth;
+            if (x > hw) { if (vx > 0f) vx = 0f; return hw; }
+            if (x < -hw) { if (vx < 0f) vx = 0f; return -hw; }
+            return x;
         }
 
         float Gravity(PlayerInput input) =>
@@ -106,13 +142,6 @@ namespace ToTheStars.Core.Player
         {
             float minAlongSlope = settings.minForwardSpeed / cos;
             return Math.Min(Math.Max(speed, minAlongSlope), settings.maxSpeed);
-        }
-
-        float Lateral(float x, PlayerInput input, float dt)
-        {
-            float dir = Math.Min(Math.Max(input.Horizontal, -1f), 1f);
-            float hw = settings.trackHalfWidth;
-            return Math.Min(Math.Max(x + dir * settings.lateralSpeed * dt, -hw), hw);
         }
 
         static void Direction(float slope, out float cos, out float sin)

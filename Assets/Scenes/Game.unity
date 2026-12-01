@@ -340,11 +340,20 @@ MonoBehaviour:
     gravity: 20
     diveGravityMultiplier: 2.5
     linearDrag: 0.02
-    startSpeed: 10
-    minForwardSpeed: 4
-    maxSpeed: 100
-    lateralSpeed: 18
+    quadraticDrag: 0.0015
+    startSpeed: 12
+    minForwardSpeed: 6
+    maxSpeed: 120
+    lateralAcceleration: 60
+    lateralDamping: 4
+    maxLateralSpeed: 16
+    lateralSlopeInfluence: 0.3
+    airControl: 0.5
     trackHalfWidth: 36
+  boostType: 0
+  boost:
+    uphillBoost: 1.4
+    downhillFactor: 0.6
   startZ: 5
   edgeMargin: 1
   rotationSharpness: 12
@@ -825,13 +834,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.CameraRig.CameraFollow
   target: {fileID: 599265057}
   terrain: {fileID: 2109494272}
-  distance: 11
-  height: 4.5
-  lookAhead: 8
-  lookHeight: 1
-  lateralFollow: 0.85
-  smoothTime: 0.2
-  minClearance: 1.5
+  settings:
+    baseDistance: 11
+    distancePerSpeed: 0.08
+    maxDistance: 16
+    baseHeight: 4.5
+    heightPerSpeed: 0.02
+    maxHeight: 6
+    lateralFollow: 0.9
+    positionSmoothTime: 0.25
+    lookAhead: 8
+    lookHeight: 1
+    lookSmoothTime: 0.15
+    baseFov: 60
+    fovPerSpeed: 0.25
+    maxFov: 80
+    speedSmoothTime: 0.5
+    minClearance: 1.5
 --- !u!1 &1213415701
 GameObject:
   m_ObjectHideFlags: 0

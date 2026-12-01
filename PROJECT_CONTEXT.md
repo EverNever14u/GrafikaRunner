@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–3b ukończone. Następny: **Etap 4 — Ruch v2 (boost i fizyka 2D) + płynna kamera**.
+> statek kosmiczny, boost na podjazdach). Etapy 0–4 ukończone. Następny: **Etap 5 — Statek kosmiczny**.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
 
@@ -280,7 +280,27 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
     budżet czasu generowania pola i chunka.
 - ✅ Kamień milowy: teren wygląda naturalnie; zmiana szerokości toru to zmiana jednej liczby w Inspectorze.
 
-### Etap 4 — Ruch v2: boost i fizyka 2D + płynna kamera (TDD)
+### Etap 4 — Ruch v2: boost i fizyka 2D + płynna kamera (TDD) ✅
+**Zrobione:**
+- [x] `IBoostModel` + `BoostContext` (nachylenie, prędkość, grawitacja, wejście, lot) — strategia wstrzykiwana do modelu;
+      `ContinuousSlopeBoost` (podjazd `+1.4·g·sinθ`, zjazd `+0.6·g·|sinθ|`, w powietrzu 0), `RealisticSlope` (`−g·sinθ`, punkt odniesienia),
+      `BoostType` + `BoostFactory` → wybór w Inspectorze `PlayerController`. Nowa strategia = nowa klasa + wpis w enumie.
+- [x] `PlayerMotionModel` v2 na `ITerrainField`: opór liniowy + **kwadratowy** (prędkość graniczna), docisk działa w powietrzu
+      i na regułę oderwania (nie na boost), **bezwładność boczna** (przyspieszenie 60 m/s², wygaszanie 4/s, maks. 16 m/s),
+      słabe spychanie przez boczne nachylenie (30% g), słabszy skręt w powietrzu (50%), oderwanie z gradientu 2D,
+      lądowanie = rzut prędkości na płaszczyznę styczną, krawędź toru zatrzymuje ruch boczny.
+- [x] Poprawka fizyki: lot liczony dokładnym wzorem rzutu w podkroku (`y += vy·dt − ½g·dt²`). Półjawny Euler „spadał” 2× szybciej
+      w pierwszym podkroku i statek lądował w tym samym podkroku, w którym się oderwał (wykryte testem docisku na grzbiecie).
+- [x] `PlayerState` z `VX`; obrót statku wg pełnego wektora prędkości (odchyla się przy skręcie).
+- [x] `Core/CameraRig/CameraRigModel`: krytycznie tłumiona sprężyna dla x/y i punktu patrzenia (prędkość kamery ciągła → brak
+      szarpnięć), sztywne z, dystans / wysokość / FOV rosną płynnie z prędkością (z limitami), twarde „nigdy pod terenem”.
+      `CameraFollow` = Humble Object (podaje pozycję i prędkość gracza, ustawia transform i FOV).
+- [x] Scena: zresetowane zapisane ustawienia `PlayerController` (scena znowu trzymała stare wartości) i nowe ustawienia kamery.
+- Testy: 107 EditMode (+`BoostModelTests`, przepisane `PlayerMotionModelTests`, +`CameraRigModelTests`) + 12 PlayMode (+`CameraFollowTests`).
+- Do balansu (Etap 10): asymetryczny boost sprawia, że **każda** nierówność (także drobny szum) lekko przyspiesza — do obserwacji;
+  w razie potrzeby próg nachylenia, poniżej którego boost nie działa.
+
+**Pierwotny plan:**
 - **Kamera** (uwaga 4.3/2): `CameraRigModel` w `Core` (sprężyna krytycznie tłumiona, wygładzony punkt patrzenia, dystans/FOV od prędkości,
   mocniejsze podążanie w bok); `CameraFollow` tylko ustawia transform. Testy: brak skoków po puszczeniu skrętu, ciągłość prędkości kamery.
 - Najpierw zmiana testów (boost, opór kwadratowy, boczne nachylenie, bezwładność boczna), potem model.

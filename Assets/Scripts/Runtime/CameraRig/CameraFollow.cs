@@ -1,59 +1,90 @@
+using ToTheStars.Core.CameraRig;
+using ToTheStars.Runtime.Player;
 using ToTheStars.Runtime.Terrain;
 using UnityEngine;
 
 namespace ToTheStars.Runtime.CameraRig
 {
     /// <summary>
-    /// Kamera zza pleców gracza. Oś Z śledzona sztywno (brak „odjeżdżania” przy dużej prędkości),
-    /// X i Y wygładzane. Kamera nigdy nie schodzi pod teren (wydma za graczem).
+    /// Humble Object: logika kamery jest w <see cref="CameraRigModel"/> (sprężyna, zoom i FOV od prędkości).
+    /// Ten komponent tylko podaje pozycję i prędkość gracza oraz ustawia transform i FOV kamery.
     /// </summary>
+    [RequireComponent(typeof(Camera))]
     public class CameraFollow : MonoBehaviour
     {
         [SerializeField] Transform target;
         [SerializeField] TerrainGenerator terrain;
-        [SerializeField] float distance = 11f;
-        [SerializeField] float height = 4.5f;
-        [SerializeField] float lookAhead = 8f;
-        [SerializeField] float lookHeight = 1f;
-        [Range(0f, 1f)]
-        [SerializeField] float lateralFollow = 0.85f;
-        [SerializeField] float smoothTime = 0.2f;
-        [SerializeField] float minClearance = 1.5f;
+        [SerializeField] CameraRigSettings settings = new CameraRigSettings();
 
-        Vector3 velocity;
+        CameraRigModel rig;
+        Camera cam;
+        PlayerController player;
+        Vector3 lastTargetPosition;
+        bool initialized;
 
-        public void SetTarget(Transform t) => target = t;
+        public CameraRigModel Rig => rig;
+
+        public void SetTarget(Transform t)
+        {
+            target = t;
+            initialized = false;
+        }
+
+        void Awake()
+        {
+            cam = GetComponent<Camera>();
+            rig = new CameraRigModel(settings);
+        }
+
+        System.Func<float, float, float> ground;
 
         void Start()
         {
             if (terrain == null) terrain = FindFirstObjectByType<TerrainGenerator>();
-            if (target != null) transform.position = Desired();
+            if (terrain == null) return;
+            terrain.Generated += OnTerrainGenerated;
+            ground = terrain.Surface != null ? terrain.Surface.Height : null;
+        }
+
+        void OnDestroy()
+        {
+            if (terrain != null) terrain.Generated -= OnTerrainGenerated;
+        }
+
+        void OnTerrainGenerated(TerrainGenerator generator)
+        {
+            ground = generator.Surface.Height;
+            initialized = false;
         }
 
         void LateUpdate()
         {
             if (target == null) return;
+            if (player == null || player.transform != target) player = target.GetComponent<PlayerController>();
 
-            Vector3 desired = Desired();
-            Vector3 current = transform.position;
-            float x = Mathf.SmoothDamp(current.x, desired.x, ref velocity.x, smoothTime);
-            float y = Mathf.SmoothDamp(current.y, desired.y, ref velocity.y, smoothTime);
-            transform.position = new Vector3(x, y, desired.z);
+            float dt = Time.deltaTime;
+            float speed = TargetSpeed(dt);
 
-            Vector3 lookPoint = target.position + Vector3.forward * lookAhead + Vector3.up * lookHeight;
-            transform.rotation = Quaternion.LookRotation(lookPoint - transform.position, Vector3.up);
+            if (!initialized)
+            {
+                rig.Reset(target.position, speed, ground);
+                initialized = true;
+            }
+            else
+            {
+                rig.Step(target.position, speed, dt, ground);
+            }
+
+            transform.SetPositionAndRotation(rig.Position, rig.Rotation);
+            cam.fieldOfView = rig.Fov;
+            lastTargetPosition = target.position;
         }
 
-        Vector3 Desired()
+        float TargetSpeed(float dt)
         {
-            Vector3 t = target.position;
-            var desired = new Vector3(t.x * lateralFollow, t.y + height, t.z - distance);
-            if (terrain != null && terrain.Surface != null)
-            {
-                float ground = terrain.Surface.Height(desired.x, desired.z);
-                desired.y = Mathf.Max(desired.y, ground + minClearance);
-            }
-            return desired;
+            if (player != null && player.IsReady) return player.State.Speed;
+            if (!initialized || dt <= 0f) return 0f;
+            return (target.position - lastTargetPosition).magnitude / dt;
         }
     }
 }

@@ -36,4 +36,17 @@ namespace ToTheStars.Tests.EditMode.Player
         public float Slope(float z) => z > 0f && z < end ? slope : 0f;
         public float SecondDerivative(float z) => 0f;
     }
+
+    /// <summary>Płaszczyzna h = sx·x + sz·z — m.in. zbocze opadające w bok.</summary>
+    internal class TiltedField : ITerrainField
+    {
+        readonly float sx, sz;
+        public TiltedField(float sx, float sz, float trackHalfWidth = 36f)
+        {
+            this.sx = sx; this.sz = sz; TrackHalfWidth = trackHalfWidth;
+        }
+        public float TrackHalfWidth { get; }
+        public float Height(float x, float z) => sx * x + sz * z;
+        public TerrainSample Sample(float x, float z) => new TerrainSample(Height(x, z), sx, sz);
+    }
 }

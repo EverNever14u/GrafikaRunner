@@ -13,6 +13,9 @@ namespace ToTheStars.Runtime.Player
     {
         [SerializeField] TerrainGenerator terrain;
         [SerializeField] MotionSettings motion = new MotionSettings();
+        [Tooltip("Strategia boostu — wymienna bez zmian w modelu ruchu.")]
+        [SerializeField] BoostType boostType = BoostType.Continuous;
+        [SerializeField] BoostSettings boost = new BoostSettings();
         [SerializeField] float startZ = 5f;
         [Tooltip("Odstęp od krawędzi pasa trasy, żeby model gracza nie wjeżdżał w skarpę.")]
         [SerializeField] float edgeMargin = 1f;
@@ -41,7 +44,7 @@ namespace ToTheStars.Runtime.Player
         {
             var settings = motion.Clone();
             settings.trackHalfWidth = Mathf.Max(0f, terrain.Surface.TrackHalfWidth - edgeMargin);
-            model = new PlayerMotionModel(terrain.Field, settings);
+            model = new PlayerMotionModel(terrain.Field, settings, BoostFactory.Create(boostType, boost));
             state = previous = model.CreateStartState(startZ);
             ApplyTransform(1f, snapRotation: true);
         }
@@ -86,7 +89,7 @@ namespace ToTheStars.Runtime.Player
             var to = new Vector3(state.X, state.Y, state.Z);
             transform.position = Vector3.Lerp(from, to, alpha);
 
-            var velocity = new Vector3(0f, state.VY, state.VZ);
+            var velocity = new Vector3(state.VX, state.VY, state.VZ);
             if (velocity.sqrMagnitude < 1e-6f) return;
             var target = Quaternion.LookRotation(velocity, Vector3.up);
             transform.rotation = snapRotation
