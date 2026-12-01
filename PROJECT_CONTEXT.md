@@ -1,206 +1,275 @@
 # To The Stars — kontekst projektu i plan działania
 
-> Status: **Etap 1 ukończony** (teren low poly z testami). Następny: **Etap 2 — Ruch gracza**.
+> Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
+> statek kosmiczny, boost na podjazdach). Etapy 0–2 (v1) ukończone, decyzje v2 podjęte. Następny: **Etap 3 — Teren 2D**.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
 
 ---
 
-## 1. Wizja gry
+## 1. Wizja gry (v2)
 
-**To The Stars** — żyjemy na pustynnej planecie i chcemy z niej uciec do gwiazd.
+**To The Stars** — sci-fi. Żyjemy na pustynnej planecie i chcemy z niej uciec do gwiazd.
 
-- Styl graficzny: **low poly** (płaskie cieniowanie, ograniczona paleta: piaski, pomarańcze, fiolety nieba).
-- Rozgrywka: gracz **ślizga się po wydmach i podskakuje** na ich grzbietach, nabierając prędkości.
-- Cel: dotrzeć do **wielkiej góry (rampy) na końcu trasy** i wybić się z niej z prędkością
+- Styl graficzny: **low poly sci-fi** (płaskie cieniowanie, piaski + chłodne akcenty statku, obce niebo).
+- Gracz steruje **ścigaczem / statkiem kosmicznym** unoszącym się tuż nad piaskiem (hover).
+- Teren: **szeroki tor** (~3× szerszy niż w v1) pełen **nieregularnych wydm**:
+  - **pojedyncze wydmy** — można je **ominąć** albo **wjechać i z nich wyskoczyć**,
+  - **wydmy grzbietowe** przecinające cały tor — **nie da się ich ominąć**, trzeba je pokonać.
+- **Boost na podjazdach** — wjazd pod górę *przyspiesza* statek (nierealistyczne, ale pasuje do sci-fi
+  i daje dynamiczną grę: wydmy są źródłem prędkości, a nie przeszkodą).
+- Cel: dotrzeć do **wielkiej góry na końcu trasy** i wybić się z niej z prędkością
   wystarczającą do **opuszczenia atmosfery**.
-- Przeszkody: na start **zwykłe skały** do omijania (później: inne typy przeszkód).
+- Przeszkody: na start **zwykłe skały** — uderzenie = koniec gry.
 
 ### Główna pętla rozgrywki
-1. Start na pustyni → gracz rusza w przód.
-2. Na zjazdach z wydm „dociska” (przyspiesza), na podjazdach „puszcza” i wybija się z grzbietu.
-3. Omija skały (ruch na boki / skok). **Uderzenie w skałę = koniec gry.**
-4. Dojeżdża do wielkiej góry:
+1. Start na pustyni → statek rusza w przód.
+2. Gracz **wybiera linię jazdy**: szuka podjazdów (boost), omija lub wykorzystuje pojedyncze wydmy, pokonuje grzbiety.
+3. Na grzbietach wyskakuje w powietrze; dobre lądowanie (na zjeździe) zachowuje pęd, złe go zabiera.
+4. Omija skały. **Uderzenie w skałę = koniec gry.**
+5. Wielka góra:
    - prędkość ≥ **prędkość ucieczki** → sekwencja startu w kosmos → **wygrana** (`GameWon`),
    - prędkość za mała → **przegrana** (`EndGame`).
 
 ### Zasady ruchu
-- **Tylko do przodu** — gracz nigdy nie cofa się w osi Z (prędkość postępowa ma dolny próg > 0).
-- **Ograniczony ruch prawo/lewo** — pozycja X zawężona do pasa trasy (`[-halfWidth, +halfWidth]`).
+- **Tylko do przodu** — prędkość postępowa ma dolny próg > 0, nie da się zawrócić.
+- **Ruch na boki** w szerokim pasie (±36 m), z lekką bezwładnością (statek, nie wagonik na szynach).
+- **Boost**: podjazd → przyspieszenie; zjazd → również przyspieszenie (grawitacja), ale słabsze; lot → brak boostu.
+- **Docisk** (Spacja/LPM): przykleja statek do terenu (nie wyskakuje na grzbiecie → dłużej zbiera boost) i przyspiesza opadanie w powietrzu.
 
 ---
 
-## 2. Ocena pomysłu
+## 2. Ocena zmian v2 — czy da się to zrobić?
 
-**Czy da się to zrobić? Tak.** Mechanika „ślizgu po pagórkach z budowaniem pędu” to sprawdzony,
-prosty do zrozumienia gatunek, a ucieczka z planety daje mu czytelny, własny cel i klimat.
-Zakres jest realny dla projektu zaliczeniowego, o ile trzymamy się kilku zasad opisanych niżej.
+**Tak.** Architektura z etapów 0–2 (logika w czystym C#, Humble Object, analityczny teren zamiast fizyki Unity)
+przenosi się na nową wizję. Największa zmiana to przejście terenu z **1D `h(z)`** na **2D `h(x, z)`** — od tego
+zależy możliwość omijania wydm i wszystko, co z tego wynika.
 
-**Mocne strony**
-- Jedna, czytelna mechanika (pęd) + jasny cel (prędkość na szczycie góry).
-- Low poly jest tani w produkcji — geometrię można generować proceduralnie, bez modelowania.
-- Logika ruchu jest w dużej mierze **matematyką**, więc świetnie nadaje się do testów jednostkowych.
+| Uwaga | Wykonalność | Co się zmienia |
+|---|---|---|
+| 3× szerszy tor | Łatwe | Parametry: `trackHalfWidth` 12 → 36 m, szybszy i bezwładny ruch boczny, kamera mocniej podąża w bok (i oddala się z prędkością), siatka szersza (więcej wierzchołków). |
+| Nieregularne wydmy (omijalne i nieomijalne) | Średnie — **największa praca** | Nowy generator terenu 2D: osobne „obiekty-wydmy” rozmieszczane z seeda + łagodny szum. Fizyka musi uwzględniać nachylenie **w bok** (zbocze wydmy). |
+| Statek kosmiczny zamiast sanek | Łatwe–średnie | Nowy model low poly, unoszenie nad terenem, przechył przy skręcie. Logika ruchu bez zmian. |
+| Boost na podjazdach | Łatwe w kodzie, **trudne w balansie** | Zmiana znaku jednego członu w modelu ruchu + opór kwadratowy (prędkość graniczna), żeby prędkość nie rosła w nieskończoność. |
+
+### Fajna synergia (warto wykorzystać)
+Prawdziwe wydmy są **asymetryczne**: od strony wiatru mają **łagodny, długi stok**, a od zawietrznej — **stromy uskok**.
+Jeśli wiatr „wieje” wzdłuż trasy, to gracz **wjeżdża łagodnym stokiem (boost)** i **wylatuje ze stromej krawędzi** —
+naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczyć z wydmy”.
 
 ---
 
 ## 3. Potencjalne problemy i jak je rozwiązać
 
-| # | Problem | Ryzyko | Proponowane rozwiązanie |
+| # | Problem | Ryzyko | Rozwiązanie |
 |---|---|---|---|
-| 1 | **Fizyka Rigidbody na MeshColliderze wydm** — drgania, „podbijanie” na krawędziach trójkątów low poly, gubienie kontaktu, zależność od FPS | Wysokie | Własny model ruchu oparty o **analityczną funkcję wysokości terenu `h(z)`** (nie o kolizje z siatką). Rigidbody tylko kinematyczny / do triggerów przeszkód. |
-| 2a | **Cofanie się na stromym podjeździe** — przy małej prędkości grawitacja zatrzymałaby/cofnęła gracza | Średnie | Dolny próg prędkości postępowej `minForwardSpeed` w `PlayerMotionModel` (testowany). |
-| 2 | **Odrywanie się od grzbietu wydmy** (kiedy „wylatujemy”?) | Średnie | Warunek fizyczny: gracz odrywa się, gdy wymagana siła dośrodkowa `v²·κ` przekracza `g·cosθ` (κ — krzywizna terenu). Czysta funkcja → testowalna. |
-| 3 | **Balans przy losowej trasie** — prędkość ucieczki za łatwa/za trudna zależnie od seeda | Średnie | Parametry w `ScriptableObject` (`GameTuning`). Generator ogranicza amplitudy wydm, by każdy seed był przejezdny; testy na wielu seedach sprawdzają, że dobra gra osiąga próg, a gra bez docisku — nie. |
-| 4 | **TDD w Unity** — MonoBehaviour trudno testować jednostkowo | Średnie | Wzorzec **Humble Object**: cała logika w czystych klasach C#, MonoBehaviour tylko przekazuje wejście i ustawia `transform`. |
-| 5 | **Assembly definitions** — testy nie widzą kodu z `Assembly-CSharp` | Pewne | Utworzyć `ToTheStars.Core.asmdef`, `ToTheStars.Runtime.asmdef` i asmdefy testów (EditMode/PlayMode). |
-| 6 | **Płaskie cieniowanie low poly** | Niskie | Siatka bez współdzielonych wierzchołków (osobne normalne na trójkąt) albo shader z normalnymi z `ddx/ddy`. |
-| 7 | **Długa trasa = duża siatka** | Niskie | Generowanie terenu w **chunkach** (np. co 50 m), recykling chunków za graczem. |
-| 8 | **Kolejność scen wpisana na sztywno** (`LoadScene(4)`) | Średnie | Przejścia po nazwach scen / enum + jedna klasa `SceneLoader`. |
-| 9 | **Dwa systemy wejścia** (stary `Input` + zainstalowany Input System) | Niskie | Zdecydować na jeden — rekomendacja: **Input System** (asset `InputSystem_Actions` już jest). Wejście opakowane interfejsem `IPlayerInput`, by dało się je mockować w testach. |
-| 10 | **Losowość** przeszkód utrudnia testy | Niskie | `System.Random` z ziarnem (seed) wstrzykiwany do generatorów → deterministyczne testy. |
-| 11 | **Frame-rate dependence** | Średnie | Symulacja ruchu w `FixedUpdate` ze stałym `dt`; model przyjmuje `dt` jako parametr. |
+| 1 | Fizyka Rigidbody na MeshColliderze (drgania, zależność od FPS) | Wysokie | ✅ Rozwiązane w v1: własny model ruchu na analitycznej funkcji terenu. W v2 to samo, tylko `h(x, z)` + gradient. |
+| 2 | **Fizyka 2D na zboczach bocznych** — statek zsuwa się z boku wydmy, sterowanie może być „pływające” | Średnie | Parametr `lateralSlopeInfluence` (jak mocno boczne nachylenie spycha statek) + `lateralGrip` (stabilizatory hover). Testy jednostkowe na sztucznych polach terenu. |
+| 3 | **Ucieczka prędkości przy boost** — każdy podjazd i zjazd przyspiesza → prędkość rośnie bez końca | Wysokie | **Opór kwadratowy** `drag·v²` → naturalna prędkość graniczna zależna od tego, ile czasu spędzasz na stokach. Do tego `maxSpeed`. Testy: zbieżność do prędkości granicznej. |
+| 4 | **Balans losowej trasy** — różne seedy = różna liczba podjazdów = różna trudność ucieczki | Średnie | Generator pilnuje „budżetu wydm” na odcinek (podobna suma podjazdów dla każdego seeda). Testy z **botami**: bot „dobry” (szuka podjazdów) osiąga prędkość ucieczki na N seedach, bot „bierny” — nie. |
+| 5 | **Gwarancja przejezdności** — losowe wydmy + skały nie mogą zablokować trasy | Średnie | Wydmy nigdy nie zabijają (tylko skały). Generator skał gwarantuje lukę ≥ k × szerokość statku w każdym pasie z. Test na wielu seedach. |
+| 6 | **Wydajność `h(x, z)`** — wiele wydm, każde zapytanie sumuje wszystkie | Niskie | Indeks przestrzenny po z (kubełki co np. 20 m) — zapytanie liczy tylko wydmy, które mogą tam sięgać. |
+| 7 | **Większa siatka** — szerszy tor i drobniejsze wydmy wymagają gęstszej siatki | Średnie | Segment ~2 m; **streaming chunków** (generuj przed graczem, usuwaj za nim) — wraca z planu v1. |
+| 8 | Model statku low poly | Niskie | Proceduralna siatka w kodzie (testowalna jak teren) albo ProBuilder przez MCP. |
+| 9 | TDD w Unity | ✅ | Humble Object + asmdefy (zrobione w Etapie 0). |
+| 10 | Kolejność scen wpisana na sztywno (`LoadScene(4)`) | Średnie | `SceneLoader` po nazwach scen (Etap UI). |
+| 11 | Frame-rate dependence | ✅ | Stałe podkroki 5 ms (zrobione w Etapie 2). |
+| 12 | **Domain reload wyłączony** w Enter Play Mode Options | Niskie | Unikać pól `static` ze stanem albo resetować je przez `[RuntimeInitializeOnLoadMethod]`. |
 
 ---
 
-## 4. Podjęte decyzje
+## 4. Decyzje
 
+### 4.1 Podjęte
 | Temat | Decyzja |
 |---|---|
-| Kamera | **3D zza pleców gracza**; trasa w osi Z, omijanie skał ruchem w osi X. |
-| Kierunek ruchu | **Tylko do przodu**, bez cofania; prawo/lewo w ograniczonym pasie. |
+| Kamera | **3D zza pleców gracza**; trasa w osi Z. |
+| Kierunek ruchu | **Tylko do przodu**, bez cofania; ruch na boki w pasie. |
 | Uderzenie w skałę | **Koniec gry** (`EndGame`). |
 | Dodatkowy warunek porażki | **Brak** (na razie). Przegrana = skała albo za mała prędkość na szczycie góry. |
-| Trasa | **Losowa** przy każdej grze (seed losowany na starcie; w testach seed stały). |
-| Sterowanie | Przytrzymanie (Spacja/LPM) = docisk w dół; A/D = prawo/lewo. Input System. |
+| Trasa | **Losowa** przy każdej grze (seed losowany; w testach stały). |
+| Szerokość toru (v2) | **~3× szersza** niż v1: pas jazdy ±36 m. |
+| Teren (v2) | **2D, nieregularny**: wydmy omijalne + grzbiety nieomijalne. |
+| Pojazd (v2) | **Statek kosmiczny / ścigacz hover**, klimat sci-fi. |
+| Ruch (v2) | **Boost na podjazdach**. |
+| Model boostu (v2) | **Ciągły**: podjazd od razu przyspiesza. Zaimplementowany jako **wymienna strategia** (`IBoostModel`), żeby w przyszłości dało się podmienić np. na boost ładowany (pasek energii + przycisk) bez przebudowy modelu ruchu. |
+| Zjazdy (v2) | **Też przyspieszają** (grawitacja), ale słabiej niż boost na podjeździe. |
+| Zsuwanie ze zbocza (v2) | **Słabe** — stabilizatory hover; boczne nachylenie lekko spycha statek. |
+| Ruch boczny (v2) | **Lekka bezwładność** (przyspieszenie boczne + maks. prędkość boczna + wygaszanie). |
+| Kamera (v2) | **Nie oddalać na stałe** mimo szerszego toru. Zamiast tego kamera **mocniej podąża za graczem na boki**, a **oddala się (i poszerza FOV) wraz z prędkością**. |
+| Model statku (v2) | **Proceduralna siatka w kodzie** (`ShipMeshBuilder`, testowalna jak teren). |
 
 ---
 
-## 5. Architektura
+## 5. Architektura (v2)
 
 ```
 Assets/
   Scripts/
-    Core/                 (ToTheStars.Core.asmdef — czysty C#, testowany jednostkowo)
+    Core/                       (ToTheStars.Core.asmdef — czysty C#, testy EditMode)
       Terrain/
-        DuneProfile.cs          h(z), h'(z), h''(z) — suma sinusoid + seed + góra końcowa
-        TerrainMeshBuilder.cs   generuje wierzchołki/trójkąty low poly dla chunka
+        ITerrainField.cs          Height(x,z), Gradient(x,z) [+ ewentualnie druga pochodna kierunkowa]
+        DuneFeature.cs            pojedyncza wydma: środek, długość, szerokość, wysokość, asymetria, krzywizna grzbietu
+        DuneLayoutGenerator.cs    rozmieszcza wydmy z seeda wg reguł (strefy, odstępy, budżet, typy)
+        DuneField.cs              h = szum bazowy + Σ wydmy + góra końcowa (+ indeks przestrzenny po z)
+        BankedSurface.cs          (zamiast TerrainSurface) skarpy poza pasem jazdy
+        TerrainMeshBuilder.cs     ✅ bez zmian (już przyjmuje h(x,z))
+        DuneProfile.cs            (v1) → zostaje jako źródło łagodnego falowania bazowego / do usunięcia
       Player/
-        PlayerState.cs          pozycja, prędkość, czy w powietrzu
-        PlayerMotionModel.cs    Step(state, input, dt) → nowy state
-        LaunchRule.cs           warunek oderwania od grzbietu
-      Obstacles/
-        ObstaclePlacer.cs       rozmieszczenie skał (seed, min. odstępy, na powierzchni h(z))
-        ObstacleHitRule.cs      czy gracz trafił w skałę (→ koniec gry)
-      Game/
-        EscapeEvaluator.cs      czy prędkość na szczycie ≥ prędkość ucieczki
-        GameStateMachine.cs     Menu → Playing → Launching → Won / Lost
-        ScoreCalculator.cs      wynik (dystans, max prędkość, bonus za skoki)
-      Config/
-        GameTuning.cs           parametry (ScriptableObject lub POCO)
-    Runtime/              (ToTheStars.Runtime.asmdef — cienkie MonoBehaviour)
-      PlayerController.cs, TerrainChunkView.cs, ObstacleSpawner.cs,
-      CameraFollow.cs, LaunchSequence.cs, HudView.cs (TextMeshPro zamiast OnGUI),
-      SceneLoader.cs, InputSystemPlayerInput.cs
-  Tests/
-    EditMode/             (ToTheStars.Tests.EditMode.asmdef — testy jednostkowe Core)
-    PlayMode/             (ToTheStars.Tests.PlayMode.asmdef — testy integracyjne scen)
+        PlayerState.cs            pozycja 3D + prędkość 3D + Airborne
+        PlayerMotionModel.cs      opór kwadratowy, gradient 2D, ruch boczny z bezwładnością; boost delegowany do IBoostModel
+        IBoostModel.cs            strategia boostu: Acceleration(kontekst: nachylenie, prędkość, wejście, w powietrzu, dt)
+        ContinuousSlopeBoost.cs   podjazd → przyspieszenie (domyślna); w przyszłości np. ChargedBoost (pasek + przycisk)
+        LaunchRule.cs             ✅ bez zmian (reguła działa dla dowolnego kierunku)
+      Ship/
+        ShipMeshBuilder.cs        proceduralny model low poly statku (MeshData)
+      Obstacles/ ...              ObstaclePlacer (gwarancja luki), ObstacleHitRule
+      Game/ ...                   EscapeEvaluator, GameStateMachine, ScoreCalculator
+      Simulation/
+        Bots.cs                   boty testowe („dobry” / „bierny”) do testów balansu
+    Runtime/                    (ToTheStars.Runtime.asmdef — cienkie MonoBehaviour)
+      Terrain/TerrainGenerator.cs   + streaming chunków
+      Player/PlayerController.cs    + unoszenie nad terenem, przechył przy skręcie
+      Ship/ShipVisual.cs            model, świecenie silników
+      CameraRig/CameraFollow.cs     + silniejsze podążanie w bok, dystans i FOV rosnące z prędkością
+      ...
+  Tests/EditMode, Tests/PlayMode
 ```
 
-### Model ruchu (szkic)
-- Gracz porusza się wzdłuż Z (tylko do przodu, `v ≥ minForwardSpeed`); wysokość na ziemi = `h(z)`, kąt `θ = atan(h'(z))`.
-- Ruch w X: `x += input.Horizontal · lateralSpeed · dt`, przycięty do `[-halfWidth, +halfWidth]`.
-- Na ziemi: `a = -g·sinθ·(docisk ? k_dive : 1) - tarcie·v`.
-- W powietrzu: rzut ukośny, `g·(docisk ? k_dive : 1)`; lądowanie, gdy `y ≤ h(z)`.
-  Lądowanie „zgodne ze zboczem” zachowuje pęd, „pod złym kątem” go traci.
-- Oderwanie: `LaunchRule` (patrz ryzyko #2).
-- Ucieczka: na szczycie góry `v ≥ v_escape` → `Launching`.
+### Model terenu v2 (szkic)
+```
+h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregularność
+        + Σ Dᵢ(x, z)                 — wydmy
+        + M(z)                       — wielka góra (na całą szerokość)
+```
+- **Wydma grzbietowa** (nieomijalna): szerokość > szerokość toru, grzbiet lekko falujący w osi x,
+  profil asymetryczny (łagodny wjazd 30–60 m, stromy zjazd 8–20 m), wysokość 4–10 m.
+- **Wydma pojedyncza** (omijalna): szerokość 10–30 m, kształt kopuły/półksiężyca, wysokość 3–12 m.
+- **Reguły generatora**: płaski start, brak wydm tuż przed górą, min. odstępy, limit nachylenia stoku wjazdowego,
+  rytm odcinków (spokojne ↔ gęste), co najmniej jeden grzbiet na X metrów, budżet podjazdów na odcinek.
+- Każda wydma ma **zwarty nośnik** (poza swoim prostokątem = 0) i gładkie (C1/C2) brzegi → analityczny gradient.
+
+### Model ruchu v2 (szkic)
+- Stan: pozycja (x, y, z), prędkość (vx, vy, vz), `Airborne`.
+- Na ziemi, nachylenie w kierunku jazdy `s∥`, boczne `s⊥` (z gradientu):
+  - `a∥ = boost.Acceleration(...) − drag₂·v²`; dla `ContinuousSlopeBoost`: podjazd `+k_boost·g·sin θ∥`,
+    zjazd `+k_down·g·|sin θ∥|` z `k_down < k_boost` (oba przyspieszają, podjazd mocniej; wagi do strojenia)
+  - Model ruchu nie wie, jaki boost jest używany — dostaje `IBoostModel` w konstruktorze (wymiana bez przebudowy).
+  - `a⊥ = steer·lateralAccel − lateralSlopeInfluence·g·sin θ⊥ − lateralGrip·vx`
+- Oderwanie: `LaunchRule` na prędkości pionowej wynikającej z gradientu (bez zmian koncepcyjnie).
+- Lądowanie: rzut prędkości na płaszczyznę styczną (normalna z gradientu).
+- Zawsze do przodu: `vz ≥ minForwardSpeed`; `|x| ≤ trackHalfWidth`.
+- Unoszenie statku (`hoverHeight`) — czysto wizualne, fizyka liczy kontakt z powierzchnią.
 
 ---
 
 ## 6. Podejście TDD
 
 - Cykl **Red → Green → Refactor** dla każdej klasy z `Core/`.
-- Testy **EditMode** (NUnit, Unity Test Framework) — szybkie, bez sceny, uruchamiane z Test Runnera lub przez MCP (`run_tests`).
-- Testy **PlayMode** tylko dla integracji: ładowanie scen, kolizja gracza ze skałą, przejście do `GameWon`.
-- Konwencja nazw: `Metoda_Warunek_OczekiwanyWynik`, np. `Step_OnDownhillSlope_IncreasesSpeed`.
-- Zależności (wejście, losowość, czas) wstrzykiwane przez interfejsy/parametry.
+- **Zmiana zachowania = najpierw zmiana testu.** Np. `Step_OnUphill_DecreasesSpeed` (v1) zostaje zastąpiony
+  przez `Step_OnUphill_IncreasesSpeed` (boost) — test czerwony → zmiana modelu → zielony.
+- Testy v1 na profilach 1D zostają jako przypadek szczególny (pole niezależne od x) — pilnują, że przebudowa nie psuje podstaw.
+- Testy **EditMode** (szybkie), **PlayMode** tylko integracja.
+- Konwencja: `Metoda_Warunek_OczekiwanyWynik`.
 
-### Przykładowe testy (pierwsza tura)
-- `DuneProfile`: `Height_IsDeterministic_ForSameSeed`, `Height_AtEnd_ReachesMountainPeak`, `Slope_MatchesNumericalDerivative`.
-- `PlayerMotionModel`: `Step_OnDownhill_IncreasesSpeed`, `Step_WithDive_AcceleratesMoreThanWithout`, `Step_OnUphill_DecreasesSpeed`, `Step_InAir_FollowsParabola`, `Step_IsIndependentOfStepSubdivision` (w granicy tolerancji), `Step_OnSteepUphill_NeverGoesBelowMinForwardSpeed`, `Step_LateralInput_ClampedToTrackWidth`.
-- `LaunchRule`: `ShouldLaunch_FastOverCrest_True`, `ShouldLaunch_SlowOverCrest_False`.
-- `EscapeEvaluator`: `CanEscape_SpeedAboveThreshold_True`, `CanEscape_SpeedBelow_False`.
-- `ObstaclePlacer`: `Place_RespectsMinimumSpacing`, `Place_SameSeed_SameLayout`, `Place_NoObstaclesOnFinalMountain`.
-- `ObstacleHitRule`: `IsHit_Overlapping_True`, `IsHit_PassingBeside_False`, `IsHit_JumpingOver_False`.
-- `GameStateMachine`: niedozwolone przejścia rzucają wyjątek / są ignorowane.
-- `TerrainMeshBuilder`: liczba wierzchołków/trójkątów, brak współdzielonych wierzchołków (flat shading), wysokości zgodne z `h(z)`.
+### Nowe testy (v2)
+- `DuneFeature`: `Height_OutsideFootprint_IsZero`, `Height_AtCrest_EqualsFeatureHeight`, `Gradient_MatchesNumericalDerivative`,
+  `WindwardSlope_IsGentlerThanSlipFace`.
+- `DuneLayoutGenerator`: `SameSeed_SameLayout`, `NoDunesInStartZone`, `NoDunesBeforeMountain`, `RidgesSpanWholeTrack`,
+  `AtLeastOneRidgeEvery_N_Meters`, `SingleDunesFitInsideTrack`, `WindwardSlopes_NeverExceedLimit`, `ClimbBudget_SimilarAcrossSeeds`.
+- `DuneField`: `Gradient_MatchesNumericalDerivative_ForManySeeds`, `IsContinuous`, `SpatialIndex_GivesSameResultAsBruteForce`.
+- `ContinuousSlopeBoost`: `Uphill_GivesPositiveAcceleration`, `Downhill_AcceleratesLessThanUphill`, `Flat_NoBoost`, `InAir_NoBoost`.
+- `PlayerMotionModel` + `IBoostModel`: `Step_UsesInjectedBoostModel` (fałszywa strategia → przewidywalny wynik),
+  `Step_WithZeroBoostModel_BehavesLikePlainPhysics`.
+- `PlayerMotionModel` v2: `Step_OnUphill_IncreasesSpeed`, `Step_OnConstantSlope_ConvergesToTerminalSpeed`, `Step_InAir_NoBoost`,
+  `Step_OnDuneSide_DriftsDownhillSideways`, `Step_SteerInput_AcceleratesUpToMaxLateralSpeed`, `Step_NoSteer_LateralSpeedDecays`,
+  `Landing_ProjectsVelocityOntoTangentPlane`, `Step_DiveOverCrest_StaysGrounded` (docisk = dłuższy boost).
+- Boty: `GoodBot_ReachesEscapeSpeed_OnMostSeeds`, `PassiveBot_DoesNotReachEscapeSpeed`.
+- `ShipMeshBuilder`: poprawne normalne/winding, symetria względem osi X, rozmiar w zadanych granicach.
+- `ObstaclePlacer`: `AlwaysLeavesPassableGap`, `SameSeed_SameLayout`, `NoRocksOnFinalMountain`.
 
 ---
 
-## 7. Plan implementacji (etapy)
+## 7. Plan implementacji (etapy, v2)
 
 ### Etap 0 — Przygotowanie ✅
-- [x] Zacommitowany stan wyjściowy (`chore: add unity-mcp package`).
-- [x] Nazwa produktu: „To The Stars” (Player Settings).
-- [x] Asmdefy: `ToTheStars.Core` (`Scripts/Core`), `ToTheStars.Runtime` (`Scripts/Runtime`),
-      `ToTheStars.Tests.EditMode` (`Tests/EditMode`), `ToTheStars.Tests.PlayMode` (`Tests/PlayMode`).
-- [x] Testy smoke: `GameInfoTests` (EditMode) i `PlayModeSmokeTests` (PlayMode) — przeszły cykl Red → Green.
-- [x] Decyzje z sekcji 4.
-- Stare skrypty (`Gracz.cs`, `RockSpawner.cs` itd.) zostają w `Assembly-CSharp` do czasu zastąpienia.
+- [x] Zacommitowany stan wyjściowy, nazwa produktu „To The Stars”, asmdefy (`Core`, `Runtime`, `Tests.EditMode`, `Tests.PlayMode`), testy smoke Red → Green.
 
-### Etap 1 — Teren (TDD) ✅
-- [x] `IHeightProfile` + `DuneProfile`: `h(z) = E(z)·D(z) + M(z)` — płaski start (30 m), wydmy z sumy sinusoid
-      (seed), obwiednia smootherstep (C2), góra `P·t³` kończąca się rampą (nachylenie ≈ 1.2 na szczycie).
-      Amplitudy normalizowane tak, by |nachylenie| wydm ≤ `maxDuneSlope` dla **każdego** seeda.
-- [x] `TerrainSurface`: w pasie jazdy (|x| ≤ 12 m) dokładnie profil trasy; poza nim skarpy + value noise (tylko wizualne).
-- [x] `TerrainMeshBuilder` → `MeshData`: flat shading (osobne wierzchołki na trójkąt), naprzemienne przekątne.
-- [x] `Runtime/Terrain/TerrainGenerator` (MonoBehaviour): losowy seed na starcie, chunki po 50 m, materiał `Materials/Sand.mat`.
-- [x] Scena `Game`: dodany obiekt `Terrain`; stare obiekty (Plane, Player, Rock, RockSpawnerManager, ScoreManager) **wyłączone**.
-- Testy: 26 EditMode (`Tests/EditMode/Terrain/*`) + 3 PlayMode (`TerrainGeneratorTests`).
-- Odstępstwo od planu: wszystkie chunki (~22) generowane od razu na starcie zamiast recyklingu — przy ~100k wierzchołków to wystarcza; recykling wróci tylko, jeśli pojawi się problem z wydajnością.
-- Do zrobienia w Etapie 6: widoczna krawędź świata po bokach (poszerzyć teren / mgła).
+### Etap 1 — Teren v1 (TDD) ✅
+- [x] `DuneProfile` (h(z): płaski start, wydmy z sinusoid, góra `P·t³`), `TerrainSurface` (skarpy), `TerrainMeshBuilder` (flat shading),
+      `TerrainGenerator` (chunki 50 m, losowy seed), materiał `Sand.mat`. 26 EditMode + 3 PlayMode.
 
-### Etap 2 — Ruch gracza (TDD)
-- `PlayerState`, `PlayerMotionModel`, `LaunchRule`.
-- `IPlayerInput` + implementacja na Input System.
-- `PlayerController` (Humble Object) + `CameraFollow`.
-- ✅ Kamień milowy: da się jeździć i skakać po wydmach.
+### Etap 2 — Ruch gracza v1 (TDD) ✅
+- [x] `PlayerMotionModel` (grawitacja na zboczu, docisk, `LaunchRule`, lądowanie z rzutem na zbocze, zawsze do przodu, podkroki 5 ms),
+      `PlayerController`, `DevicePlayerInput`, `CameraFollow`, `PlayerSled` z prymitywów. +26 EditMode + 5 PlayMode.
+- Wnioski z testu gry → rewizja v2 (ta wersja dokumentu).
 
-### Etap 3 — Przeszkody (TDD)
-- `ObstaclePlacer`, `ObstacleHitRule` → uderzenie = `EndGame`.
-- Skały stoją na terenie (gracz się porusza, nie skały — zastępuje obecne `RockMovement`/`RockSpawner`).
-- Wykorzystanie istniejących prefabów `Rock`, `Rock2`, `TallRock` (z nowym materiałem low poly).
+### Etap 3 — Teren 2D: szeroki tor i nieregularne wydmy (TDD)
+- `ITerrainField` (wysokość + gradient); adapter `ProfileField` (pole 1D → 2D), żeby stare testy i kod działały w trakcie przebudowy.
+- `DuneFeature` (grzbietowa / pojedyncza, asymetria wiatrowa), `DuneLayoutGenerator` (reguły + seed), `DuneField` (+ indeks przestrzenny).
+- `BankedSurface` dla ±36 m; `TerrainGenerator` z gęstszą siatką i **streamingiem chunków**.
+- ✅ Kamień milowy: w scenie widać szeroki tor z wydmami, które da się ominąć, i grzbietami przez całą szerokość.
 
-### Etap 4 — Góra końcowa i ucieczka (TDD)
-- `EscapeEvaluator`, `GameStateMachine`.
-- `LaunchSequence`: kamera, przejście nieba w kosmos, gwiazdy → scena `GameWon`.
-- Nieudany start → `EndGame`.
+### Etap 4 — Ruch v2: boost i fizyka 2D (TDD)
+- Najpierw zmiana testów (boost, opór kwadratowy, boczne nachylenie, bezwładność boczna), potem model.
+- `IBoostModel` + `ContinuousSlopeBoost` (strategia wstrzykiwana do modelu; wybór w Inspectorze `PlayerController`).
+- Model na `ITerrainField`; `PlayerState` z prędkością 3D.
+- Boty symulacyjne + testy balansu na wielu seedach.
+- ✅ Kamień milowy: dynamiczna jazda — wydmy dają prędkość, grzbiety wyrzucają w powietrze.
+
+### Etap 5 — Statek kosmiczny
+- `ShipMeshBuilder` (low poly, testy siatki) albo ProBuilder — wg decyzji 4.2/5.
+- `ShipVisual`: unoszenie nad piaskiem z lekkim „bujaniem”, przechył przy skręcie, pochylenie wg zbocza, świecące silniki.
+- Kamera: bez stałego oddalenia — mocniejsze podążanie za graczem na boki; dystans i FOV rosną z prędkością.
+- Usunięcie `PlayerSled`.
+
+### Etap 6 — Przeszkody: skały (TDD)
+- `ObstaclePlacer` na polu 2D (gwarancja luki, brak skał na górze końcowej, skały mogą stać na wydmach i w dolinach).
+- `ObstacleHitRule` (w tym przeskok nad skałą) → `EndGame`.
+- Low poly skały (proceduralne lub istniejące prefaby z nowym materiałem); zastępuje `RockMovement`/`RockSpawner`.
+
+### Etap 7 — Góra końcowa i ucieczka (TDD)
+- Góra na całą szerokość toru, boost na jej stoku.
+- `EscapeEvaluator`, `GameStateMachine` (Playing → Launching → Won / Lost).
+- `LaunchSequence`: statek odpala silniki, niebo przechodzi w kosmos, gwiazdy → `GameWon`; za wolno → `EndGame`.
 - ✅ Kamień milowy: pełna grywalna pętla start → meta.
 
-### Etap 5 — Przepływ gry i UI
-- Reużycie scen `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon` (nowe teksty i klimat).
-- `SceneLoader` po nazwach scen.
-- HUD (TextMeshPro): prędkość, pasek „prędkość ucieczki”, dystans do góry.
-- `ScoreCalculator` + zapis najlepszego wyniku.
+### Etap 8 — Przepływ gry i UI
+- Sceny `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon` w klimacie sci-fi; `SceneLoader` po nazwach.
+- HUD (TextMeshPro): prędkość, pasek do prędkości ucieczki, dystans do góry (zastępuje debug OnGUI).
+- `ScoreCalculator` + najlepszy wynik.
 
-### Etap 6 — Oprawa low poly
-- Paleta kolorów, gradient nieba (dzień → zmierzch → kosmos), mgła, postprocessing URP.
-- Model gracza (prosty low poly — np. pojazd/deska), cząsteczki piasku.
-- Dźwięk: wiatr, lądowanie, start.
+### Etap 9 — Oprawa low poly sci-fi
+- Obce niebo (np. dwa słońca, planeta/księżyce na horyzoncie), gradient dzień → kosmos, mgła ukrywająca krawędź świata.
+- Cząsteczki piasku spod statku, smugi silników, postprocessing URP (bloom na silnikach).
+- Dźwięk: silnik zależny od prędkości, wiatr, lądowanie, start.
 
-### Etap 7 — Balans i szlify
-- Strojenie `GameTuning`, testy PlayMode całego przepływu.
-- Kolejne typy przeszkód (opcjonalnie).
+### Etap 10 — Balans i szlify
+- Strojenie (`GameTuning`): boost, opór, prędkość ucieczki, gęstość wydm; testy botów jako zabezpieczenie.
 - Build i weryfikacja.
 
 ---
 
 ## 8. Co dzieje się z obecnym kodem
 
+### Z etapów 0–2 (v1)
+| Element | Los w v2 |
+|---|---|
+| `TerrainMeshBuilder`, `MeshData`, `Smooth` | **Bez zmian.** |
+| `LaunchRule` | **Bez zmian** (reguła jest niezależna od kierunku). |
+| `DuneProfile`, `IHeightProfile` | Zastąpione przez `ITerrainField` / `DuneField`; profil może zostać jako warstwa bazowa lub zniknąć. Testy 1D zostają przez adapter do czasu przebudowy. |
+| `TerrainSurface` | Zastąpiona przez `BankedSurface` (ta sama idea, szerszy pas, pole 2D). |
+| `TerrainGenerator` | Rozbudowa: pole 2D, gęstsza siatka, streaming chunków. |
+| `PlayerMotionModel`, `PlayerState`, `MotionSettings` | **Przebudowa** (boost, 2D, bezwładność boczna). Część testów v1 zmienia oczekiwania (np. podjazd). |
+| `PlayerController`, `DevicePlayerInput`, `IPlayerInputSource` | Drobne zmiany (unoszenie, przechył). |
+| `CameraFollow` | Drobne zmiany (mocniejsze podążanie w bok, dystans i FOV od prędkości). |
+| `PlayerSled` (scena) + materiały | Zastąpione statkiem w Etapie 5. |
+
+### Stary kod z laboratoriów
 | Plik | Los |
 |---|---|
-| `Gracz.cs` | Zastąpiony przez `PlayerController` + `PlayerMotionModel`. |
-| `RockMovement.cs`, `RockSpawner.cs` | Zastąpione przez statyczne skały z `ObstaclePlacer` + `ObstacleSpawner`. |
-| `ScoreManager.cs`, `TheEnd.cs` | Zastąpione przez `ScoreCalculator` + `HudView` (TMP zamiast `OnGUI`). |
-| `SManager.cs` | Zastąpiony przez `SceneLoader` (nazwy scen zamiast indeksów). |
+| `Gracz.cs` | Zastąpiony przez `PlayerController` + `PlayerMotionModel` (obiekt w scenie wyłączony). |
+| `RockMovement.cs`, `RockSpawner.cs` | Zastąpione przez `ObstaclePlacer` + spawner (Etap 6). |
+| `ScoreManager.cs`, `TheEnd.cs` | Zastąpione przez `ScoreCalculator` + HUD (Etap 8). |
+| `SManager.cs` | Zastąpiony przez `SceneLoader` (Etap 8). |
 | Sceny menu/UI, animacje, sprite'y UI | Zachowane, przerobione wizualnie. |
 | `Scenes/notUsed/` | Do usunięcia na końcu (lub zostają jako archiwum ćwiczeń). |
