@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61f76fe267601e74aa00842aa6819180, type: 3}
+  m_Name: Fast
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Config.GameTuning
+  terrain:
+    trackLength: 1000
+    trackHalfWidth: 36
+    startFlatLength: 40
+    blendLength: 30
+    mountainLength: 150
+    peakHeight: 60
+    mountainClearance: 40
+    detailAmplitude: 1.6
+    detailScale: 0.02
+    detailOctaves: 4
+    detailLacunarity: 2.2
+    detailGain: 0.45
+    ridgeGapMin: 50
+    ridgeGapMax: 110
+    ridgeFirstOffsetMin: 20
+    ridgeFirstOffsetMax: 60
+    ridgeHeightMin: 4
+    ridgeHeightMax: 9
+    ridgeHeightVariation: 0.35
+    ridgeWindwardMin: 35
+    ridgeWindwardMax: 60
+    ridgeSlipMin: 10
+    ridgeSlipMax: 18
+    ridgeCurveMax: 8
+    ridgeCurveWavelengthMin: 40
+    ridgeCurveWavelengthMax: 90
+    ridgeExtraHalfWidth: 60
+    ridgeEdgeFade: 20
+    singlesPer10000m2: 9
+    singleMinPer10000m2: 2.5
+    attemptsPerSingle: 30
+    singleHalfWidthMin: 8
+    singleHalfWidthMax: 18
+    singleHeightMin: 3
+    singleHeightMax: 10
+    singleWindwardMin: 16
+    singleWindwardMax: 30
+    singleSlipMin: 8
+    singleSlipMax: 14
+    singleHornMax: 6
+    singleCurveMax: 2
+    singleCurveWavelength: 14
+    footprintGap: 4
+    minPassGap: 10
+    sectionLength: 150
+    sectionDensityMin: 0.35
+    sectionDensityMax: 1
+    maxWindwardSlope: 0.6
+  banks:
+    bankWidth: 25
+    bankHeight: 8
+    noiseAmplitude: 3
+    noiseScale: 0.08
+  motion:
+    gravity: 20
+    diveGravityMultiplier: 2.5
+    linearDrag: 0.02
+    quadraticDrag: 0.0009
+    startSpeed: 18
+    minForwardSpeed: 6
+    maxSpeed: 160
+    lateralAcceleration: 60
+    lateralDamping: 4
+    maxLateralSpeed: 16
+    lateralSlopeInfluence: 0.3
+    airControl: 0.5
+    trackHalfWidth: 36
+  boostType: 0
+  boost:
+    uphillBoost: 1.7
+    downhillFactor: 0.6
+  cameraRig:
+    baseDistance: 11
+    distancePerSpeed: 0.08
+    maxDistance: 18
+    baseHeight: 4.5
+    heightPerSpeed: 0.02
+    maxHeight: 6
+    lateralFollow: 0.9
+    positionSmoothTime: 0.25
+    lookAhead: 8
+    lookHeight: 1
+    lookSmoothTime: 0.15
+    baseFov: 60
+    fovPerSpeed: 0.25
+    maxFov: 85
+    speedSmoothTime: 0.5
+    minClearance: 1.5

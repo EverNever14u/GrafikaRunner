@@ -1,0 +1,75 @@
+using NUnit.Framework;
+using ToTheStars.Core.CameraRig;
+using ToTheStars.Core.Player;
+using ToTheStars.Core.Terrain;
+using ToTheStars.Runtime.Config;
+using UnityEditor;
+using UnityEngine;
+
+namespace ToTheStars.Tests.EditMode.Config
+{
+    public class GameTuningTests
+    {
+        GameTuning tuning;
+
+        [SetUp]
+        public void SetUp() => tuning = ScriptableObject.CreateInstance<GameTuning>();
+
+        [TearDown]
+        public void TearDown() => Object.DestroyImmediate(tuning);
+
+        [Test]
+        public void NewTuning_HasDefaultValues_ForEverySection()
+        {
+            Assert.IsNotNull(tuning.Terrain);
+            Assert.IsNotNull(tuning.Banks);
+            Assert.IsNotNull(tuning.Motion);
+            Assert.IsNotNull(tuning.Boost);
+            Assert.IsNotNull(tuning.Camera);
+            Assert.AreEqual(BoostType.Continuous, tuning.BoostType);
+            Assert.AreEqual(new DuneFieldSettings().singlesPer10000m2, tuning.Terrain.singlesPer10000m2);
+            Assert.AreEqual(new MotionSettings().maxSpeed, tuning.Motion.maxSpeed);
+            Assert.AreEqual(new CameraRigSettings().baseFov, tuning.Camera.baseFov);
+        }
+
+        [Test]
+        public void NewTuning_IsValid()
+        {
+            Assert.IsTrue(tuning.IsValid(out string error), error);
+        }
+
+        [Test]
+        public void InvalidTerrain_IsReportedWithMessage()
+        {
+            tuning.Terrain.trackHalfWidth = 0f;
+
+            Assert.IsFalse(tuning.IsValid(out string error));
+            StringAssert.Contains("trackHalfWidth", error);
+        }
+
+        [Test]
+        public void NotifyChanged_RaisesChangedEvent()
+        {
+            int calls = 0;
+            tuning.Changed += _ => calls++;
+
+            tuning.NotifyChanged();
+
+            Assert.AreEqual(1, calls);
+        }
+
+        [Test]
+        public void TuningAssetsInProject_AreAllValid()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:" + nameof(GameTuning));
+            Assert.Greater(guids.Length, 0, "expected at least one GameTuning preset asset");
+
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var asset = AssetDatabase.LoadAssetAtPath<GameTuning>(path);
+                Assert.IsTrue(asset.IsValid(out string error), $"{path}: {error}");
+            }
+        }
+    }
+}

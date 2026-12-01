@@ -1,0 +1,70 @@
+using System;
+using ToTheStars.Core.CameraRig;
+using ToTheStars.Core.Player;
+using ToTheStars.Core.Terrain;
+using UnityEngine;
+
+namespace ToTheStars.Runtime.Config
+{
+    /// <summary>
+    /// Jeden plik ze strojeniem rozgrywki (preset): tor i wydmy, skarpy, ruch, boost, kamera.
+    /// Komponenty w scenie czytają ustawienia stąd (przez <see cref="GameConfig"/>), więc:
+    /// <list type="bullet">
+    /// <item>całe strojenie jest w jednym miejscu,</item>
+    /// <item>zmiany w trybie Play zostają po jego wyłączeniu (to asset, nie scena),</item>
+    /// <item>można mieć kilka presetów i przełączać je jednym polem w <see cref="GameConfig"/>.</item>
+    /// </list>
+    /// </summary>
+    [CreateAssetMenu(menuName = "To The Stars/Game Tuning", fileName = "GameTuning")]
+    public class GameTuning : ScriptableObject
+    {
+        [Header("Tor i wydmy")]
+        [SerializeField] DuneFieldSettings terrain = new DuneFieldSettings();
+        [SerializeField] BankSettings banks = new BankSettings();
+
+        [Header("Ruch statku")]
+        [SerializeField] MotionSettings motion = new MotionSettings();
+        [SerializeField] BoostType boostType = BoostType.Continuous;
+        [SerializeField] BoostSettings boost = new BoostSettings();
+
+        [Header("Kamera")]
+        [SerializeField] CameraRigSettings cameraRig = new CameraRigSettings();
+
+        public DuneFieldSettings Terrain => terrain;
+        public BankSettings Banks => banks;
+        public MotionSettings Motion => motion;
+        public BoostType BoostType => boostType;
+        public BoostSettings Boost => boost;
+        public CameraRigSettings Camera => cameraRig;
+
+        /// <summary>Wywoływane po każdej zmianie wartości (Inspector lub <see cref="NotifyChanged"/>).</summary>
+        public event Action<GameTuning> Changed;
+
+        public void NotifyChanged() => Changed?.Invoke(this);
+
+        public bool IsValid(out string error)
+        {
+            try
+            {
+                terrain.Validate();
+                error = null;
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                error = e.Message;
+                return false;
+            }
+        }
+
+        void OnValidate()
+        {
+            if (!IsValid(out string error))
+            {
+                Debug.LogWarning($"{name}: {error}", this);
+                return; // nie przebudowujemy gry na nieprawidłowych ustawieniach
+            }
+            NotifyChanged();
+        }
+    }
+}

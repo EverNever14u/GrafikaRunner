@@ -1,4 +1,6 @@
+using System;
 using ToTheStars.Core.Player;
+using ToTheStars.Runtime.Config;
 using ToTheStars.Runtime.Terrain;
 using UnityEngine;
 
@@ -8,27 +10,35 @@ namespace ToTheStars.Runtime.Player
     /// Humble Object: cała logika ruchu jest w <see cref="PlayerMotionModel"/>.
     /// Ten komponent tylko czyta wejście, wywołuje model w FixedUpdate i ustawia transform
     /// (z interpolacją między krokami fizyki, żeby ruch był płynny przy każdym FPS).
+    /// Ruch i boost pochodzą z aktywnego <see cref="GameTuning"/>; zmiana w trakcie gry działa od razu, bez restartu.
     /// </summary>
     public class PlayerController : MonoBehaviour
     {
         [SerializeField] TerrainGenerator terrain;
-        [SerializeField] MotionSettings motion = new MotionSettings();
-        [Tooltip("Strategia boostu — wymienna bez zmian w modelu ruchu.")]
-        [SerializeField] BoostType boostType = BoostType.Continuous;
-        [SerializeField] BoostSettings boost = new BoostSettings();
         [SerializeField] float startZ = 5f;
         [Tooltip("Odstęp od krawędzi pasa trasy, żeby model gracza nie wjeżdżał w skarpę.")]
         [SerializeField] float edgeMargin = 1f;
         [SerializeField] float rotationSharpness = 12f;
         [SerializeField] bool showDebug = true;
 
+        // wartości domyślne, gdy w scenie nie ma GameConfig (np. w testach)
+        [NonSerialized] readonly MotionSettings fallbackMotion = new MotionSettings();
+        [NonSerialized] readonly BoostSettings fallbackBoost = new BoostSettings();
+
         IPlayerInputSource input = new DevicePlayerInput();
+        TuningBinding tuning;
         PlayerMotionModel model;
         PlayerState state;
         PlayerState previous;
 
         public PlayerState State => state;
         public bool IsReady => model != null;
+
+        MotionSettings Motion => tuning?.Current != null ? tuning.Current.Motion : fallbackMotion;
+        BoostSettings Boost => tuning?.Current != null ? tuning.Current.Boost : fallbackBoost;
+        BoostType BoostKind => tuning?.Current != null ? tuning.Current.BoostType : BoostType.Continuous;
+
+        void Awake() => tuning = new TuningBinding(OnTuningChanged);
 
         public void SetInputSource(IPlayerInputSource source) => input = source;
 
@@ -42,11 +52,22 @@ namespace ToTheStars.Runtime.Player
 
         public void Restart()
         {
-            var settings = motion.Clone();
-            settings.trackHalfWidth = Mathf.Max(0f, terrain.Surface.TrackHalfWidth - edgeMargin);
-            model = new PlayerMotionModel(terrain.Field, settings, BoostFactory.Create(boostType, boost));
+            RebuildModel();
             state = previous = model.CreateStartState(startZ);
             ApplyTransform(1f, snapRotation: true);
+        }
+
+        /// <summary>Nowy model z aktualnych ustawień — stan (pozycja, prędkość) zostaje.</summary>
+        void RebuildModel()
+        {
+            var settings = Motion.Clone();
+            settings.trackHalfWidth = Mathf.Max(0f, terrain.Surface.TrackHalfWidth - edgeMargin);
+            model = new PlayerMotionModel(terrain.Field, settings, BoostFactory.Create(BoostKind, Boost));
+        }
+
+        void OnTuningChanged()
+        {
+            if (model != null && terrain != null) RebuildModel();
         }
 
         void Start()
@@ -64,6 +85,7 @@ namespace ToTheStars.Runtime.Player
 
         void OnDestroy()
         {
+            tuning?.Dispose();
             if (terrain != null) terrain.Generated -= OnTerrainGenerated;
         }
 

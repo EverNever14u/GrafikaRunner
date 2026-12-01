@@ -3,6 +3,7 @@
     "rootNamespace": "ToTheStars.Tests.EditMode",
     "references": [
         "ToTheStars.Core",
+        "ToTheStars.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

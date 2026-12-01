@@ -309,6 +309,20 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Boty symulacyjne + testy balansu na wielu seedach.
 - ✅ Kamień milowy: dynamiczna jazda — wydmy dają prędkość, grzbiety wyrzucają w powietrze.
 
+### Etap 4b — GameTuning: jedno miejsce na strojenie ✅
+- [x] `Runtime/Config/GameTuning` (ScriptableObject, menu *Create → To The Stars → Game Tuning*): tor i wydmy (`DuneFieldSettings`),
+      skarpy, ruch (`MotionSettings`), typ i parametry boostu, kamera (`CameraRigSettings`); `IsValid` + ostrzeżenie w konsoli
+      przy błędnych wartościach (gra nie jest wtedy przebudowywana).
+- [x] `GameConfig` (obiekt w scenie) — pole z **aktywnym presetem**; przełączenie presetu w trakcie gry działa od razu.
+- [x] `TuningBinding` — wspólna subskrypcja aktywnego presetu i jego zmian dla komponentów.
+- [x] `TerrainGenerator`, `PlayerController`, `CameraFollow` **nie trzymają już strojenia w scenie** (koniec problemu „scena trzyma stare wartości”);
+      bez `GameConfig` (testy) używają wartości domyślnych.
+- [x] Zmiany na żywo: kamera — od razu; ruch / boost — przebudowa modelu bez restartu jazdy;
+      teren — regeneracja z tym samym seedem **tylko gdy zmieniły się ustawienia terenu** (porównanie migawki JSON).
+- [x] Presety: `Assets/Settings/Tuning/Default.asset`, `Assets/Settings/Tuning/Fast.asset` (mniejszy opór, mocniejszy boost, gęstsze wydmy).
+- Testy: 112 EditMode (+`GameTuningTests`, w tym „wszystkie presety w projekcie są poprawne”) + 18 PlayMode (+`GameTuningIntegrationTests`).
+- Zmiany w presecie zrobione w trybie Play **zostają** (to asset) — dobre do strojenia; do eksperymentów warto zrobić kopię presetu.
+
 ### Etap 5 — Statek kosmiczny
 - `ShipMeshBuilder` (low poly, testy siatki) albo ProBuilder — wg decyzji 4.2/5.
 - `ShipVisual`: unoszenie nad piaskiem z lekkim „bujaniem”, przechył przy skręcie, pochylenie wg zbocza, świecące silniki.
@@ -337,7 +351,7 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Dźwięk: silnik zależny od prędkości, wiatr, lądowanie, start.
 
 ### Etap 10 — Balans i szlify
-- Strojenie (`GameTuning`): boost, opór, prędkość ucieczki, gęstość wydm; testy botów jako zabezpieczenie.
+- Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, prędkość ucieczki, gęstość wydm; testy botów jako zabezpieczenie.
 - Build i weryfikacja.
 
 ---

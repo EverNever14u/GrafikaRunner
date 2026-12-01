@@ -336,24 +336,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Player.PlayerController
   terrain: {fileID: 2109494272}
-  motion:
-    gravity: 20
-    diveGravityMultiplier: 2.5
-    linearDrag: 0.02
-    quadraticDrag: 0.0015
-    startSpeed: 12
-    minForwardSpeed: 6
-    maxSpeed: 120
-    lateralAcceleration: 60
-    lateralDamping: 4
-    maxLateralSpeed: 16
-    lateralSlopeInfluence: 0.3
-    airControl: 0.5
-    trackHalfWidth: 36
-  boostType: 0
-  boost:
-    uphillBoost: 1.4
-    downhillFactor: 0.6
   startZ: 5
   edgeMargin: 1
   rotationSharpness: 12
@@ -482,6 +464,51 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 1400}
   m_LocalScale: {x: 1000, y: 1, z: 400}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &652106135
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 652106137}
+  - component: {fileID: 652106136}
+  m_Layer: 0
+  m_Name: GameConfig
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &652106136
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 652106135}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aedd5954a3c00b2498d610219744a6af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Config.GameConfig
+  tuning: {fileID: 11400000, guid: 2c476afbfba4e3d4587014e9d5e3f6f1, type: 2}
+--- !u!4 &652106137
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 652106135}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -834,23 +861,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.CameraRig.CameraFollow
   target: {fileID: 599265057}
   terrain: {fileID: 2109494272}
-  settings:
-    baseDistance: 11
-    distancePerSpeed: 0.08
-    maxDistance: 16
-    baseHeight: 4.5
-    heightPerSpeed: 0.02
-    maxHeight: 6
-    lateralFollow: 0.9
-    positionSmoothTime: 0.25
-    lookAhead: 8
-    lookHeight: 1
-    lookSmoothTime: 0.15
-    baseFov: 60
-    fovPerSpeed: 0.25
-    maxFov: 80
-    speedSmoothTime: 0.5
-    minClearance: 1.5
 --- !u!1 &1213415701
 GameObject:
   m_ObjectHideFlags: 0
@@ -1309,60 +1319,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81e70678f7208754a9fb7bf9d7cd15a2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Terrain.TerrainGenerator
-  field:
-    trackLength: 1000
-    trackHalfWidth: 36
-    startFlatLength: 40
-    blendLength: 30
-    mountainLength: 150
-    peakHeight: 60
-    mountainClearance: 40
-    detailAmplitude: 1.6
-    detailScale: 0.02
-    detailOctaves: 4
-    detailLacunarity: 2.2
-    detailGain: 0.45
-    ridgeGapMin: 70
-    ridgeGapMax: 140
-    ridgeFirstOffsetMin: 20
-    ridgeFirstOffsetMax: 60
-    ridgeHeightMin: 4
-    ridgeHeightMax: 9
-    ridgeHeightVariation: 0.35
-    ridgeWindwardMin: 35
-    ridgeWindwardMax: 60
-    ridgeSlipMin: 10
-    ridgeSlipMax: 18
-    ridgeCurveMax: 8
-    ridgeCurveWavelengthMin: 40
-    ridgeCurveWavelengthMax: 90
-    ridgeExtraHalfWidth: 60
-    ridgeEdgeFade: 20
-    singlesPer10000m2: 7
-    singleMinPer10000m2: 2.5
-    attemptsPerSingle: 30
-    singleHalfWidthMin: 8
-    singleHalfWidthMax: 18
-    singleHeightMin: 3
-    singleHeightMax: 10
-    singleWindwardMin: 16
-    singleWindwardMax: 30
-    singleSlipMin: 8
-    singleSlipMax: 14
-    singleHornMax: 6
-    singleCurveMax: 2
-    singleCurveWavelength: 14
-    footprintGap: 4
-    minPassGap: 10
-    sectionLength: 150
-    sectionDensityMin: 0.35
-    sectionDensityMax: 1
-    maxWindwardSlope: 0.6
-  banks:
-    bankWidth: 25
-    bankHeight: 8
-    noiseAmplitude: 3
-    noiseScale: 0.08
   useRandomSeed: 1
   fixedSeed: 12345
   chunkLength: 50
@@ -1457,6 +1413,7 @@ PrefabInstance:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 652106137}
   - {fileID: 963275792}
   - {fileID: 1979098398}
   - {fileID: 602819027}

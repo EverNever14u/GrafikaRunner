@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ToTheStars.Core.Terrain;
+using ToTheStars.Runtime.Config;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
@@ -11,13 +12,11 @@ namespace ToTheStars.Runtime.Terrain
     /// Cienka warstwa Unity nad <see cref="DuneField"/> / <see cref="BankedSurface"/> / <see cref="TerrainMeshBuilder"/>.
     /// Teren dzielony na chunki w siatce 2D (x × z) o stałym rozmiarze — koszt chunka nie zależy od szerokości toru.
     /// Z celem streamingu (gracz) trzyma tylko chunki wokół niego (w obu osiach); bez celu buduje całą trasę.
+    /// Parametry toru (wydmy, skarpy) pochodzą z aktywnego <see cref="GameTuning"/>; zmiana presetu lub wartości
+    /// w trakcie gry regeneruje tor z tym samym seedem.
     /// </summary>
     public class TerrainGenerator : MonoBehaviour
     {
-        [Header("Tor")]
-        [SerializeField] DuneFieldSettings field = new DuneFieldSettings();
-        [SerializeField] BankSettings banks = new BankSettings();
-
         [Header("Seed")]
         [Tooltip("Losowa trasa przy każdym uruchomieniu. Wyłącz, aby użyć stałego seeda (debug).")]
         [SerializeField] bool useRandomSeed = true;
@@ -48,11 +47,17 @@ namespace ToTheStars.Runtime.Terrain
         float zStart, xStart;
         int columns, rows, segmentsPerChunkX, segmentsPerChunkZ;
 
+        // wartości domyślne, gdy w scenie nie ma GameConfig (np. w testach)
+        [NonSerialized] readonly DuneFieldSettings fallbackTerrain = new DuneFieldSettings();
+        [NonSerialized] readonly BankSettings fallbackBanks = new BankSettings();
+        TuningBinding tuning;
+
         public DuneField Field { get; private set; }
         public BankedSurface Surface { get; private set; }
 
-        /// <summary>Ustawienia toru — można je zmienić przed <see cref="Generate"/> (np. szerokość toru).</summary>
-        public DuneFieldSettings FieldSettings => field;
+        /// <summary>Ustawienia toru z aktywnego presetu — można je zmienić przed <see cref="Generate"/>.</summary>
+        public DuneFieldSettings FieldSettings => tuning?.Current != null ? tuning.Current.Terrain : fallbackTerrain;
+        public BankSettings BankSettings => tuning?.Current != null ? tuning.Current.Banks : fallbackBanks;
 
         public int TotalChunkCount => columns * rows;
         public int ActiveChunkCount => chunks.Count;
@@ -66,15 +71,36 @@ namespace ToTheStars.Runtime.Terrain
 
         void Awake()
         {
+            tuning = new TuningBinding(OnTuningChanged);
             Generate(useRandomSeed ? Random.Range(1, int.MaxValue) : fixedSeed);
         }
+
+        void OnTuningChanged()
+        {
+            // regenerujemy tylko, gdy zmieniły się ustawienia terenu (zmiana np. prędkości nie restartuje toru)
+            if (Field == null || TerrainSnapshot() == generatedSnapshot) return;
+            try
+            {
+                Generate(Field.Seed);
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogWarning($"{nameof(TerrainGenerator)}: tuning not applied — {e.Message}", this);
+            }
+        }
+
+        string generatedSnapshot;
+
+        string TerrainSnapshot() => JsonUtility.ToJson(FieldSettings) + JsonUtility.ToJson(BankSettings);
 
         public void SetStreamTarget(Transform target) => streamTarget = target;
 
         public void Generate(int seed)
         {
-            Field = new DuneField(field, seed);
+            var banks = BankSettings;
+            Field = new DuneField(FieldSettings, seed);
             Surface = new BankedSurface(Field, banks, seed);
+            generatedSnapshot = TerrainSnapshot();
 
             DestroyChunks();
             chunkRoot = new GameObject("Chunks").transform;
@@ -189,7 +215,11 @@ namespace ToTheStars.Runtime.Terrain
             Destroy(go);
         }
 
-        void OnDestroy() => DestroyChunks();
+        void OnDestroy()
+        {
+            tuning?.Dispose();
+            DestroyChunks();
+        }
 
         void DestroyChunks()
         {

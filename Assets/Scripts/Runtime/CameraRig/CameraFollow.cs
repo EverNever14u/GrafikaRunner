@@ -1,4 +1,6 @@
+using System;
 using ToTheStars.Core.CameraRig;
+using ToTheStars.Runtime.Config;
 using ToTheStars.Runtime.Player;
 using ToTheStars.Runtime.Terrain;
 using UnityEngine;
@@ -8,15 +10,20 @@ namespace ToTheStars.Runtime.CameraRig
     /// <summary>
     /// Humble Object: logika kamery jest w <see cref="CameraRigModel"/> (sprężyna, zoom i FOV od prędkości).
     /// Ten komponent tylko podaje pozycję i prędkość gracza oraz ustawia transform i FOV kamery.
+    /// Ustawienia kamery pochodzą z aktywnego <see cref="GameTuning"/> (zmiany wartości działają na żywo).
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class CameraFollow : MonoBehaviour
     {
         [SerializeField] Transform target;
         [SerializeField] TerrainGenerator terrain;
-        [SerializeField] CameraRigSettings settings = new CameraRigSettings();
 
+        [NonSerialized] readonly CameraRigSettings fallbackSettings = new CameraRigSettings();
+        TuningBinding tuning;
+        CameraRigSettings rigSettings;
         CameraRigModel rig;
+
+        CameraRigSettings Settings => tuning?.Current != null ? tuning.Current.Camera : fallbackSettings;
         Camera cam;
         PlayerController player;
         Vector3 lastTargetPosition;
@@ -33,10 +40,24 @@ namespace ToTheStars.Runtime.CameraRig
         void Awake()
         {
             cam = GetComponent<Camera>();
-            rig = new CameraRigModel(settings);
+            tuning = new TuningBinding(OnTuningChanged);
+            CreateRig();
         }
 
-        System.Func<float, float, float> ground;
+        void CreateRig()
+        {
+            rigSettings = Settings;
+            rig = new CameraRigModel(rigSettings);
+            initialized = false;
+        }
+
+        void OnTuningChanged()
+        {
+            // ten sam obiekt ustawień → model czyta nowe wartości sam; nowy preset → nowy model
+            if (Settings != rigSettings) CreateRig();
+        }
+
+        Func<float, float, float> ground;
 
         void Start()
         {
@@ -48,6 +69,7 @@ namespace ToTheStars.Runtime.CameraRig
 
         void OnDestroy()
         {
+            tuning?.Dispose();
             if (terrain != null) terrain.Generated -= OnTerrainGenerated;
         }
 
