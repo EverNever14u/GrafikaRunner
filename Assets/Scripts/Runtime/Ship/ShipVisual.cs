@@ -33,6 +33,7 @@ namespace ToTheStars.Runtime.Ship
         MaterialPropertyBlock engineBlock;
         Mesh generatedMesh;
         float roll;
+        float pitch;
 
         ShipVisualSettings Settings => tuning?.Current != null ? tuning.Current.ShipVisual : fallbackSettings;
         float MaxLateralSpeed => (tuning?.Current != null ? tuning.Current.Motion : fallbackMotion).maxLateralSpeed;
@@ -100,8 +101,12 @@ namespace ToTheStars.Runtime.Ship
             float targetRoll = ShipPose.TargetRoll(state.VX, MaxLateralSpeed, s);
             roll = Mathf.Lerp(roll, targetRoll, 1f - Mathf.Exp(-s.bankSharpness * Time.deltaTime));
 
+            // pochylenie dziobu wg toru lotu, z limitem (nurkowanie nie przewraca statku dziobem w dół)
+            float targetPitch = ShipPose.TargetPitch(state.VY, state.VZ, s);
+            pitch = Mathf.Lerp(pitch, targetPitch, 1f - Mathf.Exp(-s.pitchSharpness * Time.deltaTime));
+
             transform.localPosition = new Vector3(0f, ShipPose.HoverOffset(Time.time, state.Airborne, s), 0f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, roll);
+            transform.localRotation = Quaternion.Euler(pitch, 0f, roll);
 
             float intensity = ShipPose.EngineIntensity(state.Speed, s);
             engineBlock.SetColor(EmissionColorId, s.engineColor * intensity);

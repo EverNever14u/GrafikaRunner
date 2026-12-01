@@ -68,7 +68,10 @@ MonoBehaviour:
     noiseScale: 0.08
   motion:
     gravity: 20
-    diveGravityMultiplier: 2.5
+    diveGravityMultiplier: 4
+    dashSpeed: 32
+    dashDuration: 0.2
+    dashCooldown: 1.5
     linearDrag: 0.02
     quadraticDrag: 0.0009
     startSpeed: 18
@@ -101,3 +104,15 @@ MonoBehaviour:
     maxFov: 85
     speedSmoothTime: 0.5
     minClearance: 1.5
+  shipVisual:
+    hoverHeight: 0.6
+    bobAmplitude: 0.08
+    bobFrequency: 1.5
+    maxBankAngle: 28
+    bankSharpness: 6
+    maxPitchDown: 22
+    maxPitchUp: 30
+    pitchSharpness: 8
+    engineIdle: 0.35
+    engineFullSpeed: 80
+    engineColor: {r: 0.8, g: 3.6, b: 4, a: 4}

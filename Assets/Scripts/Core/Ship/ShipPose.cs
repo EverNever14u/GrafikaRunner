@@ -19,6 +19,13 @@ namespace ToTheStars.Core.Ship
         [Tooltip("Jak szybko statek dochodzi do docelowego przechyłu.")]
         public float bankSharpness = 6f;
 
+        [Header("Pochylenie dziobu")]
+        [Tooltip("Maks. pochylenie dziobu w dół [°] (np. przy nurkowaniu) — żeby statek nie wyglądał dziwnie.")]
+        public float maxPitchDown = 22f;
+        [Tooltip("Maks. uniesienie dziobu [°].")]
+        public float maxPitchUp = 30f;
+        public float pitchSharpness = 8f;
+
         [Header("Silniki")]
         [Range(0f, 1f)] public float engineIdle = 0.35f;
         [Tooltip("Prędkość, przy której silniki świecą pełną mocą [m/s].")]
@@ -37,6 +44,16 @@ namespace ToTheStars.Core.Ship
             if (maxLateralSpeed <= 0f) return 0f;
             float t = Mathf.Clamp(lateralSpeed / maxLateralSpeed, -1f, 1f);
             return -t * s.maxBankAngle;
+        }
+
+        /// <summary>
+        /// Docelowe pochylenie wokół osi x [°] wg toru lotu (w Unity dodatni kąt = dziób w dół),
+        /// ograniczone do [-maxPitchUp, maxPitchDown].
+        /// </summary>
+        public static float TargetPitch(float verticalSpeed, float forwardSpeed, ShipVisualSettings s)
+        {
+            float angle = Mathf.Atan2(-verticalSpeed, Mathf.Max(0.01f, forwardSpeed)) * Mathf.Rad2Deg;
+            return Mathf.Clamp(angle, -s.maxPitchUp, s.maxPitchDown);
         }
 
         /// <summary>Wysokość statku nad punktem kontaktu z terenem; w powietrzu bez bujania.</summary>

@@ -11,6 +11,8 @@ namespace ToTheStars.Tests.EditMode.Ship
             bobAmplitude = 0.08f,
             bobFrequency = 1.5f,
             maxBankAngle = 28f,
+            maxPitchDown = 22f,
+            maxPitchUp = 30f,
             engineIdle = 0.35f,
             engineFullSpeed = 80f
         };
@@ -56,6 +58,24 @@ namespace ToTheStars.Tests.EditMode.Ship
         public void HoverOffset_InAir_HasNoBobbing()
         {
             Assert.AreEqual(0.6f, ShipPose.HoverOffset(0.37f, airborne: true, S()), 1e-5f);
+        }
+
+        [Test]
+        public void TargetPitch_FollowsFlightPath()
+        {
+            var s = S();
+            // w Unity dodatni kąt wokół osi x = dziób w dół
+            Assert.AreEqual(0f, ShipPose.TargetPitch(0f, 20f, s), 1e-4f);
+            Assert.AreEqual(11.31f, ShipPose.TargetPitch(-4f, 20f, s), 0.01f, "descending → nose down");
+            Assert.AreEqual(-11.31f, ShipPose.TargetPitch(4f, 20f, s), 0.01f, "climbing → nose up");
+        }
+
+        [Test]
+        public void TargetPitch_IsClamped_SoDivingNeverLooksWeird()
+        {
+            var s = S();
+            Assert.AreEqual(22f, ShipPose.TargetPitch(-60f, 10f, s), 1e-4f);
+            Assert.AreEqual(-30f, ShipPose.TargetPitch(60f, 10f, s), 1e-4f);
         }
 
         [Test]

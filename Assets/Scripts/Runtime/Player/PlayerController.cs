@@ -102,6 +102,8 @@ namespace ToTheStars.Runtime.Player
 
         void Update()
         {
+            // kliknięcia wykrywane co klatkę i buforowane do najbliższego kroku fizyki
+            input.Poll();
             if (model == null) return;
             float alpha = Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
             ApplyTransform(alpha, snapRotation: false);
@@ -113,9 +115,10 @@ namespace ToTheStars.Runtime.Player
             var to = new Vector3(state.X, state.Y, state.Z);
             transform.position = Vector3.Lerp(from, to, alpha);
 
-            var velocity = new Vector3(state.VX * yawInfluence, state.VY, state.VZ);
-            if (velocity.sqrMagnitude < 1e-6f) return;
-            var target = Quaternion.LookRotation(velocity, Vector3.up);
+            // tylko obrót w poziomie (lekko w stronę ruchu bocznego); pochylenie dziobu z limitem robi ShipVisual
+            var heading = new Vector3(state.VX * yawInfluence, 0f, state.VZ);
+            if (heading.sqrMagnitude < 1e-6f) return;
+            var target = Quaternion.LookRotation(heading, Vector3.up);
             transform.rotation = snapRotation
                 ? target
                 : Quaternion.Slerp(transform.rotation, target, 1f - Mathf.Exp(-rotationSharpness * Time.deltaTime));
@@ -125,9 +128,10 @@ namespace ToTheStars.Runtime.Player
         {
             if (!showDebug || model == null) return;
             GUI.color = Color.black;
-            GUI.Label(new Rect(10, 10, 400, 80),
+            string dash = state.DashCooldownLeft > 0f ? $"dash za {state.DashCooldownLeft:F1} s" : "dash gotowy";
+            GUI.Label(new Rect(10, 10, 500, 80),
                 $"Prędkość: {state.Speed:F1} m/s   Wysokość: {state.Y:F1} m\n" +
-                $"Dystans: {state.Z:F0} / {terrain.Field.TrackEnd:F0} m   {(state.Airborne ? "W POWIETRZU" : "na ziemi")}");
+                $"Dystans: {state.Z:F0} / {terrain.Field.TrackEnd:F0} m   {(state.Airborne ? (state.Diving ? "NURKOWANIE" : "W POWIETRZU") : "na ziemi")}   {dash}");
         }
     }
 }

@@ -6,10 +6,17 @@ namespace ToTheStars.Core.Player
     [Serializable]
     public class MotionSettings
     {
-        [Header("Grawitacja i docisk")]
+        [Header("Grawitacja i nurkowanie")]
         public float gravity = 20f;
-        [Tooltip("Docisk: mnożnik grawitacji w powietrzu i przy odrywaniu (nie wpływa na boost).")]
-        public float diveGravityMultiplier = 2.5f;
+        [Tooltip("Nurkowanie (kliknięcie w powietrzu, trwa do lądowania): mnożnik grawitacji.")]
+        public float diveGravityMultiplier = 4f;
+
+        [Header("Dash w bok")]
+        [Tooltip("Prędkość boczna w trakcie dasha [m/s]. Dystans ≈ dashSpeed × dashDuration.")]
+        public float dashSpeed = 32f;
+        public float dashDuration = 0.2f;
+        [Tooltip("Czas od rozpoczęcia dasha do możliwości kolejnego [s].")]
+        public float dashCooldown = 1.5f;
 
         [Header("Prędkość")]
         public float linearDrag = 0.02f;

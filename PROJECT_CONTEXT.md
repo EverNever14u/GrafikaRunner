@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–5 ukończone. Następny: **Etap 5b — Sterowanie v3 (dash, dive)**, potem **Etap 6 — Skały**.
+> statek kosmiczny, boost na podjazdach). Etapy 0–5b ukończone. Następny: **Etap 6 — Skały**.
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -141,8 +141,7 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
    Wizualnie: pochylenie dziobu w dół **ograniczone** (np. maks. ~20–25°), żeby statek nie wyglądał dziwnie.
 3. **Usunięcie docisku na ziemi**: obecnie trzymanie Spacji na ziemi zwiększa grawitację przy regule oderwania
    (statek „przykleja się” do grzbietu zamiast z niego wylecieć), co zmienia prędkość na krawędziach wydm — do usunięcia.
-   Spacja działa tylko w powietrzu (dive). *(Interpretacja uwagi „usunąłbym mechanikę dociskania — jak jesteś na krawędzi,
-   to cię przyspiesza lub zwalnia” — do potwierdzenia.)*
+   Spacja działa tylko w powietrzu (dive). *(Interpretacja potwierdzona.)*
 
 ---
 
@@ -377,7 +376,22 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Kamera: bez stałego oddalenia — mocniejsze podążanie za graczem na boki; dystans i FOV rosną z prędkością.
 - Usunięcie `PlayerSled`.
 
-### Etap 5b — Sterowanie v3: dash, dive jednym kliknięciem (TDD) (sekcja 4.5)
+### Etap 5b — Sterowanie v3: dash, dive jednym kliknięciem (TDD) (sekcja 4.5) ✅
+**Zrobione:**
+- [x] `PlayerInput`: oś skrętu + zdarzenia jednorazowe `DivePressed`, `Dash` (−1/+1); `InputEventLatch` buforuje kliknięcia z `Update`
+      do najbliższego kroku fizyki (nie gubi i nie dubluje). `IPlayerInputSource.Poll()` wołane co klatkę przez `PlayerController`.
+- [x] `DevicePlayerInput`: Shift + A/D (←/→) lub LB/RB = dash; Spacja / LPM / A = nurkowanie.
+- [x] `PlayerState`: `Diving`, `DashTimeLeft`, `DashCooldownLeft`, `DashDirection` (+ metody `WithMotion/WithDiving/WithDash`).
+- [x] `PlayerMotionModel`: zdarzenia stosowane raz na `Step` (nie na podkrok); dash = stała prędkość boczna 32 m/s przez 0.2 s (~6.4 m),
+      potem powrót do normalnego limitu prędkości bocznej, cooldown 1.5 s, krawędź toru zatrzymuje; nurkowanie tylko w powietrzu,
+      kasuje ruch w górę, grawitacja × 4 do lądowania; **na ziemi zawsze zwykła grawitacja** (usunięty docisk przy regule oderwania).
+- [x] `ShipPose.TargetPitch` (limit: 22° w dół, 30° w górę) + `ShipVisual` pochyla model; `PlayerController` obraca obiekt gracza tylko w poziomie.
+- [x] Debug na ekranie: stan nurkowania i cooldown dasha.
+- [x] Presety `Default`/`Fast`: poprawione `diveGravityMultiplier` (asset trzymał starą wartość 2.5 — ta sama pułapka co ze sceną).
+- Testy: 145 EditMode (+`InputEventLatchTests`, testy dasha / nurkowania / pochylenia, przepisane testy docisku) + 22 PlayMode.
+- Wniosek: po zmianie **znaczenia** istniejącego parametru (nie tylko nowego pola) poprawić też presety `GameTuning`.
+
+**Pierwotny plan:**
 - `PlayerInput`: zdarzenia jednorazowe (`DashLeft`, `DashRight`, `DivePressed`) obok osi skrętu; `DevicePlayerInput` wykrywa naciśnięcia
   (Shift + A/D, Spacja/LPM/przycisk pada) — w `FixedUpdate` nie wolno zgubić kliknięcia z `Update` (bufor zdarzeń).
 - `PlayerState`: `DashTimeLeft`, `DashCooldownLeft`, `DashDirection`, `Diving`.

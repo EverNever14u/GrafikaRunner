@@ -41,11 +41,38 @@ namespace ToTheStars.Core.Player
         {
             if (dt <= 0f) return state;
 
+            // zdarzenia jednorazowe (kliknięcia) — raz na wywołanie, niezależnie od liczby podkroków
+            state = ApplyEvents(state, input);
+            input = input.WithoutEvents();
+
             int steps = Math.Max(1, (int)Math.Ceiling(dt / Substep - 1e-4f));
             float h = dt / steps;
             for (int i = 0; i < steps; i++)
+            {
                 state = state.Airborne ? AirStep(state, input, h) : GroundStep(state, input, h);
+                state = TickTimers(state, h);
+            }
             return state;
+        }
+
+        PlayerState ApplyEvents(PlayerState s, PlayerInput input)
+        {
+            if (input.Dash != 0 && !s.IsDashing && s.DashCooldownLeft <= 0f)
+                s = s.WithDash(settings.dashDuration, settings.dashCooldown, input.Dash);
+
+            // nurkowanie: tylko w powietrzu; kasuje ruch w górę i trwa do lądowania
+            if (input.DivePressed && s.Airborne && !s.Diving)
+                s = s.WithMotion(s.X, s.Y, s.Z, s.VZ, Math.Min(s.VY, 0f), true, s.VX).WithDiving(true);
+
+            return s;
+        }
+
+        static PlayerState TickTimers(PlayerState s, float dt)
+        {
+            if (s.DashTimeLeft <= 0f && s.DashCooldownLeft <= 0f) return s;
+            float time = Math.Max(0f, s.DashTimeLeft - dt);
+            float cooldown = Math.Max(0f, s.DashCooldownLeft - dt);
+            return s.WithDash(time, cooldown, time > 0f ? s.DashDirection : 0);
         }
 
         PlayerState GroundStep(PlayerState s, PlayerInput input, float dt)
@@ -62,7 +89,7 @@ namespace ToTheStars.Core.Player
             speed = ClampSpeed(speed + acceleration * dt, cos0);
 
             float vz = speed * cos0;
-            float vx = Lateral(s.VX, input, ground0.DhDx, airborne: false, dt);
+            float vx = Lateral(s, input, ground0.DhDx, airborne: false, dt);
             float z1 = s.Z + vz * dt;
             float x1 = ClampToTrack(s.X + vx * dt, ref vx);
 
@@ -71,31 +98,32 @@ namespace ToTheStars.Core.Player
             float vz1 = speed * cos1;
             float vyFollowing = vz1 * ground1.DhDz + vx * ground1.DhDx;
 
+            // na ziemi zawsze zwykła grawitacja — brak „docisku” przyklejającego statek do grzbietów
             float required = LaunchRule.RequiredVerticalAcceleration(s.VY, vyFollowing, dt);
-            if (LaunchRule.ShouldLaunch(required, Gravity(input)))
+            if (LaunchRule.ShouldLaunch(required, settings.gravity))
             {
                 // ziemia ucieka spod statku — kontynuujemy lot z dotychczasową prędkością pionową
-                var flying = new PlayerState(s.X, s.Y, s.Z, vz, s.VY, true, vx);
+                var flying = s.WithMotion(s.X, s.Y, s.Z, vz, s.VY, true, vx);
                 return AirStep(flying, input, dt);
             }
 
-            return new PlayerState(x1, ground1.Height, z1, vz1, vyFollowing, false, vx);
+            return s.WithMotion(x1, ground1.Height, z1, vz1, vyFollowing, false, vx);
         }
 
         PlayerState AirStep(PlayerState s, PlayerInput input, float dt)
         {
             // dokładny rzut w obrębie podkroku (nie półjawny Euler, który „spada” 2× szybciej w pierwszym kroku
             // i kłóciłby się z regułą oderwania — statek lądowałby w tym samym podkroku, w którym się oderwał)
-            float g = Gravity(input);
+            float g = settings.gravity * (s.Diving ? settings.diveGravityMultiplier : 1f);
             float y = s.Y + s.VY * dt - 0.5f * g * dt * dt;
             float vy = s.VY - g * dt;
             float vz = Math.Min(Math.Max(s.VZ, settings.minForwardSpeed), settings.maxSpeed);
-            float vx = Lateral(s.VX, input, 0f, airborne: true, dt);
+            float vx = Lateral(s, input, 0f, airborne: true, dt);
             float z = s.Z + vz * dt;
             float x = ClampToTrack(s.X + vx * dt, ref vx);
 
             var ground = field.Sample(x, z);
-            if (y > ground.Height) return new PlayerState(x, y, z, vz, vy, true, vx);
+            if (y > ground.Height) return s.WithMotion(x, y, z, vz, vy, true, vx);
 
             // lądowanie: zostaje tylko składowa prędkości styczna do terenu
             float nx = -ground.DhDx, nz = -ground.DhDz;
@@ -110,11 +138,16 @@ namespace ToTheStars.Core.Player
             float landedVz = speed * cos;
             float landedVx = Math.Min(Math.Max(tx, -settings.maxLateralSpeed), settings.maxLateralSpeed);
             float landedVy = landedVz * ground.DhDz + landedVx * ground.DhDx;
-            return new PlayerState(x, ground.Height, z, landedVz, landedVy, false, landedVx);
+            // lądowanie kończy nurkowanie
+            return s.WithMotion(x, ground.Height, z, landedVz, landedVy, false, landedVx).WithDiving(false);
         }
 
-        float Lateral(float vx, PlayerInput input, float slopeX, bool airborne, float dt)
+        float Lateral(PlayerState s, PlayerInput input, float slopeX, bool airborne, float dt)
         {
+            // dash: stała, duża prędkość boczna przez krótki czas (zamiast zwykłego skrętu)
+            if (s.IsDashing) return s.DashDirection * settings.dashSpeed;
+
+            float vx = s.VX;
             float steer = Math.Min(Math.Max(input.Horizontal, -1f), 1f);
             float acceleration = steer * settings.lateralAcceleration * (airborne ? settings.airControl : 1f);
             if (!airborne)
@@ -134,9 +167,6 @@ namespace ToTheStars.Core.Player
             if (x < -hw) { if (vx < 0f) vx = 0f; return -hw; }
             return x;
         }
-
-        float Gravity(PlayerInput input) =>
-            settings.gravity * (input.Dive ? settings.diveGravityMultiplier : 1f);
 
         float ClampSpeed(float speed, float cos)
         {

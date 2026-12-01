@@ -12,7 +12,10 @@ namespace ToTheStars.Tests.EditMode.Player
         static MotionSettings Settings(float drag = 0f, float quadraticDrag = 0f) => new MotionSettings
         {
             gravity = 20f,
-            diveGravityMultiplier = 2.5f,
+            diveGravityMultiplier = 4f,
+            dashSpeed = 30f,
+            dashDuration = 0.2f,
+            dashCooldown = 1.5f,
             linearDrag = drag,
             quadraticDrag = quadraticDrag,
             startSpeed = 10f,
@@ -205,7 +208,7 @@ namespace ToTheStars.Tests.EditMode.Player
             for (int i = 0; i < 1000; i++)
             {
                 float previousZ = s.Z;
-                s = m.Step(s, Dive, Dt);
+                s = m.Step(s, NoInput, Dt);
                 Assert.Greater(s.Z, previousZ, $"step {i}");
                 Assert.GreaterOrEqual(s.ForwardSpeed, 4f - 1e-4f, $"step {i}");
             }
@@ -220,7 +223,7 @@ namespace ToTheStars.Tests.EditMode.Player
 
             for (int i = 0; i < 300; i++)
             {
-                s = m.Step(s, Dive, Dt);
+                s = m.Step(s, NoInput, Dt);
                 Assert.IsFalse(s.Airborne, $"step {i}");
                 Assert.AreEqual(p.Height(s.Z), s.Y, 1e-4f, $"step {i}");
             }
@@ -231,7 +234,7 @@ namespace ToTheStars.Tests.EditMode.Player
         {
             var p = new LinearProfile(-2f);
 
-            var s = Run(Boosted(p), Grounded(p, 0f, 10f), Dive, 30f);
+            var s = Run(Boosted(p), Grounded(p, 0f, 10f), NoInput, 30f);
 
             Assert.LessOrEqual(s.Speed, 100f + 1e-3f);
         }
@@ -266,26 +269,61 @@ namespace ToTheStars.Tests.EditMode.Player
         }
 
         [Test]
-        public void Step_DiveOverCrest_StaysGrounded_WhereNormalLaunches()
+        public void Step_DivePressedOnGround_DoesNothing_CrestLaunchesTheSame()
         {
-            var p = new SineProfile(4f, 40f); // krzywizna na grzbiecie ≈ 0.099 → oderwanie bez docisku od ~14 m/s, z dociskiem od ~22 m/s
+            var p = new SineProfile(4f, 40f); // krzywizna na grzbiecie ≈ 0.099 → oderwanie od ~14 m/s
             var m = Physics(p);
 
             // obserwujemy co podkrok: krótki podskok może trwać krócej niż jeden krok 0.02 s
             const float step = PlayerMotionModel.Substep;
-            bool normalLaunched = false, divedLaunched = false;
             var normal = Grounded(p, 8f, 18f);
-            var dived = Grounded(p, 8f, 18f);
+            var pressed = Grounded(p, 8f, 18f);
+            bool normalLaunched = false, pressedLaunched = false;
             for (int i = 0; i < 100; i++)
             {
                 normal = m.Step(normal, NoInput, step);
-                dived = m.Step(dived, Dive, step);
+                pressed = m.Step(pressed, pressed.Airborne ? NoInput : Dive, step);
                 normalLaunched |= normal.Airborne;
-                divedLaunched |= dived.Airborne;
+                pressedLaunched |= pressed.Airborne;
+                if (!pressed.Airborne) Assert.IsFalse(pressed.Diving, "dive cannot start on the ground");
             }
 
             Assert.IsTrue(normalLaunched);
-            Assert.IsFalse(divedLaunched);
+            Assert.IsTrue(pressedLaunched, "no ground 'dive' sticking the ship to crests anymore");
+        }
+
+        [Test]
+        public void Dive_OneClick_ContinuesUntilLanding()
+        {
+            var p = new LinearProfile(0f);
+            var m = Physics(p);
+            var start = new PlayerState(0f, 50f, 0f, 10f, 0f, true);
+
+            var dived = m.Step(start, Dive, Dt);            // jedno kliknięcie
+            Assert.IsTrue(dived.Diving);
+            var normal = start;
+            for (int i = 0; i < 25; i++)
+            {
+                dived = m.Step(dived, NoInput, Dt);         // bez trzymania
+                normal = m.Step(normal, NoInput, Dt);
+            }
+            Assert.IsTrue(dived.Diving, "dive continues without holding the button");
+            Assert.Less(dived.Y, normal.Y, "diving falls faster");
+
+            dived = Run(m, dived, NoInput, 5f);
+            Assert.IsFalse(dived.Airborne);
+            Assert.IsFalse(dived.Diving, "dive ends on landing");
+        }
+
+        [Test]
+        public void Dive_CancelsUpwardMomentum()
+        {
+            var p = new LinearProfile(0f);
+            var rising = new PlayerState(0f, 20f, 0f, 10f, 12f, true);
+
+            var s = Physics(p).Step(rising, Dive, Dt);
+
+            Assert.LessOrEqual(s.VY, 0f);
         }
 
         [Test]
@@ -312,14 +350,98 @@ namespace ToTheStars.Tests.EditMode.Player
             Assert.AreEqual(10f + 5f - 0.5f * 20f, s.Y, 0.1f);
         }
 
+        // ---------- dash w bok ----------
+
+        static readonly PlayerInput DashRight = new PlayerInput(0f, false, dash: 1);
+        static readonly PlayerInput DashLeft = new PlayerInput(0f, false, dash: -1);
+
         [Test]
-        public void Step_DiveInAir_FallsFaster()
+        public void Dash_MovesQuicklySideways_ByDashSpeedTimesDuration()
         {
             var p = new LinearProfile(0f);
-            var m = Physics(p);
-            var start = new PlayerState(0f, 50f, 0f, 10f, 0f, true);
+            var settings = WideTrack();
+            var m = Physics(p, settings);
 
-            Assert.Less(Run(m, start, Dive, 0.5f).Y, Run(m, start, NoInput, 0.5f).Y);
+            var s = m.Step(Grounded(p, 0f, 10f), DashRight, Dt);
+            s = Run(m, s, NoInput, settings.dashDuration - Dt);
+
+            Assert.AreEqual(settings.dashSpeed * settings.dashDuration, s.X, 0.3f);
+        }
+
+        [Test]
+        public void Dash_EndsSmoothlyIntoNormalLateralSpeed()
+        {
+            var p = new LinearProfile(0f);
+            var settings = WideTrack();
+            var m = Physics(p, settings);
+
+            var s = m.Step(Grounded(p, 0f, 10f), DashLeft, Dt);
+            s = Run(m, s, NoInput, settings.dashDuration + 0.05f);
+
+            Assert.AreEqual(0f, s.DashTimeLeft, 1e-5f);
+            Assert.GreaterOrEqual(s.VX, -settings.maxLateralSpeed - 1e-3f, "after the dash lateral speed is back within normal limits");
+            s = Run(m, s, NoInput, 2f);
+            Assert.Less(Math.Abs(s.VX), 0.5f);
+        }
+
+        [Test]
+        public void Dash_Cooldown_BlocksSecondDash_UntilItExpires()
+        {
+            var p = new LinearProfile(0f);
+            var settings = WideTrack();
+            var m = Physics(p, settings);
+
+            var s = m.Step(Grounded(p, 0f, 10f), DashRight, Dt);
+            s = Run(m, s, NoInput, 0.5f);
+            float xBefore = s.X;
+            s = m.Step(s, DashRight, Dt);
+            Assert.AreEqual(0f, s.DashTimeLeft, 1e-5f, "dash on cooldown must be ignored");
+
+            s = Run(m, s, NoInput, settings.dashCooldown);
+            s = m.Step(s, DashRight, Dt);
+            Assert.Greater(s.DashTimeLeft, 0f, "dash available again after cooldown");
+            Assert.Greater(s.X, xBefore);
+        }
+
+        [Test]
+        public void Dash_StopsAtTrackEdge()
+        {
+            var p = new LinearProfile(0f);
+            var m = Physics(p); // pas ±12 m
+            var start = new PlayerState(11f, 0f, 0f, 10f, 0f, false);
+
+            var s = m.Step(start, DashRight, Dt);
+            s = Run(m, s, NoInput, 0.5f);
+
+            Assert.LessOrEqual(s.X, 12f + 1e-4f);
+        }
+
+        [Test]
+        public void Dash_WorksInAir()
+        {
+            var p = new LinearProfile(0f);
+            var settings = WideTrack();
+            var m = Physics(p, settings);
+            var flying = new PlayerState(0f, 30f, 0f, 10f, 0f, true);
+
+            var s = m.Step(flying, DashLeft, Dt);
+            s = Run(m, s, NoInput, settings.dashDuration - Dt);
+
+            Assert.IsTrue(s.Airborne);
+            Assert.AreEqual(-settings.dashSpeed * settings.dashDuration, s.X, 0.3f);
+        }
+
+        [Test]
+        public void Events_AreAppliedOncePerStep_EvenWithManySubsteps()
+        {
+            var p = new LinearProfile(0f);
+            var settings = WideTrack();
+            var m = Physics(p, settings);
+
+            var s = m.Step(Grounded(p, 0f, 10f), DashRight, 0.1f);
+
+            Assert.AreEqual(settings.dashDuration - 0.1f, s.DashTimeLeft, 1e-4f);
+            Assert.AreEqual(settings.dashCooldown - 0.1f, s.DashCooldownLeft, 1e-4f);
         }
 
         [Test]
