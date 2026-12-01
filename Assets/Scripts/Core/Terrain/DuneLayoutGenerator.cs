@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+
+namespace ToTheStars.Core.Terrain
+{
+    /// <summary>
+    /// Rozmieszcza wydmy z seeda:
+    /// <list type="number">
+    /// <item>Grzbiety (nieomijalne) co losową przerwę — zawsze kilka na trasie.</item>
+    /// <item>Wydmy pojedyncze metodą prób i odrzuceń, z gęstością zależną od odcinka (rytm toru).</item>
+    /// </list>
+    /// Reguły: brak wydm na starcie i przed górą, footprinty się nie nakładają,
+    /// obok wydm pojedynczych zawsze zostaje przejazd ≥ minPassGap, podjazdy nie są za strome.
+    /// </summary>
+    public class DuneLayoutGenerator
+    {
+
+        readonly DuneFieldSettings s;
+        readonly Random rng;
+        readonly List<DuneFeature> features = new List<DuneFeature>();
+
+        public DuneLayoutGenerator(DuneFieldSettings settings, int seed)
+        {
+            s = settings ?? throw new ArgumentNullException(nameof(settings));
+            rng = new Random(seed);
+        }
+
+        public IReadOnlyList<DuneFeature> Generate()
+        {
+            features.Clear();
+            PlaceRidges();
+            PlaceSingles();
+            features.Sort((a, b) => a.MinZ.CompareTo(b.MinZ));
+            return features.ToArray();
+        }
+
+        void PlaceRidges()
+        {
+            float cursor = s.startFlatLength + Range(s.ridgeFirstOffsetMin, s.ridgeFirstOffsetMax);
+            while (true)
+            {
+                float windward = Range(s.ridgeWindwardMin, s.ridgeWindwardMax);
+                float slip = Range(s.ridgeSlipMin, s.ridgeSlipMax);
+                float curve = Range(0f, s.ridgeCurveMax);
+                float wavelength = Range(s.ridgeCurveWavelengthMin, s.ridgeCurveWavelengthMax);
+                float phase = Range(0f, 2f * (float)Math.PI);
+                float height = LimitHeight(DuneKind.Ridge, Range(s.ridgeHeightMin, s.ridgeHeightMax), windward);
+
+                float crest = cursor + windward + curve;
+                var ridge = DuneFeature.Ridge(crest, s.trackHalfWidth + s.ridgeExtraHalfWidth, s.ridgeEdgeFade,
+                    height, windward, slip, curve, wavelength, phase);
+                if (ridge.MaxZ > s.DuneZoneEnd) break;
+
+                features.Add(ridge);
+                cursor = ridge.MaxZ + Math.Max(s.footprintGap, Range(s.ridgeGapMin, s.ridgeGapMax));
+            }
+        }
+
+        void PlaceSingles()
+        {
+            var free = FreeIntervalsBetweenRidges();
+
+            for (float sectionStart = s.startFlatLength; sectionStart < s.DuneZoneEnd; sectionStart += s.sectionLength)
+            {
+                var sectionFree = Clip(free, sectionStart, sectionStart + s.sectionLength);
+                float freeLength = TotalLength(sectionFree);
+                if (freeLength <= 0f) continue;
+
+                float density = Range(s.sectionDensityMin, s.sectionDensityMax);
+                int target = (int)Math.Round(s.singlesPer100m * freeLength / 100f * density);
+                int placed = 0;
+                for (int i = 0; i < target * s.attemptsPerSingle && placed < target; i++)
+                    if (TryPlaceSingle(sectionFree, freeLength)) placed++;
+            }
+
+            // gwarantowane minimum — rytm mógł wylosować same rzadkie odcinki
+            float totalFree = TotalLength(free);
+            for (int i = 0; i < s.singleExtraAttempts && CountSingles() < s.singleMinCount && totalFree > 0f; i++)
+                TryPlaceSingle(free, totalFree);
+        }
+
+        /// <summary>Wolne odcinki z między grzbietami (z odstępem), w których mogą leżeć wydmy pojedyncze.</summary>
+        List<(float a, float b)> FreeIntervalsBetweenRidges()
+        {
+            var result = new List<(float, float)>();
+            float cursor = s.startFlatLength;
+            var ridges = features.FindAll(f => f.Kind == DuneKind.Ridge);
+            ridges.Sort((p, q) => p.MinZ.CompareTo(q.MinZ));
+            foreach (var r in ridges)
+            {
+                if (r.MinZ - s.footprintGap > cursor) result.Add((cursor, r.MinZ - s.footprintGap));
+                cursor = Math.Max(cursor, r.MaxZ + s.footprintGap);
+            }
+            if (s.DuneZoneEnd > cursor) result.Add((cursor, s.DuneZoneEnd));
+            return result;
+        }
+
+        static List<(float a, float b)> Clip(List<(float a, float b)> intervals, float lo, float hi)
+        {
+            var result = new List<(float, float)>();
+            foreach (var (a, b) in intervals)
+            {
+                float ca = Math.Max(a, lo), cb = Math.Min(b, hi);
+                if (cb > ca) result.Add((ca, cb));
+            }
+            return result;
+        }
+
+        static float TotalLength(List<(float a, float b)> intervals)
+        {
+            float sum = 0f;
+            foreach (var (a, b) in intervals) sum += b - a;
+            return sum;
+        }
+
+        /// <summary>Losuje punkt w wolnych odcinkach (proporcjonalnie do długości) i próbuje tam postawić wydmę.</summary>
+        bool TryPlaceSingle(List<(float a, float b)> free, float freeLength)
+        {
+            float pick = Range(0f, freeLength);
+            float anchor = free[free.Count - 1].b;
+            foreach (var (a, b) in free)
+            {
+                if (pick <= b - a) { anchor = a + pick; break; }
+                pick -= b - a;
+            }
+
+            float hw = s.trackHalfWidth;
+            float halfWidth = Range(s.singleHalfWidthMin, s.singleHalfWidthMax);
+            float windward = Range(s.singleWindwardMin, s.singleWindwardMax);
+            float slip = Range(s.singleSlipMin, s.singleSlipMax);
+            float horn = Range(0f, s.singleHornMax);
+            float height = LimitHeight(DuneKind.Single, Range(s.singleHeightMin, s.singleHeightMax), windward);
+            float centerX = Range(-hw + halfWidth, hw - halfWidth);
+            // punkt kotwiczący to środek footprintu w z
+            float crest = anchor + 0.5f * (windward - slip);
+
+            var dune = DuneFeature.Single(centerX, crest, halfWidth, height, windward, slip, horn);
+            if (!CanPlace(dune)) return false;
+            features.Add(dune);
+            return true;
+        }
+
+        int CountSingles()
+        {
+            int count = 0;
+            foreach (var f in features) if (f.Kind == DuneKind.Single) count++;
+            return count;
+        }
+
+        bool CanPlace(DuneFeature candidate)
+        {
+            if (candidate.MinZ < s.startFlatLength || candidate.MaxZ > s.DuneZoneEnd) return false;
+
+            float g = s.footprintGap;
+            var neighbours = new List<DuneFeature>();
+            foreach (var f in features)
+            {
+                bool overlaps2D = candidate.MinX - g < f.MaxX && f.MinX - g < candidate.MaxX &&
+                                  candidate.MinZ - g < f.MaxZ && f.MinZ - g < candidate.MaxZ;
+                if (overlaps2D) return false;
+
+                bool overlapsInZ = candidate.MinZ <= f.MaxZ && f.MinZ <= candidate.MaxZ;
+                if (f.Kind == DuneKind.Single && overlapsInZ) neighbours.Add(f);
+            }
+
+            if (neighbours.Count == 0) return true;
+            return LeavesPassableGap(candidate, neighbours);
+        }
+
+        /// <summary>
+        /// Czy w całym zakresie z kandydata obok aktywnych wydm zostaje przejazd ≥ minPassGap?
+        /// Zbiór aktywnych wydm zmienia się tylko na ich krawędziach w z, więc wystarczy sprawdzić
+        /// krawędzie i punkty pomiędzy nimi — wynik jest dokładny, nie przybliżony.
+        /// </summary>
+        bool LeavesPassableGap(DuneFeature candidate, List<DuneFeature> neighbours)
+        {
+            var breakpoints = new List<float> { candidate.MinZ, candidate.MaxZ };
+            foreach (var f in neighbours)
+            {
+                if (f.MinZ > candidate.MinZ && f.MinZ < candidate.MaxZ) breakpoints.Add(f.MinZ);
+                if (f.MaxZ > candidate.MinZ && f.MaxZ < candidate.MaxZ) breakpoints.Add(f.MaxZ);
+            }
+            breakpoints.Sort();
+
+            var probes = new List<float>(breakpoints);
+            for (int i = 1; i < breakpoints.Count; i++) probes.Add(0.5f * (breakpoints[i - 1] + breakpoints[i]));
+
+            var intervals = new List<(float, float)>();
+            foreach (float z in probes)
+            {
+                intervals.Clear();
+                intervals.Add((candidate.MinX, candidate.MaxX));
+                foreach (var f in neighbours)
+                    if (f.MinZ <= z && z <= f.MaxZ) intervals.Add((f.MinX, f.MaxX));
+
+                if (MaxFreeGap(intervals, -s.trackHalfWidth, s.trackHalfWidth) < s.minPassGap) return false;
+            }
+            return true;
+        }
+
+        float LimitHeight(DuneKind kind, float height, float windward) =>
+            (float)Math.Min(height, s.maxWindwardSlope * windward / DuneFeature.SlopeCoefficient(kind));
+
+        float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+
+        /// <summary>Największa wolna przerwa w [lo, hi] po odjęciu przedziałów.</summary>
+        public static float MaxFreeGap(IList<(float min, float max)> intervals, float lo, float hi)
+        {
+            var sorted = new List<(float min, float max)>(intervals);
+            sorted.Sort((a, b) => a.min.CompareTo(b.min));
+
+            float best = 0f, cursor = lo;
+            foreach (var (min, max) in sorted)
+            {
+                best = Math.Max(best, Math.Min(min, hi) - cursor);
+                cursor = Math.Max(cursor, max);
+                if (cursor >= hi) break;
+            }
+            return Math.Max(best, hi - cursor);
+        }
+    }
+}

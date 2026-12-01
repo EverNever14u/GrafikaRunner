@@ -11,8 +11,8 @@ namespace ToTheStars.Core.Player
         public float startSpeed = 10f;
         public float minForwardSpeed = 4f;
         public float maxSpeed = 100f;
-        public float lateralSpeed = 8f;
-        public float trackHalfWidth = 12f;
+        public float lateralSpeed = 18f;
+        public float trackHalfWidth = 36f;
 
         public MotionSettings Clone() => (MotionSettings)MemberwiseClone();
     }

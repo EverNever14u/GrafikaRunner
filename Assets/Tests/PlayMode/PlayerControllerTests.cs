@@ -53,7 +53,7 @@ namespace ToTheStars.Tests.PlayMode
             yield return null;
 
             Assert.IsFalse(player.State.Airborne);
-            Assert.AreEqual(terrain.Profile.Height(player.State.Z), player.State.Y, 1e-3f);
+            Assert.AreEqual(terrain.Field.Height(player.State.X, player.State.Z), player.State.Y, 1e-3f);
             Assert.AreEqual(0f, player.State.X, 1e-3f);
         }
 
@@ -99,7 +99,7 @@ namespace ToTheStars.Tests.PlayMode
             yield return null;
 
             Assert.Less(player.State.Z, travelled);
-            Assert.AreEqual(terrain.Profile.Height(player.State.Z), player.State.Y, 1e-3f);
+            Assert.AreEqual(terrain.Field.Height(player.State.X, player.State.Z), player.State.Y, 1e-3f);
         }
     }
 }

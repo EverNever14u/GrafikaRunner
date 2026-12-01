@@ -17,21 +17,27 @@ namespace ToTheStars.Core.Player
     {
         public const float Substep = 0.005f;
 
-        readonly IHeightProfile profile;
+        readonly ITerrainField field;
         readonly MotionSettings settings;
 
-        public PlayerMotionModel(IHeightProfile profile, MotionSettings settings)
+        public PlayerMotionModel(ITerrainField field, MotionSettings settings)
         {
-            this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
+            this.field = field ?? throw new ArgumentNullException(nameof(field));
             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        }
+
+        /// <summary>Wygoda dla torów 1D (testy): profil h(z) owinięty w pole niezależne od x.</summary>
+        public PlayerMotionModel(IHeightProfile profile, MotionSettings settings)
+            : this(profile == null ? null : new ProfileField(profile, settings?.trackHalfWidth ?? 0f), settings)
+        {
         }
 
         public PlayerState CreateStartState(float z)
         {
-            float slope = profile.Slope(z);
-            Direction(slope, out float cos, out float sin);
+            var ground = field.Sample(0f, z);
+            Direction(ground.DhDz, out float cos, out float sin);
             float speed = settings.startSpeed;
-            return new PlayerState(0f, profile.Height(z), z, speed * cos, speed * sin, false);
+            return new PlayerState(0f, ground.Height, z, speed * cos, speed * sin, false);
         }
 
         public PlayerState Step(PlayerState state, PlayerInput input, float dt)
@@ -48,7 +54,7 @@ namespace ToTheStars.Core.Player
         PlayerState GroundStep(PlayerState s, PlayerInput input, float dt)
         {
             float g = Gravity(input);
-            float slope0 = profile.Slope(s.Z);
+            float slope0 = field.Sample(s.X, s.Z).DhDz;
             Direction(slope0, out float cos0, out float sin0);
 
             float speed = s.Speed;
@@ -59,7 +65,8 @@ namespace ToTheStars.Core.Player
             float z1 = s.Z + vz * dt;
             float x1 = Lateral(s.X, input, dt);
 
-            float slope1 = profile.Slope(z1);
+            var ground1 = field.Sample(x1, z1);
+            float slope1 = ground1.DhDz;
             Direction(slope1, out float cos1, out float sin1);
             float vyFollowing = speed * sin1;
 
@@ -71,7 +78,7 @@ namespace ToTheStars.Core.Player
                 return AirStep(flying, input, dt);
             }
 
-            return new PlayerState(x1, profile.Height(z1), z1, speed * cos1, vyFollowing, false);
+            return new PlayerState(x1, ground1.Height, z1, speed * cos1, vyFollowing, false);
         }
 
         PlayerState AirStep(PlayerState s, PlayerInput input, float dt)
@@ -83,14 +90,13 @@ namespace ToTheStars.Core.Player
             float y = s.Y + vy * dt;
             float x = Lateral(s.X, input, dt);
 
-            float ground = profile.Height(z);
-            if (y > ground) return new PlayerState(x, y, z, vz, vy, true);
+            var ground = field.Sample(x, z);
+            if (y > ground.Height) return new PlayerState(x, y, z, vz, vy, true);
 
             // lądowanie: zachowujemy tylko składową prędkości styczną do zbocza
-            float slope = profile.Slope(z);
-            Direction(slope, out float cos, out float sin);
+            Direction(ground.DhDz, out float cos, out float sin);
             float speed = ClampSpeed(vz * cos + vy * sin, cos);
-            return new PlayerState(x, ground, z, speed * cos, speed * sin, false);
+            return new PlayerState(x, ground.Height, z, speed * cos, speed * sin, false);
         }
 
         float Gravity(PlayerInput input) =>

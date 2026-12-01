@@ -343,8 +343,8 @@ MonoBehaviour:
     startSpeed: 10
     minForwardSpeed: 4
     maxSpeed: 100
-    lateralSpeed: 8
-    trackHalfWidth: 12
+    lateralSpeed: 18
+    trackHalfWidth: 36
   startZ: 5
   edgeMargin: 1
   rotationSharpness: 12
@@ -829,7 +829,7 @@ MonoBehaviour:
   height: 4.5
   lookAhead: 8
   lookHeight: 1
-  lateralFollow: 0.6
+  lateralFollow: 0.85
   smoothTime: 0.2
   minClearance: 1.5
 --- !u!1 &1213415701
@@ -1290,19 +1290,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81e70678f7208754a9fb7bf9d7cd15a2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Terrain.TerrainGenerator
-  dunes:
+  field:
     trackLength: 1000
-    startFlatLength: 30
-    blendLength: 40
+    trackHalfWidth: 36
+    startFlatLength: 40
+    blendLength: 30
     mountainLength: 150
     peakHeight: 60
-    waveCount: 3
-    minWavelength: 30
-    maxWavelength: 80
-    maxDuneSlope: 0.7
-    minAmplitudeFactor: 0.5
+    mountainClearance: 40
+    baseNoiseAmplitude: 1.2
+    baseNoiseScale: 0.03
+    ridgeGapMin: 70
+    ridgeGapMax: 140
+    ridgeFirstOffsetMin: 20
+    ridgeFirstOffsetMax: 60
+    ridgeHeightMin: 4
+    ridgeHeightMax: 9
+    ridgeWindwardMin: 35
+    ridgeWindwardMax: 60
+    ridgeSlipMin: 10
+    ridgeSlipMax: 18
+    ridgeCurveMax: 8
+    ridgeCurveWavelengthMin: 50
+    ridgeCurveWavelengthMax: 110
+    ridgeExtraHalfWidth: 60
+    ridgeEdgeFade: 20
+    singleAttemptsPer100m: 6
+    singleMinCount: 8
+    singleExtraAttempts: 300
+    singleHalfWidthMin: 6
+    singleHalfWidthMax: 15
+    singleHeightMin: 3
+    singleHeightMax: 10
+    singleWindwardMin: 18
+    singleWindwardMax: 35
+    singleSlipMin: 7
+    singleSlipMax: 12
+    singleHornMax: 6
+    footprintGap: 4
+    minPassGap: 10
+    sectionLength: 150
+    sectionDensityMin: 0.25
+    sectionDensityMax: 1
+    maxWindwardSlope: 0.6
   banks:
-    trackHalfWidth: 12
     bankWidth: 25
     bankHeight: 8
     noiseAmplitude: 3
@@ -1316,6 +1347,10 @@ MonoBehaviour:
   lengthBeforeStart: 40
   lengthAfterPeak: 60
   material: {fileID: 2100000, guid: 46a734babd45189468b6e27c8fd33cb0, type: 2}
+  streamTarget: {fileID: 599265057}
+  viewDistanceAhead: 450
+  keepBehind: 60
+  maxChunksPerFrame: 2
 --- !u!4 &2109494273
 Transform:
   m_ObjectHideFlags: 0

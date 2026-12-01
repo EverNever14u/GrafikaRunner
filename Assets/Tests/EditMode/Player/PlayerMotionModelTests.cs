@@ -43,7 +43,8 @@ namespace ToTheStars.Tests.EditMode.Player
         [Test]
         public void Constructor_NullArguments_Throw()
         {
-            Assert.Throws<ArgumentNullException>(() => new PlayerMotionModel(null, Settings()));
+            Assert.Throws<ArgumentNullException>(() => new PlayerMotionModel((IHeightProfile)null, Settings()));
+            Assert.Throws<ArgumentNullException>(() => new PlayerMotionModel((ITerrainField)null, Settings()));
             Assert.Throws<ArgumentNullException>(() => new PlayerMotionModel(new LinearProfile(0f), null));
         }
 
@@ -324,7 +325,7 @@ namespace ToTheStars.Tests.EditMode.Player
         {
             for (int seed = 0; seed < 10; seed++)
             {
-                var profile = new DuneProfile(new DuneSettings(), seed);
+                var profile = new DuneField(new DuneFieldSettings(), seed);
                 var m = new PlayerMotionModel(profile, Settings(drag: 0.02f));
                 var s = m.CreateStartState(0f);
 

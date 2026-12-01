@@ -3,38 +3,37 @@ using System;
 namespace ToTheStars.Core.Terrain
 {
     /// <summary>
-    /// Pełna powierzchnia terenu h(x, z): w pasie jazdy dokładnie profil trasy,
-    /// poza nim skarpy z szumem (tylko wizualnie — rozgrywka korzysta z profilu).
+    /// Powierzchnia do wyświetlania: w pasie jazdy dokładnie pole terenu,
+    /// poza nim skarpy z szumem (czysto wizualne — gracz nie wyjeżdża z pasa).
     /// </summary>
-    public class TerrainSurface
+    public class BankedSurface
     {
-        readonly IHeightProfile profile;
+        readonly ITerrainField field;
         readonly BankSettings banks;
         readonly int seed;
 
-        public IHeightProfile Profile => profile;
-        public float TrackHalfWidth => banks.trackHalfWidth;
+        public ITerrainField Field => field;
+        public float TrackHalfWidth => field.TrackHalfWidth;
 
-        public TerrainSurface(IHeightProfile profile, BankSettings banks, int seed)
+        public BankedSurface(ITerrainField field, BankSettings banks, int seed)
         {
-            this.profile = profile ?? throw new ArgumentNullException(nameof(profile));
+            this.field = field ?? throw new ArgumentNullException(nameof(field));
             this.banks = banks ?? throw new ArgumentNullException(nameof(banks));
-            if (banks.trackHalfWidth <= 0) throw new ArgumentException("trackHalfWidth must be > 0");
             if (banks.bankWidth <= 0) throw new ArgumentException("bankWidth must be > 0");
             this.seed = seed;
         }
 
-        public bool IsOnTrack(float x) => Math.Abs(x) <= banks.trackHalfWidth;
+        public bool IsOnTrack(float x) => Math.Abs(x) <= field.TrackHalfWidth;
 
         public float Height(float x, float z)
         {
-            float trackHeight = profile.Height(z);
-            double distanceFromTrack = Math.Abs(x) - banks.trackHalfWidth;
-            if (distanceFromTrack <= 0) return trackHeight;
+            float terrain = field.Height(x, z);
+            double distanceFromTrack = Math.Abs(x) - field.TrackHalfWidth;
+            if (distanceFromTrack <= 0) return terrain;
 
             double w = Smooth.Step(distanceFromTrack / banks.bankWidth);
             double noise = ValueNoise(x * banks.noiseScale, z * banks.noiseScale);
-            return (float)(trackHeight + w * (banks.bankHeight + noise * banks.noiseAmplitude));
+            return (float)(terrain + w * (banks.bankHeight + noise * banks.noiseAmplitude));
         }
 
         /// <summary>Gładki szum wartości w zakresie [0, 1].</summary>

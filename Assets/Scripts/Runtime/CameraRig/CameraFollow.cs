@@ -16,7 +16,7 @@ namespace ToTheStars.Runtime.CameraRig
         [SerializeField] float lookAhead = 8f;
         [SerializeField] float lookHeight = 1f;
         [Range(0f, 1f)]
-        [SerializeField] float lateralFollow = 0.6f;
+        [SerializeField] float lateralFollow = 0.85f;
         [SerializeField] float smoothTime = 0.2f;
         [SerializeField] float minClearance = 1.5f;
 

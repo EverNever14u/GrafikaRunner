@@ -41,7 +41,7 @@ namespace ToTheStars.Runtime.Player
         {
             var settings = motion.Clone();
             settings.trackHalfWidth = Mathf.Max(0f, terrain.Surface.TrackHalfWidth - edgeMargin);
-            model = new PlayerMotionModel(terrain.Profile, settings);
+            model = new PlayerMotionModel(terrain.Field, settings);
             state = previous = model.CreateStartState(startZ);
             ApplyTransform(1f, snapRotation: true);
         }
@@ -100,7 +100,7 @@ namespace ToTheStars.Runtime.Player
             GUI.color = Color.black;
             GUI.Label(new Rect(10, 10, 400, 80),
                 $"Prędkość: {state.Speed:F1} m/s   Wysokość: {state.Y:F1} m\n" +
-                $"Dystans: {state.Z:F0} / {terrain.Profile.TrackEnd:F0} m   {(state.Airborne ? "W POWIETRZU" : "na ziemi")}");
+                $"Dystans: {state.Z:F0} / {terrain.Field.TrackEnd:F0} m   {(state.Airborne ? "W POWIETRZU" : "na ziemi")}");
         }
     }
 }

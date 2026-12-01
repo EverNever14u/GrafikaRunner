@@ -9,6 +9,7 @@ namespace ToTheStars.Tests.PlayMode
     public class TerrainGeneratorTests
     {
         GameObject root;
+        GameObject target;
         TerrainGenerator generator;
 
         [SetUp]
@@ -19,28 +20,34 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [TearDown]
-        public void TearDown() => Object.Destroy(root);
+        public void TearDown()
+        {
+            Object.Destroy(root);
+            if (target != null) Object.Destroy(target);
+        }
+
+        static void Bounds(GameObject root, out float minZ, out float maxZ)
+        {
+            minZ = float.MaxValue; maxZ = float.MinValue;
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+            {
+                minZ = Mathf.Min(minZ, r.bounds.min.z);
+                maxZ = Mathf.Max(maxZ, r.bounds.max.z);
+            }
+        }
 
         [UnityTest]
-        public IEnumerator Generate_CreatesChunksCoveringWholeTrack()
+        public IEnumerator Generate_WithoutStreamTarget_CreatesChunksCoveringWholeTrack()
         {
             generator.Generate(42);
             yield return null;
 
-            var filters = root.GetComponentsInChildren<MeshFilter>();
-            Assert.AreEqual(generator.ChunkCount, filters.Length);
-            Assert.Greater(filters.Length, 1);
+            Assert.AreEqual(generator.TotalChunkCount, root.GetComponentsInChildren<MeshFilter>().Length);
+            Assert.AreEqual(generator.TotalChunkCount, generator.ActiveChunkCount);
 
-            float minZ = float.MaxValue, maxZ = float.MinValue;
-            foreach (var f in filters)
-            {
-                var b = f.GetComponent<MeshRenderer>().bounds;
-                minZ = Mathf.Min(minZ, b.min.z);
-                maxZ = Mathf.Max(maxZ, b.max.z);
-            }
-
+            Bounds(root, out float minZ, out float maxZ);
             Assert.LessOrEqual(minZ, 0f);
-            Assert.GreaterOrEqual(maxZ, generator.Profile.TrackEnd);
+            Assert.GreaterOrEqual(maxZ, generator.Field.TrackEnd);
         }
 
         [UnityTest]
@@ -49,7 +56,7 @@ namespace ToTheStars.Tests.PlayMode
             generator.Generate(7);
             yield return null;
 
-            var filter = root.GetComponentsInChildren<MeshFilter>()[3];
+            var filter = root.GetComponentsInChildren<MeshFilter>()[4];
             var vertices = filter.sharedMesh.vertices;
             for (int i = 0; i < vertices.Length; i += 37)
             {
@@ -66,8 +73,30 @@ namespace ToTheStars.Tests.PlayMode
             generator.Generate(2);
             yield return null;
 
-            Assert.AreEqual(generator.ChunkCount, root.GetComponentsInChildren<MeshFilter>().Length);
-            Assert.AreEqual(2, generator.Profile.Seed);
+            Assert.AreEqual(generator.TotalChunkCount, root.GetComponentsInChildren<MeshFilter>().Length);
+            Assert.AreEqual(2, generator.Field.Seed);
+        }
+
+        [UnityTest]
+        public IEnumerator Streaming_KeepsOnlyChunksAroundTarget()
+        {
+            target = new GameObject("StreamTarget");
+            target.transform.position = new Vector3(0f, 0f, 0f);
+            generator.SetStreamTarget(target.transform);
+            generator.Generate(3);
+            yield return null;
+
+            Assert.Less(generator.ActiveChunkCount, generator.TotalChunkCount);
+            Bounds(root, out _, out float maxNear);
+            Assert.GreaterOrEqual(maxNear, generator.ViewDistanceAhead);
+            Assert.Less(maxNear, generator.Field.TrackEnd);
+
+            target.transform.position = new Vector3(0f, 0f, generator.Field.TrackEnd - 100f);
+            for (int i = 0; i < 60; i++) yield return null;
+
+            Bounds(root, out float minFar, out float maxFar);
+            Assert.Greater(minFar, 100f, "chunks far behind the target should be removed");
+            Assert.GreaterOrEqual(maxFar, generator.Field.TrackEnd);
         }
     }
 }
