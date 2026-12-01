@@ -19,6 +19,8 @@ namespace ToTheStars.Runtime.Player
         [Tooltip("Odstęp od krawędzi pasa trasy, żeby model gracza nie wjeżdżał w skarpę.")]
         [SerializeField] float edgeMargin = 1f;
         [SerializeField] float rotationSharpness = 12f;
+        [Tooltip("Jak mocno statek odwraca dziób w stronę ruchu bocznego (0 = zawsze prosto, 1 = dokładnie wg prędkości).")]
+        [Range(0f, 1f)] [SerializeField] float yawInfluence = 0.35f;
         [SerializeField] bool showDebug = true;
 
         // wartości domyślne, gdy w scenie nie ma GameConfig (np. w testach)
@@ -111,7 +113,7 @@ namespace ToTheStars.Runtime.Player
             var to = new Vector3(state.X, state.Y, state.Z);
             transform.position = Vector3.Lerp(from, to, alpha);
 
-            var velocity = new Vector3(state.VX, state.VY, state.VZ);
+            var velocity = new Vector3(state.VX * yawInfluence, state.VY, state.VZ);
             if (velocity.sqrMagnitude < 1e-6f) return;
             var target = Quaternion.LookRotation(velocity, Vector3.up);
             transform.rotation = snapRotation

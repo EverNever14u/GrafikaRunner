@@ -1,0 +1,111 @@
+using System;
+using ToTheStars.Core.Player;
+using ToTheStars.Core.Ship;
+using ToTheStars.Core.Terrain;
+using ToTheStars.Runtime.Config;
+using ToTheStars.Runtime.Player;
+using UnityEngine;
+
+namespace ToTheStars.Runtime.Ship
+{
+    /// <summary>
+    /// Wygląd statku: co klatkę stosuje pozę z <see cref="ShipPose"/> — unoszenie z bujaniem, przechył przy skręcie,
+    /// moc świecenia silników. Zwykle siedzi na prefabie z gotowym modelem (Assets/Models/Ship/Ship.prefab);
+    /// gdy MeshFilter jest pusty (np. w testach), buduje siatkę proceduralnie.
+    /// Obiekt powinien być dzieckiem obiektu z <see cref="PlayerController"/> (ten ustawia pozycję i kierunek).
+    /// </summary>
+    [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
+    public class ShipVisual : MonoBehaviour
+    {
+        const int EngineSubmesh = 3;
+        static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        [Tooltip("Kolejność: kadłub, akcent (skrzydła), kabina, silniki. Puste = materiały zastępcze.")]
+        [SerializeField] Material[] materials = new Material[4];
+        [SerializeField] float scale = 1f;
+
+        [NonSerialized] readonly ShipVisualSettings fallbackSettings = new ShipVisualSettings();
+        [NonSerialized] readonly MotionSettings fallbackMotion = new MotionSettings();
+
+        TuningBinding tuning;
+        PlayerController player;
+        MeshRenderer meshRenderer;
+        MaterialPropertyBlock engineBlock;
+        Mesh generatedMesh;
+        float roll;
+
+        ShipVisualSettings Settings => tuning?.Current != null ? tuning.Current.ShipVisual : fallbackSettings;
+        float MaxLateralSpeed => (tuning?.Current != null ? tuning.Current.Motion : fallbackMotion).maxLateralSpeed;
+
+        public ShipMeshParts Parts { get; private set; }
+
+        void Awake()
+        {
+            tuning = new TuningBinding(() => { });
+            player = GetComponentInParent<PlayerController>();
+            meshRenderer = GetComponent<MeshRenderer>();
+            engineBlock = new MaterialPropertyBlock();
+            BuildMesh();
+            AssignMaterials();
+        }
+
+        void OnDestroy()
+        {
+            tuning?.Dispose();
+            if (generatedMesh != null) Destroy(generatedMesh);
+        }
+
+        void BuildMesh()
+        {
+            Parts = ShipMeshBuilder.Build(scale);
+            var filter = GetComponent<MeshFilter>();
+            if (filter.sharedMesh != null) return; // gotowy model (prefab) — nie podmieniamy
+
+            generatedMesh = ShipMeshFactory.CreateMesh(Parts, "ProceduralShip");
+            filter.sharedMesh = generatedMesh;
+        }
+
+        void AssignMaterials()
+        {
+            var current = meshRenderer.sharedMaterials;
+            var assigned = new Material[4];
+            for (int i = 0; i < 4; i++)
+            {
+                if (materials != null && i < materials.Length && materials[i] != null) assigned[i] = materials[i];
+                else if (current != null && i < current.Length && current[i] != null) assigned[i] = current[i];
+                else assigned[i] = FallbackMaterial(i);
+            }
+            meshRenderer.sharedMaterials = assigned;
+        }
+
+        static Material FallbackMaterial(int index)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var colors = new[]
+            {
+                new Color(0.86f, 0.88f, 0.92f), new Color(0.95f, 0.4f, 0.15f),
+                new Color(0.1f, 0.18f, 0.3f), new Color(0.2f, 0.9f, 1f)
+            };
+            var m = new Material(shader) { name = $"ShipFallback_{index}", color = colors[index] };
+            if (index == EngineSubmesh) m.EnableKeyword("_EMISSION");
+            return m;
+        }
+
+        void LateUpdate()
+        {
+            var s = Settings;
+            PlayerState state = player != null && player.IsReady ? player.State : default;
+
+            // przechył — wygładzony wykładniczo (niezależnie od FPS)
+            float targetRoll = ShipPose.TargetRoll(state.VX, MaxLateralSpeed, s);
+            roll = Mathf.Lerp(roll, targetRoll, 1f - Mathf.Exp(-s.bankSharpness * Time.deltaTime));
+
+            transform.localPosition = new Vector3(0f, ShipPose.HoverOffset(Time.time, state.Airborne, s), 0f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, roll);
+
+            float intensity = ShipPose.EngineIntensity(state.Speed, s);
+            engineBlock.SetColor(EmissionColorId, s.engineColor * intensity);
+            meshRenderer.SetPropertyBlock(engineBlock, EngineSubmesh);
+        }
+    }
+}

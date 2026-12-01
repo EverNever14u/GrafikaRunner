@@ -1,7 +1,8 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–4 ukończone. Następny: **Etap 5 — Statek kosmiczny**.
+> statek kosmiczny, boost na podjazdach). Etapy 0–5 ukończone. Następny: **Etap 6 — Przeszkody (skały)**.
+> Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
 
@@ -120,6 +121,18 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
    → **Etap 3b**: gęstość **na powierzchnię** (wydmy / 10 000 m²), chunki w siatce 2D (x × z) + streaming w obu osiach,
    prędkość boczna i rozmiary pochodne wyrażone względem szerokości tam, gdzie ma to sens, walidacja ustawień,
    test skalowania (tor ×10: liczba wydm rośnie ~×10, reguły nadal spełnione, generowanie mieści się w budżecie czasu).
+
+### 4.4 Uwagi i pomysły po Etapie 5
+
+1. **Statek jako zwykły model** (nie tylko kod) → ✅ zrobione (prefab + siatka + OBJ, patrz Etap 5).
+2. **Statek za gruby, stateczniki za małe i „nieprzyczepione”** → ✅ zrobione (smuklejszy kadłub, wyższe stateczniki na końcach skrzydeł).
+3. **Menu w grze** — zamiast osobnej sceny menu: start w scenie gry, kamera pokazuje statek na starcie (widok „hangar / lądowisko”),
+   jeden duży przycisk **ESCAPE!** → statek rusza, kamera płynnie przechodzi za statek. → **Etap 8**.
+4. **Złom (coiny) do zbierania** na trasie — waluta zapisywana między grami. → **Etap 8b**.
+5. **Sklep z ulepszeniami / boostami** — w menu z boku statku; kamera obraca się w stronę sklepu, kupujesz za złom.
+   Ulepszenia modyfikują parametry z `GameTuning` (np. +boost, +maks. prędkość, +sterowność), mogą też odblokować inną
+   strategię `IBoostModel` (np. boost ładowany). → **Etap 8c**.
+6. **Start w nocy → wschód słońca** jako epicki moment chwilę po starcie (pomysł „na później”). → **Etap 9**.
 
 ---
 
@@ -323,7 +336,32 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Testy: 112 EditMode (+`GameTuningTests`, w tym „wszystkie presety w projekcie są poprawne”) + 18 PlayMode (+`GameTuningIntegrationTests`).
 - Zmiany w presecie zrobione w trybie Play **zostają** (to asset) — dobre do strojenia; do eksperymentów warto zrobić kopię presetu.
 
-### Etap 5 — Statek kosmiczny
+### Etap 5 — Statek kosmiczny ✅
+**Zrobione:**
+- [x] `Core/Ship/ShipMeshBuilder` → `ShipMeshParts` (kadłub, akcent, kabina, dysze + pozycje dysz): klinowy kadłub, skrzydła
+      ze statecznikami, kabina, 2 sześciokątne silniki; ~90 trójkątów, płaskie cieniowanie, symetria względem x
+      (ściany definiowane dla prawej połowy i odbijane, winding z wektora „na zewnątrz”), dziób w +z, spód na y = 0, ~4 × 3.3 × 1.1 m.
+- [x] `Core/Ship/ShipPose` + `ShipVisualSettings`: przechył w stronę skrętu (maks. 28°), unoszenie 0.6 m z bujaniem (bez bujania w locie),
+      moc świecenia silników zależna od prędkości.
+- [x] `Runtime/Ship/ShipVisual`: siatka z 4 submeshami, wygładzony przechył, unoszenie, emisja silników przez `MaterialPropertyBlock`;
+      materiały zastępcze, gdy nie przypisano (testy).
+- [x] `GameTuning` ma sekcję „Statek (wygląd)”; `PlayerController.yawInfluence` (0.35) — dziób tylko lekko skręca w stronę ruchu bocznego.
+- [x] Scena: `PlayerSled` → `PlayerShip` z dzieckiem `ShipVisual`; materiały `ShipHull`, `ShipAccent`, `ShipCanopy`, `ShipEngine` (emisja);
+      usunięte `PlayerBody`/`PlayerAccent`.
+- Testy: 126 EditMode (+`ShipMeshBuilderTests`, `ShipPoseTests`) + 21 PlayMode (+`ShipVisualTests`: siatka, unoszenie nad terenem, przechył i powrót).
+- Do Etapu 9: dysze świecą słabo bez bloomu (postprocessing), brak smug/cząsteczek.
+
+**Poprawki po teście (uwagi 4.4/1–2):**
+- [x] Statek jako **zwykły model w projekcie**: `Assets/Models/Ship/Ship.prefab` (MeshFilter + MeshRenderer + materiały + `ShipVisual`),
+      siatka `ShipMesh.asset`, kopia do Blendera `Ship.obj` (eksporter `Core/Ship/ObjExporter` — zamiana układu Unity → OBJ).
+      Narzędzie: **Tools → To The Stars → Bake Ship Model** (`Assets/Editor/ShipModelBaker.cs`, asmdef `ToTheStars.Editor`);
+      ponowne wypiekanie aktualizuje pliki z zachowaniem GUID-ów. Statek widać w scenie bez uruchamiania gry.
+- [x] `ShipVisual` nie podmienia siatki, jeśli model ją ma (proceduralnie tylko awaryjnie, np. w testach); `ShipMeshFactory` wspólne dla gry i narzędzia.
+- [x] Kształt: kadłub smukły i płaski (szer. 1.2 m, wys. ~0.8 m, dł. 4.2 m), stateczniki 0.75 m, odchylone do tyłu,
+      **stojące na krawędzi końca skrzydła** (podstawa na całej długości końcówki).
+- Testy: 133 EditMode (+`ObjExporterTests`, `ShipModelAssetTests`, nowe testy proporcji i osadzenia stateczników) + 22 PlayMode.
+
+**Pierwotny plan:**
 - `ShipMeshBuilder` (low poly, testy siatki) albo ProBuilder — wg decyzji 4.2/5.
 - `ShipVisual`: unoszenie nad piaskiem z lekkim „bujaniem”, przechył przy skręcie, pochylenie wg zbocza, świecące silniki.
 - Kamera: bez stałego oddalenia — mocniejsze podążanie za graczem na boki; dystans i FOV rosną z prędkością.
@@ -340,12 +378,34 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - `LaunchSequence`: statek odpala silniki, niebo przechodzi w kosmos, gwiazdy → `GameWon`; za wolno → `EndGame`.
 - ✅ Kamień milowy: pełna grywalna pętla start → meta.
 
-### Etap 8 — Przepływ gry i UI
-- Sceny `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon` w klimacie sci-fi; `SceneLoader` po nazwach.
-- HUD (TextMeshPro): prędkość, pasek do prędkości ucieczki, dystans do góry (zastępuje debug OnGUI).
+### Etap 8 — Menu w grze, przepływ i HUD (uwaga 4.4/3)
+- `GameStateMachine` rozszerzony: **Menu → Launching → Playing → (Escaped | Crashed | TooSlow) → Menu**; testy przejść.
+- Menu w scenie `Game`: statek stoi na starcie, kamera w trybie „pokaz” (powolny obrót wokół statku), przycisk **ESCAPE!**
+  (UI Toolkit lub uGUI/TMP) → odliczanie / zapłon silników → przejście kamery do trybu „za statkiem” (`CameraRigModel` z trybami i płynnym blendem).
+- Wynik po przejeździe (wygrana / rozbicie / za wolno) jako panel w tej samej scenie + „jeszcze raz” (nowa losowa trasa).
+- HUD (TextMeshPro): prędkość, pasek do prędkości ucieczki, dystans do góry, złom (zastępuje debug OnGUI).
+- Stare sceny `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon`: do usunięcia lub zamiany na panele; `SceneLoader` po nazwach, jeśli coś zostanie.
 - `ScoreCalculator` + najlepszy wynik.
 
+### Etap 8b — Złom do zbierania (uwaga 4.4/4, TDD)
+- `ScrapPlacer` (seed): złom na trasie — chętnie na grzbietach wydm i w powietrzu nad nimi (nagroda za skoki) i na trudniejszych liniach;
+  testy: deterministyczność, brak złomu w skałach, rozkład wzdłuż trasy.
+- `PickupRule` (zebranie w promieniu, także w locie) + `Wallet` (suma złomu).
+- `SaveData` / `ISaveStore` (JSON w `Application.persistentDataPath`, interfejs do mockowania w testach): złom, kupione ulepszenia, najlepszy wynik.
+
+### Etap 8c — Sklep i ulepszenia (uwaga 4.4/5, TDD)
+- `UpgradeDefinition` (ScriptableObject): nazwa, poziomy, ceny, efekt (modyfikator parametru `GameTuning` lub odblokowanie strategii boostu).
+- `UpgradeApplier`: preset `GameTuning` + kupione poziomy → efektywne ustawienia (preset zostaje nietknięty); testy: kumulacja poziomów, limity.
+- `Shop`: zakup (wystarczająco złomu, maks. poziom), zapis; testy.
+- Widok sklepu w menu: kamera obraca się na bok statku, lista ulepszeń z cenami i poziomami.
+
+### Etap 8d — (opcjonalnie) kolejne boosty jako zakupy
+- Np. `ChargedBoost` (pasek energii ładowany na podjazdach, odpalany przyciskiem) jako nowa strategia `IBoostModel` — bez zmian w modelu ruchu.
+
 ### Etap 9 — Oprawa low poly sci-fi
+- **Noc → wschód słońca** (uwaga 4.4/6): gra startuje w nocy (gwiazdy, chłodne światło), po chwili od startu słońce wschodzi
+  nad horyzontem jako „epicki moment” (obrót i kolor światła, gradient nieba, mgła, ewentualnie muzyczny akcent);
+  `DayCycleModel` w `Core` (czas od startu → kąt/kolor słońca, krzywe) z testami, komponent tylko ustawia światło i niebo.
 - Obce niebo (np. dwa słońca, planeta/księżyce na horyzoncie), gradient dzień → kosmos, mgła ukrywająca krawędź świata.
 - Cząsteczki piasku spod statku, smugi silników, postprocessing URP (bloom na silnikach).
 - Dźwięk: silnik zależny od prędkości, wiatr, lądowanie, start.

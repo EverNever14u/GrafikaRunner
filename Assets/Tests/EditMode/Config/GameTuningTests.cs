@@ -26,6 +26,8 @@ namespace ToTheStars.Tests.EditMode.Config
             Assert.IsNotNull(tuning.Motion);
             Assert.IsNotNull(tuning.Boost);
             Assert.IsNotNull(tuning.Camera);
+            Assert.IsNotNull(tuning.ShipVisual);
+            Assert.AreEqual(new ToTheStars.Core.Ship.ShipVisualSettings().hoverHeight, tuning.ShipVisual.hoverHeight);
             Assert.AreEqual(BoostType.Continuous, tuning.BoostType);
             Assert.AreEqual(new DuneFieldSettings().singlesPer10000m2, tuning.Terrain.singlesPer10000m2);
             Assert.AreEqual(new MotionSettings().maxSpeed, tuning.Motion.maxSpeed);

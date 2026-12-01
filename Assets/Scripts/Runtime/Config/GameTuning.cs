@@ -1,6 +1,7 @@
 using System;
 using ToTheStars.Core.CameraRig;
 using ToTheStars.Core.Player;
+using ToTheStars.Core.Ship;
 using ToTheStars.Core.Terrain;
 using UnityEngine;
 
@@ -30,12 +31,16 @@ namespace ToTheStars.Runtime.Config
         [Header("Kamera")]
         [SerializeField] CameraRigSettings cameraRig = new CameraRigSettings();
 
+        [Header("Statek (wygląd)")]
+        [SerializeField] ShipVisualSettings shipVisual = new ShipVisualSettings();
+
         public DuneFieldSettings Terrain => terrain;
         public BankSettings Banks => banks;
         public MotionSettings Motion => motion;
         public BoostType BoostType => boostType;
         public BoostSettings Boost => boost;
         public CameraRigSettings Camera => cameraRig;
+        public ShipVisualSettings ShipVisual => shipVisual;
 
         /// <summary>Wywoływane po każdej zmianie wartości (Inspector lub <see cref="NotifyChanged"/>).</summary>
         public event Action<GameTuning> Changed;
