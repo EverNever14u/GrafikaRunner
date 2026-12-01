@@ -89,9 +89,10 @@ namespace ToTheStars.Tests.PlayMode
             var terrain = CreateTerrain();
 
             var player = CreatePlayer(terrain);
-            yield return null;
 
+            // sprawdzamy od razu: strategia prędkości zaczyna przyspieszać już w pierwszym kroku fizyki
             Assert.AreEqual(20f, player.State.Speed, 0.5f);
+            yield return null;
         }
 
         [UnityTest]

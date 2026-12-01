@@ -82,10 +82,9 @@ namespace ToTheStars.Core.Player
 
             // prędkość wzdłuż zbocza (w kierunku jazdy)
             float speed = s.VZ / cos0;
-            var context = new BoostContext(sin0, speed, settings.gravity, input, airborne: false);
-            float acceleration = boost.Acceleration(context, dt)
-                                 - settings.linearDrag * speed
-                                 - settings.quadraticDrag * speed * speed;
+            float drag = settings.linearDrag * speed + settings.quadraticDrag * speed * speed;
+            var context = new BoostContext(sin0, speed, settings.gravity, input, airborne: false, s.Z, drag);
+            float acceleration = boost.Acceleration(context, dt) - drag;
             speed = ClampSpeed(speed + acceleration * dt, cos0);
 
             float vz = speed * cos0;

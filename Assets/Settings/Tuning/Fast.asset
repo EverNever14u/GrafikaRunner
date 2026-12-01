@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Fast
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Config.GameTuning
   terrain:
-    trackLength: 1000
+    trackLength: 5000
     trackHalfWidth: 36
     startFlatLength: 40
     blendLength: 30
@@ -66,15 +66,33 @@ MonoBehaviour:
     bankHeight: 8
     noiseAmplitude: 3
     noiseScale: 0.08
+  obstacles:
+    rocksPer10000m2Start: 4
+    rocksPer10000m2End: 16
+    attemptsPerRock: 30
+    startClearance: 80
+    sectionLength: 150
+    sectionDensityMin: 0.4
+    sectionDensityMax: 1
+    minSpacing: 5
+    minPassGap: 8
+    maxPlacementSlope: 0.35
+    radiusMin: 1.4
+    radiusMax: 3.2
+    heightFactorMin: 0.9
+    heightFactorMax: 1.8
+    variantCount: 3
+    shipRadius: 1.1
+    shipClearance: 0.3
   motion:
     gravity: 20
     diveGravityMultiplier: 4
-    dashSpeed: 32
-    dashDuration: 0.2
-    dashCooldown: 1.5
+    dashSpeed: 55
+    dashDuration: 0.12
+    dashCooldown: 3
     linearDrag: 0.02
     quadraticDrag: 0.0009
-    startSpeed: 18
+    startSpeed: 20
     minForwardSpeed: 6
     maxSpeed: 160
     lateralAcceleration: 60
@@ -83,7 +101,13 @@ MonoBehaviour:
     lateralSlopeInfluence: 0.3
     airControl: 0.5
     trackHalfWidth: 36
-  boostType: 0
+  boostType: 2
+  progression:
+    speedAtStart: 30
+    speedAtEnd: 90
+    responsiveness: 1.5
+    uphillSlowdown: 0.25
+    downhillPush: 0.25
   boost:
     uphillBoost: 1.7
     downhillFactor: 0.6

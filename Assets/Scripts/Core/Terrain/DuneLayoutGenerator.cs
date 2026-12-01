@@ -16,10 +16,16 @@ namespace ToTheStars.Core.Terrain
     public class DuneLayoutGenerator
     {
         const double SquareMetersPerDensityUnit = 10000.0;
+        const float BucketSize = 25f;
 
         readonly DuneFieldSettings s;
         readonly Random rng;
         readonly List<DuneFeature> features = new List<DuneFeature>();
+        // indeks przestrzenny po z — kandydat jest porównywany tylko z wydmami w pobliżu (długie i szerokie tory)
+        readonly Dictionary<int, List<DuneFeature>> buckets = new Dictionary<int, List<DuneFeature>>();
+        readonly List<DuneFeature> nearby = new List<DuneFeature>();
+        readonly HashSet<DuneFeature> nearbySet = new HashSet<DuneFeature>();
+        int singleCount;
 
         /// <summary>Gwarantowana liczba wydm pojedynczych dla ostatnio wygenerowanego układu (z wolnej powierzchni).</summary>
         public int MinimumSingleCount { get; private set; }
@@ -33,6 +39,8 @@ namespace ToTheStars.Core.Terrain
         public IReadOnlyList<DuneFeature> Generate()
         {
             features.Clear();
+            buckets.Clear();
+            singleCount = 0;
             PlaceRidges();
             PlaceSingles();
             features.Sort((a, b) => a.MinZ.CompareTo(b.MinZ));
@@ -58,7 +66,7 @@ namespace ToTheStars.Core.Terrain
                     height, windward, slip, curve, wavelength, variation, noiseSeed);
                 if (ridge.MaxZ > s.DuneZoneEnd) break;
 
-                features.Add(ridge);
+                AddFeature(ridge);
                 cursor = ridge.MaxZ + Math.Max(s.footprintGap, Range(s.ridgeGapMin, s.ridgeGapMax));
             }
         }
@@ -151,16 +159,36 @@ namespace ToTheStars.Core.Terrain
             var dune = DuneFeature.Single(centerX, crest, halfWidth, height, windward, slip, horn,
                 curve, s.singleCurveWavelength, noiseSeed);
             if (!CanPlace(dune)) return false;
-            features.Add(dune);
+            AddFeature(dune);
             return true;
         }
 
-        int CountSingles()
+        int CountSingles() => singleCount;
+
+        void AddFeature(DuneFeature feature)
         {
-            int count = 0;
-            foreach (var f in features) if (f.Kind == DuneKind.Single) count++;
-            return count;
+            features.Add(feature);
+            if (feature.Kind == DuneKind.Single) singleCount++;
+            for (int b = Bucket(feature.MinZ - s.footprintGap); b <= Bucket(feature.MaxZ + s.footprintGap); b++)
+            {
+                if (!buckets.TryGetValue(b, out var list)) buckets[b] = list = new List<DuneFeature>();
+                list.Add(feature);
+            }
         }
+
+        /// <summary>Wydmy, których footprint (z odstępem) może sięgać zakresu z kandydata — bez duplikatów.</summary>
+        List<DuneFeature> Nearby(DuneFeature candidate)
+        {
+            nearby.Clear();
+            nearbySet.Clear();
+            for (int b = Bucket(candidate.MinZ - s.footprintGap); b <= Bucket(candidate.MaxZ + s.footprintGap); b++)
+                if (buckets.TryGetValue(b, out var list))
+                    foreach (var f in list)
+                        if (nearbySet.Add(f)) nearby.Add(f);
+            return nearby;
+        }
+
+        static int Bucket(float z) => (int)Math.Floor(z / BucketSize);
 
         bool CanPlace(DuneFeature candidate)
         {
@@ -168,7 +196,7 @@ namespace ToTheStars.Core.Terrain
 
             float g = s.footprintGap;
             var neighbours = new List<DuneFeature>();
-            foreach (var f in features)
+            foreach (var f in Nearby(candidate))
             {
                 bool overlaps2D = candidate.MinX - g < f.MaxX && f.MinX - g < candidate.MaxX &&
                                   candidate.MinZ - g < f.MaxZ && f.MinZ - g < candidate.MaxZ;

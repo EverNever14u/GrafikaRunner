@@ -1,6 +1,8 @@
 using System;
+using ToTheStars.Core.Obstacles;
 using ToTheStars.Core.Player;
 using ToTheStars.Runtime.Config;
+using ToTheStars.Runtime.Obstacles;
 using ToTheStars.Runtime.Terrain;
 using UnityEngine;
 
@@ -26,23 +28,35 @@ namespace ToTheStars.Runtime.Player
         // wartości domyślne, gdy w scenie nie ma GameConfig (np. w testach)
         [NonSerialized] readonly MotionSettings fallbackMotion = new MotionSettings();
         [NonSerialized] readonly BoostSettings fallbackBoost = new BoostSettings();
+        [NonSerialized] readonly ProgressionSettings fallbackProgression = new ProgressionSettings();
+
+        [NonSerialized] readonly ObstacleSettings fallbackObstacles = new ObstacleSettings();
 
         IPlayerInputSource input = new DevicePlayerInput();
         TuningBinding tuning;
         PlayerMotionModel model;
         PlayerState state;
         PlayerState previous;
+        ObstacleSpawner obstacles;
 
         public PlayerState State => state;
         public bool IsReady => model != null;
+        public bool IsCrashed { get; private set; }
+
+        /// <summary>Uderzenie w skałę (koniec przejazdu).</summary>
+        public event Action<RockSpec> Crashed;
 
         MotionSettings Motion => tuning?.Current != null ? tuning.Current.Motion : fallbackMotion;
+        ObstacleSettings Obstacles => tuning?.Current != null ? tuning.Current.Obstacles : fallbackObstacles;
         BoostSettings Boost => tuning?.Current != null ? tuning.Current.Boost : fallbackBoost;
-        BoostType BoostKind => tuning?.Current != null ? tuning.Current.BoostType : BoostType.Continuous;
+        BoostType BoostKind => tuning?.Current != null ? tuning.Current.BoostType : BoostFactory.DefaultType;
+        ProgressionSettings Progression => tuning?.Current != null ? tuning.Current.Progression : fallbackProgression;
 
         void Awake() => tuning = new TuningBinding(OnTuningChanged);
 
         public void SetInputSource(IPlayerInputSource source) => input = source;
+
+        public void SetObstacles(ObstacleSpawner spawner) => obstacles = spawner;
 
         public void Initialize(TerrainGenerator generator)
         {
@@ -56,6 +70,7 @@ namespace ToTheStars.Runtime.Player
         {
             RebuildModel();
             state = previous = model.CreateStartState(startZ);
+            IsCrashed = false;
             ApplyTransform(1f, snapRotation: true);
         }
 
@@ -64,7 +79,7 @@ namespace ToTheStars.Runtime.Player
         {
             var settings = Motion.Clone();
             settings.trackHalfWidth = Mathf.Max(0f, terrain.Surface.TrackHalfWidth - edgeMargin);
-            model = new PlayerMotionModel(terrain.Field, settings, BoostFactory.Create(BoostKind, Boost));
+            model = new PlayerMotionModel(terrain.Field, settings, BoostFactory.Create(BoostKind, Boost, Progression, terrain.Field.TrackEnd));
         }
 
         void OnTuningChanged()
@@ -74,6 +89,7 @@ namespace ToTheStars.Runtime.Player
 
         void Start()
         {
+            if (obstacles == null) obstacles = FindFirstObjectByType<ObstacleSpawner>();
             if (model != null) return;
             if (terrain == null) terrain = FindFirstObjectByType<TerrainGenerator>();
             if (terrain == null)
@@ -97,7 +113,24 @@ namespace ToTheStars.Runtime.Player
         {
             if (model == null) return;
             previous = state;
+            if (IsCrashed) return; // rozbity statek stoi
+
             state = model.Step(state, input.Read(), Time.fixedDeltaTime);
+            CheckObstacles();
+        }
+
+        void CheckObstacles()
+        {
+            var field = obstacles != null ? obstacles.Field : null;
+            if (field == null) return;
+
+            var o = Obstacles;
+            int hit = field.FirstHit(previous.X, previous.Z, state.X, state.Z, state.Y + o.shipClearance, o.shipRadius);
+            if (hit < 0) return;
+
+            IsCrashed = true;
+            state = previous; // zatrzymujemy statek przed skałą
+            Crashed?.Invoke(field[hit]);
         }
 
         void Update()
@@ -128,6 +161,12 @@ namespace ToTheStars.Runtime.Player
         {
             if (!showDebug || model == null) return;
             GUI.color = Color.black;
+            if (IsCrashed)
+            {
+                GUI.color = Color.red;
+                GUI.Label(new Rect(10, 10, 500, 40), $"ROZBITY!  Dystans: {state.Z:F0} m");
+                return;
+            }
             string dash = state.DashCooldownLeft > 0f ? $"dash za {state.DashCooldownLeft:F1} s" : "dash gotowy";
             GUI.Label(new Rect(10, 10, 500, 80),
                 $"Prędkość: {state.Speed:F1} m/s   Wysokość: {state.Y:F1} m\n" +

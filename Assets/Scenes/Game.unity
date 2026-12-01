@@ -119,6 +119,54 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &21291518
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 21291520}
+  - component: {fileID: 21291519}
+  m_Layer: 0
+  m_Name: GameFlow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &21291519
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21291518}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c009fb46494d5384ab55aa95508e389f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Game.CrashHandler
+  player: {fileID: 599265056}
+  endSceneName: EndGame
+  delay: 1.5
+  loadEndScene: 1
+--- !u!4 &21291520
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21291518}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &81474519
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -835,6 +883,59 @@ MonoBehaviour:
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.CameraRig.CameraFollow
   target: {fileID: 599265057}
   terrain: {fileID: 2109494272}
+--- !u!1 &1403031051
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1403031053}
+  - component: {fileID: 1403031052}
+  m_Layer: 0
+  m_Name: Obstacles
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1403031052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1403031051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a80847ca69eac2d4f90a2f2540e5aadf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Obstacles.ObstacleSpawner
+  terrain: {fileID: 2109494272}
+  rockPrefabs:
+  - {fileID: 7065299420085656392, guid: 521dc93aaf92de848bf138b3ea15ce0a, type: 3}
+  - {fileID: 7154097023408991280, guid: 5ae3d57d88bd28e4daa10665d909e4ee, type: 3}
+  - {fileID: 6269434120670588366, guid: 55a8e441d079dae4a805974d8b3d1650, type: 3}
+  fallbackMaterial: {fileID: 2100000, guid: 1e9776deb0ea9be429297ec024557a36, type: 2}
+  streamTarget: {fileID: 599265057}
+  viewDistanceAhead: 450
+  keepBehind: 40
+--- !u!4 &1403031053
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1403031051}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1979098396
 GameObject:
   m_ObjectHideFlags: 0
@@ -1095,3 +1196,5 @@ SceneRoots:
   - {fileID: 834369977}
   - {fileID: 2109494273}
   - {fileID: 599265057}
+  - {fileID: 1403031053}
+  - {fileID: 21291520}

@@ -62,6 +62,63 @@ namespace ToTheStars.Tests.EditMode.Player
             public float Acceleration(in BoostContext context, float dt) => context.Airborne ? 0f : value;
         }
 
+        static readonly ProgressionSettings Progression = new ProgressionSettings
+        {
+            speedAtStart = 25f, speedAtEnd = 75f, responsiveness = 1.5f, uphillSlowdown = 0.25f, downhillPush = 0.25f
+        };
+
+        static PlayerMotionModel Progressive(IHeightProfile p, float trackLength = 5000f) =>
+            new PlayerMotionModel(new ProfileField(p, 12f), Settings(drag: 0.02f, quadraticDrag: 0.0015f),
+                new ProgressiveSpeed(Progression, trackLength));
+
+        // ---------- prędkość rosnąca z postępem ----------
+
+        [Test]
+        public void Progressive_OnFlat_ReachesTargetSpeedForCurrentProgress()
+        {
+            var p = new LinearProfile(0f);
+            var settings = Settings(drag: 0.02f, quadraticDrag: 0.0015f);
+            settings.maxSpeed = 200f;
+            var m = new PlayerMotionModel(new ProfileField(p, 12f), settings, new ProgressiveSpeed(Progression, 5000f));
+
+            var early = Run(m, Grounded(p, 0f, 10f), NoInput, 6f);
+            var late = Run(m, Grounded(p, 4000f, 10f), NoInput, 6f);
+
+            Assert.AreEqual(25f + 50f * early.Z / 5000f, early.Speed, 1.5f, "near the start");
+            Assert.AreEqual(25f + 50f * late.Z / 5000f, late.Speed, 1.5f, "near the end — faster");
+            Assert.Greater(late.Speed, early.Speed + 30f);
+        }
+
+        [Test]
+        public void Progressive_Uphill_DoesNotSlowDownMuch()
+        {
+            var p = new LinearProfile(0.4f);
+
+            var s = Run(Progressive(p), Grounded(p, 0f, 25f), NoInput, 2f);
+
+            Assert.Greater(s.Speed, 25f * 0.8f);
+        }
+
+        [Test]
+        public void Progressive_Simulation_GetsFasterAlongRealTrack()
+        {
+            var field = new DuneField(new DuneFieldSettings(), 2);
+            var m = new PlayerMotionModel(field, new MotionSettings(), new ProgressiveSpeed(new ProgressionSettings(), field.TrackEnd));
+            var s = m.CreateStartState(0f);
+
+            float firstKmTime = 0f, lastKmTime = 0f, t = 0f;
+            while (s.Z < field.MountainStart && t < 1000f)
+            {
+                s = m.Step(s, NoInput, Dt);
+                t += Dt;
+                if (s.Z < 1000f) firstKmTime += Dt;
+                else if (s.Z > field.MountainStart - 1000f) lastKmTime += Dt;
+            }
+
+            Assert.GreaterOrEqual(s.Z, field.MountainStart);
+            Assert.Less(lastKmTime, firstKmTime * 0.7f, $"first km {firstKmTime:F1} s, last km {lastKmTime:F1} s");
+        }
+
         // ---------- konstrukcja / start ----------
 
         [Test]
@@ -614,7 +671,9 @@ namespace ToTheStars.Tests.EditMode.Player
                 var s = m.CreateStartState(0f);
 
                 float t = 0f;
-                while (s.Z < field.MountainStart && t < 600f)
+                // limit czasu z długości trasy: nawet przy minimalnej prędkości trzeba dojechać
+                float timeLimit = field.MountainStart / new MotionSettings().minForwardSpeed + 10f;
+                while (s.Z < field.MountainStart && t < timeLimit)
                 {
                     float previousZ = s.Z;
                     s = m.Step(s, NoInput, Dt);

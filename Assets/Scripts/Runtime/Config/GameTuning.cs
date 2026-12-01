@@ -1,5 +1,6 @@
 using System;
 using ToTheStars.Core.CameraRig;
+using ToTheStars.Core.Obstacles;
 using ToTheStars.Core.Player;
 using ToTheStars.Core.Ship;
 using ToTheStars.Core.Terrain;
@@ -23,9 +24,15 @@ namespace ToTheStars.Runtime.Config
         [SerializeField] DuneFieldSettings terrain = new DuneFieldSettings();
         [SerializeField] BankSettings banks = new BankSettings();
 
+        [Header("Przeszkody (skały)")]
+        [SerializeField] ObstacleSettings obstacles = new ObstacleSettings();
+
         [Header("Ruch statku")]
         [SerializeField] MotionSettings motion = new MotionSettings();
-        [SerializeField] BoostType boostType = BoostType.Continuous;
+        [Tooltip("Progressive = prędkość rośnie z postępem gry (domyślnie); Continuous = boost na podjazdach; Realistic = zwykła fizyka.")]
+        [SerializeField] BoostType boostType = BoostFactory.DefaultType;
+        [SerializeField] ProgressionSettings progression = new ProgressionSettings();
+        [Tooltip("Używane tylko przez typ Continuous.")]
         [SerializeField] BoostSettings boost = new BoostSettings();
 
         [Header("Kamera")]
@@ -36,9 +43,11 @@ namespace ToTheStars.Runtime.Config
 
         public DuneFieldSettings Terrain => terrain;
         public BankSettings Banks => banks;
+        public ObstacleSettings Obstacles => obstacles;
         public MotionSettings Motion => motion;
         public BoostType BoostType => boostType;
         public BoostSettings Boost => boost;
+        public ProgressionSettings Progression => progression;
         public CameraRigSettings Camera => cameraRig;
         public ShipVisualSettings ShipVisual => shipVisual;
 
@@ -52,6 +61,7 @@ namespace ToTheStars.Runtime.Config
             try
             {
                 terrain.Validate();
+                obstacles.Validate(terrain.trackHalfWidth);
                 error = null;
                 return true;
             }

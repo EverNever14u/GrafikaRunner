@@ -12,7 +12,8 @@ namespace ToTheStars.Core.Terrain
     public class DuneFieldSettings
     {
         [Header("Tor")]
-        public float trackLength = 1000f;
+        [Tooltip("Długość trasy [m] — jedyny parametr do zmiany długości gry (góra, strefy wydm i skał, rytm gęstości wynikają z niej).")]
+        public float trackLength = 5000f;
         [Tooltip("Połowa szerokości pasa jazdy. Jedyny parametr do zmiany przy poszerzaniu toru.")]
         public float trackHalfWidth = 36f;
         public float startFlatLength = 40f;

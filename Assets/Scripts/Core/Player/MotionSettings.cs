@@ -13,16 +13,16 @@ namespace ToTheStars.Core.Player
 
         [Header("Dash w bok")]
         [Tooltip("Prędkość boczna w trakcie dasha [m/s]. Dystans ≈ dashSpeed × dashDuration.")]
-        public float dashSpeed = 32f;
-        public float dashDuration = 0.2f;
+        public float dashSpeed = 55f;
+        public float dashDuration = 0.12f;
         [Tooltip("Czas od rozpoczęcia dasha do możliwości kolejnego [s].")]
-        public float dashCooldown = 1.5f;
+        public float dashCooldown = 3f;
 
         [Header("Prędkość")]
         public float linearDrag = 0.02f;
         [Tooltip("Opór kwadratowy — wyznacza prędkość graniczną przy boostach.")]
         public float quadraticDrag = 0.0015f;
-        public float startSpeed = 12f;
+        public float startSpeed = 20f;
         public float minForwardSpeed = 6f;
         public float maxSpeed = 120f;
 

@@ -1,7 +1,8 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–5b ukończone. Następny: **Etap 6 — Skały**.
+> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–6 ukończone. Następny: **Etap 7 — Góra końcowa i ucieczka**
+> (albo najpierw Etap 5c — hologramy dasha).
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -142,6 +143,16 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
 3. **Usunięcie docisku na ziemi**: obecnie trzymanie Spacji na ziemi zwiększa grawitację przy regule oderwania
    (statek „przykleja się” do grzbietu zamiast z niego wylecieć), co zmienia prędkość na krawędziach wydm — do usunięcia.
    Spacja działa tylko w powietrzu (dive). *(Interpretacja potwierdzona.)*
+
+### 4.6 Uwagi po Etapie 6
+1. Skały daleko i za graczem nie powinny być renderowane → ✅ streaming + pula (Etap 6, poprawki 2).
+2. Skały jako obiekty → ✅ są (instancje prefabów `Rock_0..2` pod `Obstacles/Rocks`; tylko te w pobliżu gracza).
+3. Usunąć boost na górkach; górki nie mogą za bardzo spowalniać; prędkość ma rosnąć z postępem gry → ✅ `ProgressiveSpeed`.
+4. Dash: wolniejsze ładowanie, szybsze wykonanie, nie wylatywać poza mapę → ✅ (cooldown 3 s, 0.12 s; krawędź toru zatrzymuje).
+5. **Pomysł: hologramy przy trzymaniu Shift** — po lewej i prawej półprzezroczyste „duchy” statku pokazujące, gdzie wylądujemy po dashu
+   (z uwzględnieniem krawędzi toru i ruchu do przodu w czasie dasha); przygaszone / ukryte, gdy dash się ładuje. → **Etap 5c**.
+6. Wniosek techniczny: presety trzymają stare wartości przy zmianie domyślnych — rozważyć **wersjonowanie presetów** (pole `version` w `GameTuning`
+   + migracja w `OnValidate`) albo przycisk „Zresetuj do domyślnych” w Inspectorze.
 
 ---
 
@@ -409,7 +420,56 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
   pochylenie nigdy nie przekracza limitu; PlayMode: krótkie kliknięcie między klatkami fizyki nie ginie.
 - HUD (Etap 8): wskaźnik cooldownu dasha.
 
-### Etap 6 — Przeszkody: skały (TDD)
+### Etap 5c — Hologramy podglądu dasha (TDD) (uwaga 4.6/5)
+- `Core/Player/DashPredictor`: przewidywana pozycja końca dasha w lewo/prawo z bieżącego stanu (dystans dasha, przycięcie do toru,
+  przesunięcie w z o `vz × dashDuration`, wysokość terenu); testy: krawędź toru, symetria, zgodność z faktycznym wynikiem `PlayerMotionModel`.
+- `PlayerInput` / `DevicePlayerInput`: stan „Shift trzymany” (`DashPreview`).
+- `Runtime/Ship/DashHologram`: dwie kopie modelu statku z półprzezroczystym, świecącym materiałem; widoczne przy trzymanym Shift,
+  przygaszone podczas cooldownu; płynne pojawianie/znikanie.
+- PlayMode: hologramy pojawiają się tylko przy trzymanym Shift i stoją tam, gdzie faktycznie kończy się dash.
+
+### Etap 6 — Przeszkody: skały (TDD) ✅
+**Zrobione:**
+- [x] `Core/Obstacles`: `ObstacleSettings` (gęstość na 10 000 m², rytm odcinków, odstępy, przejazd ≥ 8 m, maks. nachylenie terenu,
+      rozmiary 1.4–3.2 m × 0.9–1.8, promień i prześwit statku + walidacja), `RockSpec`, `RockPlacer` (seed, brak skał na starcie i na górze,
+      tylko na łagodnym terenie, bez nakładania, **dokładne** sprawdzenie przejazdu jak przy wydmach), `ObstacleHitRule`
+      (test **odcinka** ruchu → brak „tunelowania” przy dużej prędkości; przeskok nad skałą ≠ zderzenie), `ObstacleField` (indeks po z),
+      `RockMeshBuilder` (podzielony ośmiościan, wybrzuszenia, losowe „ociosanie” płaszczyznami, płaski spód, rozmiar jednostkowy).
+- [x] Modele skał jako zwykłe prefaby: `Assets/Models/Rocks/Rock_0..2.prefab` (+ `RockMesh_N.asset`, `Rock_N.obj`), materiał `Rock.mat`;
+      narzędzie **Tools → To The Stars → Bake Rock Models**.
+- [x] `Runtime/Obstacles/ObstacleSpawner`: skały po każdym wygenerowaniu terenu i po zmianie ustawień skał w presecie; `UseRocks` do testów/scenariuszy.
+- [x] `PlayerController`: wykrywanie uderzenia po każdym kroku fizyki → `IsCrashed`, zdarzenie `Crashed`, statek staje przed skałą.
+- [x] `Runtime/Game/CrashHandler` (przejściowo do Etapu 8): zapis dystansu jako wynik (`PlayerPrefs "Wynik gry"`) i po 1.5 s scena `EndGame`.
+- [x] `GameTuning`: sekcja „Przeszkody (skały)” (walidowana razem z terenem); presety poprawione (Default trzymał stare rozmiary skał).
+- [x] Scena: obiekty `Obstacles` (spawner + 3 prefaby) i `GameFlow` (`CrashHandler`).
+- Testy: 168 EditMode (+`RockPlacerTests`, `ObstacleHitTests`, `RockMeshBuilderTests`, `RockModelAssetTests`) + 26 PlayMode (+`ObstacleTests`).
+- Sprawdzone w grze: uderzenie → „ROZBITY!” → po 1.5 s ekran `EndGame` z dystansem.
+
+**Poprawki po teście (więcej skał, dłuższa gra):**
+- [x] **Gęstość skał rośnie z postępem**: `rocksPer10000m2Start` (4) → `rocksPer10000m2End` (16), liniowo wg postępu w strefie skał
+      (rampa względna — ten sam charakter dla każdej długości trasy). Przykład (5 km): 22 / 34 / 53 / 73 / 65 skał na kolejnych km (razem ~250).
+- [x] **Gra 5× dłuższa**: `trackLength` 1000 → **5000 m** (domyślnie i w presetach).
+- [x] **Długość gry = jedna liczba**: `GameTuning → Tor → Track Length`; góra, strefa wydm, strefa skał i rampa gęstości wynikają z niej
+      (test `TrackLength_IsTheOnlySettingNeededToChangeGameLength` dla 1 / 5 / 12 km; `RocksSpanWholeTrack_ForAnyTrackLength`).
+- [x] Indeksy przestrzenne w `RockPlacer` i `DuneLayoutGenerator` (kandydat porównywany tylko z sąsiadami) — generowanie długich i szerokich torów
+      w milisekundach; licznik wydm pojedynczych zamiast liczenia od nowa.
+- [x] Test gradientu: pochodna numeryczna dzielona przez faktycznie reprezentowany krok (przy z ≈ 5000 float ma rozdzielczość ~0.0005 m).
+- Testy: 173 EditMode + 26 PlayMode.
+- Uwaga na przyszłość: przy trasach > ~10 km warto rozważyć „floating origin” (precyzja float daleko od środka świata).
+
+**Poprawki po teście 2 (sekcja 4.6):**
+- [x] **Streaming skał + pula obiektów**: obiekty istnieją tylko w oknie 40 m za / 450 m przed graczem (z 235 skał ~8 jako obiekty),
+      obiekty wracają do puli per wariant (`RockVariantTag`). Zderzenia nadal z pełnych danych `ObstacleField` (test: skała daleko od okna nadal rozbija).
+- [x] **Koniec boostu na górkach → prędkość rosnąca z postępem**: nowa strategia `ProgressiveSpeed` (domyślna, `BoostType.Progressive = 2`):
+      prędkość dąży do docelowej `speedAtStart → speedAtEnd` (25 → 70 m/s, liniowo z postępem), wyrównuje opór,
+      podjazd spowalnia tylko o 25% prawdziwej grawitacji, zjazd lekko przyspiesza. `BoostContext` ma teraz `Z` i `Drag`.
+      Stary boost (`Continuous`) i `Realistic` nadal do wyboru w presecie. Preset Fast: 30 → 90 m/s.
+- [x] **Dash**: ładuje się dłużej (cooldown 1.5 → 3 s), wykonuje szybciej (0.2 → 0.12 s, 55 m/s ≈ 6.6 m); krawędź toru nadal zatrzymuje.
+- [x] Presety: `boostType`, dash, `startSpeed` (20) poprawione — kolejny raz asset trzymał stare wartości.
+- Testy: 182 EditMode (+testy `ProgressiveSpeed` i symulacja „ostatni km szybciej niż pierwszy”) + 28 PlayMode (+streaming skał).
+- Do Etapu 9: brak efektu wybuchu / kurzu przy uderzeniu. Stare prefaby `Assets/Prefabs/Enemies/*` i skrypty `RockMovement`/`RockSpawner` do usunięcia przy sprzątaniu.
+
+**Pierwotny plan:**
 - `ObstaclePlacer` na polu 2D (gwarancja luki, brak skał na górze końcowej, skały mogą stać na wydmach i w dolinach).
 - `ObstacleHitRule` (w tym przeskok nad skałą) → `EndGame`.
 - Low poly skały (proceduralne lub istniejące prefaby z nowym materiałem); zastępuje `RockMovement`/`RockSpawner`.

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using ToTheStars.Core.Terrain;
 
@@ -85,8 +86,11 @@ namespace ToTheStars.Tests.EditMode.Terrain
                     float x = (float)(rng.NextDouble() * 72 - 36);
                     float z = (float)(rng.NextDouble() * (S.trackLength - 2));
                     var s = f.Sample(x, z);
-                    float nx = (f.Height(x + h, z) - f.Height(x - h, z)) / (2f * h);
-                    float nz = (f.Height(x, z + h) - f.Height(x, z - h)) / (2f * h);
+                    // dzielimy przez faktycznie reprezentowany krok: przy z ~ 5000 float ma rozdzielczość ~0.0005,
+                    // więc z ± h nie jest dokładnie odległe o 2h
+                    float xp = x + h, xm = x - h, zp = z + h, zm = z - h;
+                    float nx = (f.Height(xp, z) - f.Height(xm, z)) / (xp - xm);
+                    float nz = (f.Height(x, zp) - f.Height(x, zm)) / (zp - zm);
                     Assert.AreEqual(nx, s.DhDx, 2e-2f, $"seed={seed} dh/dx ({x},{z})");
                     Assert.AreEqual(nz, s.DhDz, 2e-2f, $"seed={seed} dh/dz ({x},{z})");
                 }
@@ -160,6 +164,31 @@ namespace ToTheStars.Tests.EditMode.Terrain
             Assert.Throws<ArgumentException>(() => new DuneField(badRange, 1));
             Assert.Throws<ArgumentException>(() => new DuneField(singleWiderThanTrack, 1));
             Assert.DoesNotThrow(() => new DuneFieldSettings().Validate());
+        }
+
+        [Test]
+        public void TrackLength_IsTheOnlySettingNeededToChangeGameLength()
+        {
+            foreach (float length in new[] { 1000f, 5000f, 12000f })
+            {
+                var s = new DuneFieldSettings { trackLength = length };
+                var f = new DuneField(s, 3);
+
+                Assert.AreEqual(length, f.TrackEnd, 1e-3f);
+                Assert.AreEqual(length - s.mountainLength, f.MountainStart, 1e-3f, "mountain moves to the end");
+                Assert.AreEqual(s.peakHeight, f.Height(0f, length), 1e-3f);
+
+                // wydmy wypełniają całą trasę — ostatni grzbiet blisko strefy przed górą
+                float lastRidge = f.Features.Where(d => d.Kind == DuneKind.Ridge).Max(d => d.MaxZ);
+                Assert.Greater(lastRidge, s.DuneZoneEnd - (s.ridgeGapMax + s.ridgeWindwardMax + s.ridgeSlipMax + 2 * s.ridgeCurveMax),
+                    $"length={length}");
+            }
+        }
+
+        [Test]
+        public void DefaultGame_IsLong()
+        {
+            Assert.AreEqual(5000f, new DuneFieldSettings().trackLength, 1e-3f);
         }
 
         [Test]
