@@ -1298,39 +1298,45 @@ MonoBehaviour:
     mountainLength: 150
     peakHeight: 60
     mountainClearance: 40
-    baseNoiseAmplitude: 1.2
-    baseNoiseScale: 0.03
+    detailAmplitude: 1.6
+    detailScale: 0.02
+    detailOctaves: 4
+    detailLacunarity: 2.2
+    detailGain: 0.45
     ridgeGapMin: 70
     ridgeGapMax: 140
     ridgeFirstOffsetMin: 20
     ridgeFirstOffsetMax: 60
     ridgeHeightMin: 4
     ridgeHeightMax: 9
+    ridgeHeightVariation: 0.35
     ridgeWindwardMin: 35
     ridgeWindwardMax: 60
     ridgeSlipMin: 10
     ridgeSlipMax: 18
     ridgeCurveMax: 8
-    ridgeCurveWavelengthMin: 50
-    ridgeCurveWavelengthMax: 110
+    ridgeCurveWavelengthMin: 40
+    ridgeCurveWavelengthMax: 90
     ridgeExtraHalfWidth: 60
     ridgeEdgeFade: 20
-    singleAttemptsPer100m: 6
-    singleMinCount: 8
-    singleExtraAttempts: 300
-    singleHalfWidthMin: 6
-    singleHalfWidthMax: 15
+    singlesPer10000m2: 7
+    singleMinPer10000m2: 2.5
+    attemptsPerSingle: 30
+    singleHalfWidthMin: 8
+    singleHalfWidthMax: 18
     singleHeightMin: 3
     singleHeightMax: 10
-    singleWindwardMin: 18
-    singleWindwardMax: 35
-    singleSlipMin: 7
-    singleSlipMax: 12
+    singleWindwardMin: 16
+    singleWindwardMax: 30
+    singleSlipMin: 8
+    singleSlipMax: 14
     singleHornMax: 6
+    singleCurveMax: 2
+    singleCurveWavelength: 14
     footprintGap: 4
     minPassGap: 10
     sectionLength: 150
-    sectionDensityMin: 0.25
+    sectionDensityMin: 0.35
     sectionDensityMax: 1
     maxWindwardSlope: 0.6
   banks:
@@ -1341,8 +1347,8 @@ MonoBehaviour:
   useRandomSeed: 1
   fixedSeed: 12345
   chunkLength: 50
-  segmentLength: 2.5
-  segmentWidth: 3
+  chunkWidth: 50
+  segmentSize: 2
   extraSideWidth: 20
   lengthBeforeStart: 40
   lengthAfterPeak: 60
@@ -1350,6 +1356,7 @@ MonoBehaviour:
   streamTarget: {fileID: 599265057}
   viewDistanceAhead: 450
   keepBehind: 60
+  viewDistanceSide: 250
   maxChunksPerFrame: 2
 --- !u!4 &2109494273
 Transform:

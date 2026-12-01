@@ -9,7 +9,8 @@ namespace ToTheStars.Runtime.Terrain
 {
     /// <summary>
     /// Cienka warstwa Unity nad <see cref="DuneField"/> / <see cref="BankedSurface"/> / <see cref="TerrainMeshBuilder"/>.
-    /// Z celem streamingu (gracz) trzyma tylko chunki wokół niego; bez celu buduje całą trasę.
+    /// Teren dzielony na chunki w siatce 2D (x × z) o stałym rozmiarze — koszt chunka nie zależy od szerokości toru.
+    /// Z celem streamingu (gracz) trzyma tylko chunki wokół niego (w obu osiach); bez celu buduje całą trasę.
     /// </summary>
     public class TerrainGenerator : MonoBehaviour
     {
@@ -24,8 +25,8 @@ namespace ToTheStars.Runtime.Terrain
 
         [Header("Siatka")]
         [SerializeField] float chunkLength = 50f;
-        [SerializeField] float segmentLength = 2f;
-        [SerializeField] float segmentWidth = 2f;
+        [SerializeField] float chunkWidth = 50f;
+        [SerializeField] float segmentSize = 2f;
         [Tooltip("Dodatkowy teren za skarpami, żeby nie było widać krawędzi świata.")]
         [SerializeField] float extraSideWidth = 20f;
         [SerializeField] float lengthBeforeStart = 40f;
@@ -37,20 +38,29 @@ namespace ToTheStars.Runtime.Terrain
         [SerializeField] Transform streamTarget;
         [SerializeField] float viewDistanceAhead = 450f;
         [SerializeField] float keepBehind = 60f;
-        [SerializeField] int maxChunksPerFrame = 2;
+        [SerializeField] float viewDistanceSide = 250f;
+        [SerializeField] int maxChunksPerFrame = 4;
 
-        readonly Dictionary<int, GameObject> chunks = new Dictionary<int, GameObject>();
-        readonly List<int> toRemove = new List<int>();
+        readonly Dictionary<Vector2Int, GameObject> chunks = new Dictionary<Vector2Int, GameObject>();
+        readonly List<Vector2Int> toRemove = new List<Vector2Int>();
+        readonly List<Vector2Int> wanted = new List<Vector2Int>();
         Transform chunkRoot;
-        float zStart;
-        int segmentsX, segmentsZ;
-        float halfExtent;
+        float zStart, xStart;
+        int columns, rows, segmentsPerChunkX, segmentsPerChunkZ;
 
         public DuneField Field { get; private set; }
         public BankedSurface Surface { get; private set; }
-        public int TotalChunkCount { get; private set; }
+
+        /// <summary>Ustawienia toru — można je zmienić przed <see cref="Generate"/> (np. szerokość toru).</summary>
+        public DuneFieldSettings FieldSettings => field;
+
+        public int TotalChunkCount => columns * rows;
         public int ActiveChunkCount => chunks.Count;
+        public float ChunkLength => chunkLength;
+        public float ChunkWidth => chunkWidth;
         public float ViewDistanceAhead => viewDistanceAhead;
+        public float ViewDistanceSide => viewDistanceSide;
+        public float KeepBehind => keepBehind;
 
         public event Action<TerrainGenerator> Generated;
 
@@ -70,11 +80,13 @@ namespace ToTheStars.Runtime.Terrain
             chunkRoot = new GameObject("Chunks").transform;
             chunkRoot.SetParent(transform, false);
 
-            halfExtent = Field.TrackHalfWidth + banks.bankWidth + extraSideWidth;
-            segmentsX = Mathf.Max(1, Mathf.CeilToInt(2f * halfExtent / segmentWidth));
-            segmentsZ = Mathf.Max(1, Mathf.CeilToInt(chunkLength / segmentLength));
+            float halfExtent = Field.TrackHalfWidth + banks.bankWidth + extraSideWidth;
+            columns = Mathf.Max(1, Mathf.CeilToInt(2f * halfExtent / chunkWidth));
+            xStart = -0.5f * columns * chunkWidth;
             zStart = -lengthBeforeStart;
-            TotalChunkCount = Mathf.CeilToInt((Field.TrackEnd + lengthAfterPeak - zStart) / chunkLength);
+            rows = Mathf.Max(1, Mathf.CeilToInt((Field.TrackEnd + lengthAfterPeak - zStart) / chunkLength));
+            segmentsPerChunkX = Mathf.Max(1, Mathf.CeilToInt(chunkWidth / segmentSize));
+            segmentsPerChunkZ = Mathf.Max(1, Mathf.CeilToInt(chunkLength / segmentSize));
 
             // pierwszy zestaw chunków budujemy od razu (bez limitu na klatkę), żeby nie było „dziur” na starcie
             UpdateChunks(int.MaxValue);
@@ -88,42 +100,71 @@ namespace ToTheStars.Runtime.Terrain
 
         void UpdateChunks(int budget)
         {
-            GetWantedRange(out int first, out int last);
+            CollectWanted();
 
             toRemove.Clear();
-            foreach (var index in chunks.Keys)
-                if (index < first || index > last) toRemove.Add(index);
-            foreach (var index in toRemove) DestroyChunk(index);
+            foreach (var key in chunks.Keys)
+                if (!IsWanted(key)) toRemove.Add(key);
+            foreach (var key in toRemove) DestroyChunk(key);
 
-            for (int i = first; i <= last && budget > 0; i++)
+            // wanted jest posortowane od najbliższych — najpierw budujemy to, co gracz zobaczy najszybciej
+            foreach (var key in wanted)
             {
-                if (chunks.ContainsKey(i)) continue;
-                chunks[i] = CreateChunk(i);
+                if (budget <= 0) break;
+                if (chunks.ContainsKey(key)) continue;
+                chunks[key] = CreateChunk(key);
                 budget--;
             }
         }
 
-        void GetWantedRange(out int first, out int last)
+        int firstRow, lastRow, firstColumn, lastColumn;
+
+        void CollectWanted()
         {
             if (streamTarget == null)
             {
-                first = 0;
-                last = TotalChunkCount - 1;
-                return;
+                firstRow = 0; lastRow = rows - 1;
+                firstColumn = 0; lastColumn = columns - 1;
+            }
+            else
+            {
+                Vector3 p = streamTarget.position;
+                firstRow = Mathf.Clamp(Mathf.FloorToInt((p.z - keepBehind - zStart) / chunkLength), 0, rows - 1);
+                lastRow = Mathf.Clamp(Mathf.FloorToInt((p.z + viewDistanceAhead - zStart) / chunkLength), 0, rows - 1);
+                firstColumn = Mathf.Clamp(Mathf.FloorToInt((p.x - viewDistanceSide - xStart) / chunkWidth), 0, columns - 1);
+                lastColumn = Mathf.Clamp(Mathf.FloorToInt((p.x + viewDistanceSide - xStart) / chunkWidth), 0, columns - 1);
             }
 
-            float z = streamTarget.position.z;
-            first = Mathf.Clamp(Mathf.FloorToInt((z - keepBehind - zStart) / chunkLength), 0, TotalChunkCount - 1);
-            last = Mathf.Clamp(Mathf.FloorToInt((z + viewDistanceAhead - zStart) / chunkLength), 0, TotalChunkCount - 1);
+            wanted.Clear();
+            for (int r = firstRow; r <= lastRow; r++)
+            for (int c = firstColumn; c <= lastColumn; c++)
+                wanted.Add(new Vector2Int(c, r));
+
+            if (streamTarget != null)
+            {
+                Vector3 p = streamTarget.position;
+                wanted.Sort((a, b) => DistanceSq(a, p).CompareTo(DistanceSq(b, p)));
+            }
         }
 
-        GameObject CreateChunk(int index)
-        {
-            float z0 = zStart + index * chunkLength;
-            var data = TerrainMeshBuilder.Build(Surface.Height, -halfExtent, halfExtent,
-                z0, z0 + chunkLength, segmentsX, segmentsZ);
+        bool IsWanted(Vector2Int key) =>
+            key.x >= firstColumn && key.x <= lastColumn && key.y >= firstRow && key.y <= lastRow;
 
-            var mesh = new Mesh { name = $"DuneChunk_{index}" };
+        float DistanceSq(Vector2Int key, Vector3 p)
+        {
+            float cx = xStart + (key.x + 0.5f) * chunkWidth - p.x;
+            float cz = zStart + (key.y + 0.5f) * chunkLength - p.z;
+            return cx * cx + cz * cz;
+        }
+
+        GameObject CreateChunk(Vector2Int key)
+        {
+            float x0 = xStart + key.x * chunkWidth;
+            float z0 = zStart + key.y * chunkLength;
+            var data = TerrainMeshBuilder.Build(Surface.Height, x0, x0 + chunkWidth,
+                z0, z0 + chunkLength, segmentsPerChunkX, segmentsPerChunkZ);
+
+            var mesh = new Mesh { name = $"DuneChunk_{key.x}_{key.y}" };
             if (data.vertices.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(data.vertices);
             mesh.SetNormals(data.normals);
@@ -138,10 +179,10 @@ namespace ToTheStars.Runtime.Terrain
             return go;
         }
 
-        void DestroyChunk(int index)
+        void DestroyChunk(Vector2Int key)
         {
-            var go = chunks[index];
-            chunks.Remove(index);
+            var go = chunks[key];
+            chunks.Remove(key);
             if (go == null) return;
             // siatki tworzone w runtime nie są sprzątane razem z GameObjectem
             Destroy(go.GetComponent<MeshFilter>().sharedMesh);
@@ -154,7 +195,7 @@ namespace ToTheStars.Runtime.Terrain
         {
             toRemove.Clear();
             toRemove.AddRange(chunks.Keys);
-            foreach (var index in toRemove) DestroyChunk(index);
+            foreach (var key in toRemove) DestroyChunk(key);
             if (chunkRoot != null) Destroy(chunkRoot.gameObject);
             chunkRoot = null;
         }

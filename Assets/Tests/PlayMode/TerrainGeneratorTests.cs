@@ -98,5 +98,25 @@ namespace ToTheStars.Tests.PlayMode
             Assert.Greater(minFar, 100f, "chunks far behind the target should be removed");
             Assert.GreaterOrEqual(maxFar, generator.Field.TrackEnd);
         }
+
+        [UnityTest]
+        public IEnumerator Streaming_WideTrack_KeepsChunkCountBounded()
+        {
+            target = new GameObject("StreamTarget");
+            generator.FieldSettings.trackHalfWidth = 360f; // tor 10× szerszy — zmiana jednej liczby
+            generator.SetStreamTarget(target.transform);
+            generator.Generate(5);
+            yield return null;
+
+            int columnsInView = Mathf.CeilToInt(2f * generator.ViewDistanceSide / generator.ChunkWidth) + 1;
+            int rowsInView = Mathf.CeilToInt((generator.ViewDistanceAhead + generator.KeepBehind) / generator.ChunkLength) + 1;
+
+            Assert.AreEqual(360f, generator.Field.TrackHalfWidth, 1e-4f);
+            Assert.Less(generator.ActiveChunkCount, generator.TotalChunkCount);
+            Assert.LessOrEqual(generator.ActiveChunkCount, columnsInView * rowsInView);
+
+            foreach (var f in root.GetComponentsInChildren<MeshFilter>())
+                Assert.LessOrEqual(f.sharedMesh.vertexCount, 65535, "chunk mesh size must not depend on track width");
+        }
     }
 }

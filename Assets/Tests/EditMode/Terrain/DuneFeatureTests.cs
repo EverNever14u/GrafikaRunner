@@ -6,13 +6,15 @@ namespace ToTheStars.Tests.EditMode.Terrain
 {
     public class DuneFeatureTests
     {
-        static DuneFeature Single(float horn = 3f) => DuneFeature.Single(
+        static DuneFeature Single(float horn = 3f, float curve = 1.5f) => DuneFeature.Single(
             centerX: 5f, crestZ: 100f, halfWidth: 10f, height: 6f,
-            windward: 30f, slip: 10f, hornAmplitude: horn);
+            windward: 30f, slip: 10f, hornAmplitude: horn,
+            curveAmplitude: curve, curveWavelength: 12f, noiseSeed: 11);
 
-        static DuneFeature Ridge(float curve = 5f) => DuneFeature.Ridge(
+        static DuneFeature Ridge(float curve = 5f, float heightVariation = 0.35f) => DuneFeature.Ridge(
             crestZ: 200f, halfWidth: 90f, edgeFade: 20f, height: 7f,
-            windward: 45f, slip: 14f, curveAmplitude: curve, curveWavelength: 70f, curvePhase: 0f);
+            windward: 45f, slip: 14f, curveAmplitude: curve, curveWavelength: 60f,
+            heightVariation: heightVariation, noiseSeed: 21);
 
         static void AssertGradientMatchesNumeric(DuneFeature f, float x, float z)
         {
@@ -22,6 +24,18 @@ namespace ToTheStars.Tests.EditMode.Terrain
             float nz = (f.Sample(x, z + h).Height - f.Sample(x, z - h).Height) / (2f * h);
             Assert.AreEqual(nx, s.DhDx, 1e-2f, $"dh/dx at ({x},{z})");
             Assert.AreEqual(nz, s.DhDz, 1e-2f, $"dh/dz at ({x},{z})");
+        }
+
+        /// <summary>Najwyższy punkt przekroju wzdłuż z dla danego x: (wysokość, z).</summary>
+        static (float h, float z) CrestAt(DuneFeature f, float x)
+        {
+            float best = 0f, bestZ = 0f;
+            for (float z = f.MinZ; z <= f.MaxZ; z += 0.05f)
+            {
+                float h = f.Sample(x, z).Height;
+                if (h > best) { best = h; bestZ = z; }
+            }
+            return (best, bestZ);
         }
 
         [Test]
@@ -36,27 +50,51 @@ namespace ToTheStars.Tests.EditMode.Terrain
         }
 
         [Test]
-        public void Single_HeightAtCrestCenter_EqualsHeight()
+        public void Single_PeakEqualsHeight()
         {
-            Assert.AreEqual(6f, Single().Sample(5f, 100f).Height, 1e-4f);
+            Assert.AreEqual(6f, CrestAt(Single(), 5f).h, 1e-3f);
         }
 
         [Test]
-        public void Ridge_SpansFullWidthAtFullHeight()
+        public void Ridge_WithoutVariation_SpansFullWidthAtConstantHeight()
         {
-            var f = Ridge(curve: 0f);
+            var f = Ridge(curve: 0f, heightVariation: 0f);
 
             for (float x = -69f; x <= 69f; x += 7f)
                 Assert.AreEqual(7f, f.Sample(x, 200f).Height, 1e-4f, $"x={x}");
         }
 
         [Test]
-        public void Ridge_CurvedCrest_ShiftsAlongX()
+        public void Ridge_HeightVariesAlongCrest()
         {
-            var f = Ridge(curve: 5f);
-            // grzbiet w x przesunięty o curve·sin(2πx/λ) — w x = λ/4 o +5 m
-            Assert.AreEqual(7f, f.Sample(17.5f, 205f).Height, 1e-3f);
-            Assert.Less(f.Sample(17.5f, 200f).Height, 7f);
+            var f = Ridge(curve: 0f, heightVariation: 0.35f);
+            float min = float.MaxValue, max = float.MinValue;
+            for (float x = -60f; x <= 60f; x += 2f)
+            {
+                float h = CrestAt(f, x).h;
+                min = Math.Min(min, h);
+                max = Math.Max(max, h);
+            }
+
+            Assert.Greater(max - min, 0.15f * 7f);
+            Assert.LessOrEqual(max, 7f * 1.35f + 1e-3f);
+            Assert.GreaterOrEqual(min, 7f * 0.65f - 1e-3f);
+        }
+
+        [Test]
+        public void Ridge_CrestIsNotStraight()
+        {
+            var f = Ridge(curve: 5f, heightVariation: 0f);
+            float min = float.MaxValue, max = float.MinValue;
+            for (float x = -60f; x <= 60f; x += 2f)
+            {
+                float z = CrestAt(f, x).z;
+                min = Math.Min(min, z);
+                max = Math.Max(max, z);
+            }
+
+            Assert.Greater(max - min, 1f);
+            Assert.LessOrEqual(max - min, 2f * 5f + 0.1f);
         }
 
         [Test]
@@ -82,7 +120,7 @@ namespace ToTheStars.Tests.EditMode.Terrain
                 float maxUp = 0f, maxDown = 0f;
                 for (float z = f.MinZ; z <= f.MaxZ; z += 0.1f)
                 {
-                    float dz = f.Sample(0f, z).DhDz;
+                    float dz = f.Sample(f.CenterX, z).DhDz;
                     maxUp = Math.Max(maxUp, dz);
                     maxDown = Math.Max(maxDown, -dz);
                 }
@@ -103,11 +141,12 @@ namespace ToTheStars.Tests.EditMode.Terrain
         [Test]
         public void Factories_InvalidArguments_Throw()
         {
-            Assert.Throws<ArgumentException>(() => DuneFeature.Single(0f, 0f, 0f, 5f, 20f, 8f, 0f));
-            Assert.Throws<ArgumentException>(() => DuneFeature.Single(0f, 0f, 10f, -1f, 20f, 8f, 0f));
-            Assert.Throws<ArgumentException>(() => DuneFeature.Single(0f, 0f, 10f, 5f, 0f, 8f, 0f));
-            Assert.Throws<ArgumentException>(() => DuneFeature.Ridge(0f, 50f, 60f, 5f, 20f, 8f, 0f, 50f, 0f)); // edgeFade > halfWidth
-            Assert.Throws<ArgumentException>(() => DuneFeature.Ridge(0f, 50f, 20f, 5f, 20f, 8f, 3f, 0f, 0f));  // curveWavelength = 0
+            Assert.Throws<ArgumentException>(() => DuneFeature.Single(0f, 0f, 0f, 5f, 20f, 8f, 0f, 0f, 10f, 1));
+            Assert.Throws<ArgumentException>(() => DuneFeature.Single(0f, 0f, 10f, -1f, 20f, 8f, 0f, 0f, 10f, 1));
+            Assert.Throws<ArgumentException>(() => DuneFeature.Single(0f, 0f, 10f, 5f, 0f, 8f, 0f, 0f, 10f, 1));
+            Assert.Throws<ArgumentException>(() => DuneFeature.Ridge(0f, 50f, 60f, 5f, 20f, 8f, 0f, 50f, 0f, 1)); // edgeFade > halfWidth
+            Assert.Throws<ArgumentException>(() => DuneFeature.Ridge(0f, 50f, 20f, 5f, 20f, 8f, 3f, 0f, 0f, 1));  // curveWavelength = 0
+            Assert.Throws<ArgumentException>(() => DuneFeature.Ridge(0f, 50f, 20f, 5f, 20f, 8f, 0f, 50f, 1f, 1)); // heightVariation ≥ 1
         }
     }
 }

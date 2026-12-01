@@ -11,52 +11,57 @@ namespace ToTheStars.Core.Terrain
     }
 
     /// <summary>
-    /// Jedna wydma o zwartym nośniku (poza prostokątem footprintu wysokość = 0):
+    /// Jedna wydma o zwartym nośniku (poza prostokątem footprintu wysokość = 0).
     /// <code>
-    ///   h(x, z) = H · Px(x) · Pz(z − crest(x))
-    ///   Pz: łagodny podjazd (windward) do grzbietu, stromy zjazd (slip) za nim — asymetria jak u prawdziwych wydm
-    ///   Px: Single — kopuła S(1 − |u|); Ridge — pełna wysokość z wygaszeniem na końcach
-    ///   crest(x) = crestZ + A·sin(k·(x − cx) + φ) + horn·u²   (wygięty grzbiet / półksiężyc)
+    ///   crest(x) = crestZ + A·C(x) + horn·u²          — nieregularny grzbiet (C = szum 1D) / rogi półksiężyca
+    ///   H(x)     = H·(1 + var·V(x))                    — wysokość zmienna wzdłuż grzbietu (V = szum 1D)
+    ///   Ridge:  h = H(x) · Px(x) · Pz(z − crest(x))    — łagodny podjazd, stromy zjazd, wygaszanie na końcach
+    ///   Single: h = H · S(1 − (u² + v²))               — zaokrąglony pagórek z szeroką podstawą
     /// </code>
-    /// Wszystkie przejścia to smootherstep (C2), więc gradient jest ciągły i liczony analitycznie.
+    /// Wszystkie przejścia to smootherstep (C2), gradient liczony analitycznie.
     /// </summary>
     public sealed class DuneFeature
     {
         /// <summary>max S'(t) = 30/16 — przekrój grzbietu (Ridge).</summary>
         const double RidgeSlopeCoefficient = 1.875;
 
-        /// <summary>
-        /// max |d/dv S(1 − v²)| = max 60·v⁵·(1 − v²)², osiągane dla v² = 5/9 → ≈ 2.7257 (zaokrąglone w górę) — Single.
-        /// </summary>
+        /// <summary>max |d/dv S(1 − v²)| = max 60·v⁵·(1 − v²)² dla v² = 5/9 → ≈ 2.7257 (zaokrąglone w górę) — Single.</summary>
         const double SingleSlopeCoefficient = 2.726;
 
-        /// <summary>Maks. nachylenie podjazdu = współczynnik · wysokość / długość podjazdu.</summary>
-        public static double SlopeCoefficient(DuneKind kind) =>
-            kind == DuneKind.Ridge ? RidgeSlopeCoefficient : SingleSlopeCoefficient;
+        /// <summary>Wahania wysokości grzbietu mają skalę nieco krótszą niż wygięcie grzbietu.</summary>
+        const double HeightNoiseScaleFactor = 1.4;
 
         readonly double cx, crestZ, halfWidth, edgeFade, height, windward, slip;
-        readonly double curveAmplitude, curveK, curvePhase, hornAmplitude;
+        readonly double curveAmplitude, curveScale, hornAmplitude, heightVariation;
+        readonly int curveSeed, heightSeed;
 
         public DuneKind Kind { get; }
         public float Height => (float)height;
         public float CrestZ => (float)crestZ;
         public float CenterX => (float)cx;
+        public float CurveAmplitude => (float)curveAmplitude;
+        public float HeightVariation => (float)heightVariation;
 
         public float MinX { get; }
         public float MaxX { get; }
         public float MinZ { get; }
         public float MaxZ { get; }
 
-        /// <summary>Zakres x, w którym wydma ma pełną wysokość (dla Single — tylko środek).</summary>
+        /// <summary>Zakres x, w którym przekrój poprzeczny grzbietu jest pełny (dla Single — tylko środek).</summary>
         public float FullHeightMinX => Kind == DuneKind.Ridge ? (float)(cx - (halfWidth - edgeFade)) : (float)cx;
         public float FullHeightMaxX => Kind == DuneKind.Ridge ? (float)(cx + (halfWidth - edgeFade)) : (float)cx;
 
-        /// <summary>Górne ograniczenie nachylenia podjazdu ∂h/∂z.</summary>
-        public float MaxWindwardSlope => (float)(height * SlopeCoefficient(Kind) / windward);
+        /// <summary>Maks. nachylenie podjazdu = współczynnik · wysokość / długość podjazdu.</summary>
+        public static double SlopeCoefficient(DuneKind kind) =>
+            kind == DuneKind.Ridge ? RidgeSlopeCoefficient : SingleSlopeCoefficient;
+
+        /// <summary>Górne ograniczenie nachylenia podjazdu ∂h/∂z (uwzględnia wahania wysokości).</summary>
+        public float MaxWindwardSlope =>
+            (float)(height * (1 + heightVariation) * SlopeCoefficient(Kind) / windward);
 
         DuneFeature(DuneKind kind, double cx, double crestZ, double halfWidth, double edgeFade, double height,
-            double windward, double slip, double curveAmplitude, double curveWavelength, double curvePhase,
-            double hornAmplitude)
+            double windward, double slip, double curveAmplitude, double curveWavelength, double hornAmplitude,
+            double heightVariation, int noiseSeed)
         {
             if (halfWidth <= 0) throw new ArgumentException("halfWidth must be > 0");
             if (height <= 0) throw new ArgumentException("height must be > 0");
@@ -65,6 +70,10 @@ namespace ToTheStars.Core.Terrain
                 throw new ArgumentException("edgeFade must be in (0, halfWidth]");
             if (curveAmplitude != 0 && curveWavelength <= 0)
                 throw new ArgumentException("curveWavelength must be > 0 when the crest is curved");
+            if (heightVariation < 0 || heightVariation >= 1)
+                throw new ArgumentException("heightVariation must be in [0, 1)");
+            if (heightVariation > 0 && curveWavelength <= 0)
+                throw new ArgumentException("curveWavelength must be > 0 when height varies");
 
             Kind = kind;
             this.cx = cx;
@@ -75,9 +84,11 @@ namespace ToTheStars.Core.Terrain
             this.windward = windward;
             this.slip = slip;
             this.curveAmplitude = curveAmplitude;
-            curveK = curveWavelength > 0 ? 2 * Math.PI / curveWavelength : 0;
-            this.curvePhase = curvePhase;
+            curveScale = curveWavelength > 0 ? 1 / curveWavelength : 0;
             this.hornAmplitude = hornAmplitude;
+            this.heightVariation = heightVariation;
+            curveSeed = noiseSeed;
+            heightSeed = noiseSeed ^ 0x3c6ef372;
 
             double maxOffset = Math.Abs(curveAmplitude) + Math.Abs(hornAmplitude);
             MinX = (float)(cx - halfWidth);
@@ -87,13 +98,16 @@ namespace ToTheStars.Core.Terrain
         }
 
         public static DuneFeature Single(float centerX, float crestZ, float halfWidth, float height,
-            float windward, float slip, float hornAmplitude) =>
-            new DuneFeature(DuneKind.Single, centerX, crestZ, halfWidth, 0, height, windward, slip, 0, 0, 0, hornAmplitude);
+            float windward, float slip, float hornAmplitude,
+            float curveAmplitude, float curveWavelength, int noiseSeed) =>
+            new DuneFeature(DuneKind.Single, centerX, crestZ, halfWidth, 0, height, windward, slip,
+                curveAmplitude, curveWavelength, hornAmplitude, 0, noiseSeed);
 
         public static DuneFeature Ridge(float crestZ, float halfWidth, float edgeFade, float height,
-            float windward, float slip, float curveAmplitude, float curveWavelength, float curvePhase) =>
+            float windward, float slip, float curveAmplitude, float curveWavelength,
+            float heightVariation, int noiseSeed) =>
             new DuneFeature(DuneKind.Ridge, 0, crestZ, halfWidth, edgeFade, height, windward, slip,
-                curveAmplitude, curveWavelength, curvePhase, 0);
+                curveAmplitude, curveWavelength, 0, heightVariation, noiseSeed);
 
         public bool Contains(float x, float z) => x > MinX && x < MaxX && z > MinZ && z < MaxZ;
 
@@ -102,37 +116,50 @@ namespace ToTheStars.Core.Terrain
             if (!Contains(x, z)) return default;
 
             double dx = x - cx;
-            double ax = Math.Abs(dx);
-            if (ax >= halfWidth) return default;
+            if (Math.Abs(dx) >= halfWidth) return default;
 
-            if (Kind == DuneKind.Single) return SampleSingle(dx, z);
+            CrestOffset(dx, out double offset, out double dOffset);
+            return Kind == DuneKind.Single
+                ? SampleSingle(dx, z, offset, dOffset)
+                : SampleRidge(dx, z, offset, dOffset);
+        }
 
-            // --- przekrój w poprzek (x) ---
-            double px, dpx;
-            double sign = dx >= 0 ? 1 : -1;
-            if (Kind == DuneKind.Single)
-            {
-                double t = 1 - ax / halfWidth;
-                px = Smooth.Step(t);
-                dpx = -Smooth.StepD1(t) / halfWidth * sign;
-            }
-            else
-            {
-                double t = (halfWidth - ax) / edgeFade;
-                px = Smooth.Step(t);
-                dpx = -Smooth.StepD1(t) / edgeFade * sign;
-            }
-
-            // --- położenie grzbietu ---
+        void CrestOffset(double dx, out double offset, out double dOffset)
+        {
             double u = dx / halfWidth;
-            double arg = curveK * dx + curvePhase;
-            double offset = curveAmplitude * Math.Sin(arg) + hornAmplitude * u * u;
-            double dOffset = curveAmplitude * curveK * Math.Cos(arg) + 2 * hornAmplitude * u / halfWidth;
+            offset = hornAmplitude * u * u;
+            dOffset = 2 * hornAmplitude * u / halfWidth;
+            if (curveAmplitude == 0) return;
 
-            // --- przekrój wzdłuż (z) ---
+            ValueNoise.Fractal1D(curveSeed, dx * curveScale, out double c, out double dc);
+            offset += curveAmplitude * c;
+            dOffset += curveAmplitude * dc * curveScale;
+        }
+
+        TerrainSample SampleRidge(double dx, double z, double offset, double dOffset)
+        {
+            double ax = Math.Abs(dx);
+            double sign = dx >= 0 ? 1 : -1;
+
+            // przekrój w poprzek — pełny w środku, wygaszony na końcach
+            double tx = (halfWidth - ax) / edgeFade;
+            double px = Smooth.Step(tx);
+            double dpx = -Smooth.StepD1(tx) / edgeFade * sign;
+
+            // wysokość zmienna wzdłuż grzbietu
+            double hx = height, dhx = 0;
+            if (heightVariation > 0)
+            {
+                double s = curveScale * HeightNoiseScaleFactor;
+                ValueNoise.Fractal1D(heightSeed, dx * s, out double v, out double dv);
+                hx = height * (1 + heightVariation * v);
+                dhx = height * heightVariation * dv * s;
+            }
+
+            // przekrój wzdłuż — łagodny podjazd, stromy zjazd
             double d = z - (crestZ + offset);
-            double pz, dpz;
             if (d <= -windward || d >= slip) return default;
+            double pz, dpz;
             if (d <= 0)
             {
                 double t = 1 + d / windward;
@@ -146,23 +173,15 @@ namespace ToTheStars.Core.Terrain
                 dpz = -Smooth.StepD1(t) / slip;
             }
 
-            double h = height * px * pz;
-            double dhdz = height * px * dpz;
-            double dhdx = height * (dpx * pz - px * dpz * dOffset);
+            double h = hx * px * pz;
+            double dhdz = hx * px * dpz;
+            double dhdx = dhx * px * pz + hx * (dpx * pz - px * dpz * dOffset);
             return new TerrainSample((float)h, (float)dhdx, (float)dhdz);
         }
 
-        /// <summary>
-        /// Wydma pojedyncza — zaokrąglony pagórek z szeroką podstawą (nie „skrzynka” ani „namiot”):
-        /// q = u² + v², u = dx/halfWidth, v = d/windward (przed grzbietem) lub d/slip (za grzbietem),
-        /// h = H·S(1 − q). Funkcja q jest gładka także w środku, asymetria podjazd/zjazd i rogi półksiężyca zostają.
-        /// </summary>
-        TerrainSample SampleSingle(double dx, double z)
+        TerrainSample SampleSingle(double dx, double z, double offset, double dOffset)
         {
             double u = dx / halfWidth;
-            double offset = hornAmplitude * u * u;
-            double dOffset = 2 * hornAmplitude * u / halfWidth;
-
             double d = z - (crestZ + offset);
             double length = d <= 0 ? windward : slip;
             double v = d / length;

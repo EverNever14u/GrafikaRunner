@@ -6,7 +6,7 @@ namespace ToTheStars.Core.Terrain
     /// <summary>
     /// Teren toru v2:
     /// <code>
-    ///   h(x, z) = B(x, z)·E(z)   — łagodny szum bazowy, wygaszony na starcie i przed górą
+    ///   h(x, z) = N(x, z)·E(z)   — nierówności: wielooktawowy szum (garby + zmarszczki), wygaszony na starcie i przed górą
     ///           + Σ Dᵢ(x, z)     — wydmy (pojedyncze + grzbiety) z <see cref="DuneLayoutGenerator"/>
     ///           + M(z)           — wielka góra P·t³ na całą szerokość, kończąca się rampą
     /// </code>
@@ -19,6 +19,7 @@ namespace ToTheStars.Core.Terrain
         readonly DuneFieldSettings s;
         readonly DuneFeature[] features;
         readonly List<DuneFeature>[] buckets;
+        readonly FractalNoise2D detail;
         readonly int seed;
 
         public int Seed => seed;
@@ -29,7 +30,7 @@ namespace ToTheStars.Core.Terrain
         public IReadOnlyList<DuneFeature> Features => features;
 
         public DuneField(DuneFieldSettings settings, int seed)
-            : this(settings, seed, settings == null ? null : new DuneLayoutGenerator(settings, seed).Generate())
+            : this(settings, seed, GenerateLayout(settings, seed))
         {
         }
 
@@ -37,10 +38,11 @@ namespace ToTheStars.Core.Terrain
         {
             s = settings ?? throw new ArgumentNullException(nameof(settings));
             if (features == null) throw new ArgumentNullException(nameof(features));
-            if (s.startFlatLength + 2 * s.blendLength > s.MountainStart)
-                throw new ArgumentException("trackLength is too short for start, blend and mountain zones");
+            s.Validate();
 
             this.seed = seed;
+            detail = new FractalNoise2D(seed, s.detailAmplitude, s.detailScale, s.detailOctaves,
+                s.detailLacunarity, s.detailGain);
             this.features = new DuneFeature[features.Count];
             for (int i = 0; i < features.Count; i++) this.features[i] = features[i];
 
@@ -66,8 +68,15 @@ namespace ToTheStars.Core.Terrain
             return result;
         }
 
-        /// <summary>Teren bez wydm (szum bazowy + góra).</summary>
+        /// <summary>Teren bez wydm (nierówności + góra).</summary>
         public float BaseHeight(float x, float z) => BaseSample(x, z).Height;
+
+        static IReadOnlyList<DuneFeature> GenerateLayout(DuneFieldSettings settings, int seed)
+        {
+            if (settings == null) throw new ArgumentNullException(nameof(settings));
+            settings.Validate();
+            return new DuneLayoutGenerator(settings, seed).Generate();
+        }
 
         /// <summary>Referencyjna implementacja bez indeksu — do testów.</summary>
         internal TerrainSample SampleBruteForce(float x, float z)
@@ -83,11 +92,10 @@ namespace ToTheStars.Core.Terrain
             double h = 0, dx = 0, dz = 0;
             if (e > 0 || e1 != 0)
             {
-                Noise(x * s.baseNoiseScale, z * s.baseNoiseScale, out double n, out double nx, out double nz);
-                double a = s.baseNoiseAmplitude;
-                h = a * n * e;
-                dx = a * nx * s.baseNoiseScale * e;
-                dz = a * (nz * s.baseNoiseScale * e + n * e1);
+                var n = detail.Sample(x, z);
+                h = n.Height * e;
+                dx = n.DhDx * e;
+                dz = n.DhDz * e + n.Height * e1;
             }
 
             Mountain(z, out double m, out double m1);
@@ -120,33 +128,6 @@ namespace ToTheStars.Core.Terrain
             double t = (z - start) / length;
             m = peak * t * t * t;
             m1 = 3 * peak * t * t / length;
-        }
-
-        /// <summary>Gładki szum wartości w [-1, 1] z analitycznym gradientem.</summary>
-        void Noise(double x, double z, out double n, out double nx, out double nz)
-        {
-            int x0 = (int)Math.Floor(x), z0 = (int)Math.Floor(z);
-            double fx = x - x0, fz = z - z0;
-            double sx = Smooth.Step(fx), sz = Smooth.Step(fz);
-            double dsx = Smooth.StepD1(fx), dsz = Smooth.StepD1(fz);
-
-            double a = Hash(x0, z0), b = Hash(x0 + 1, z0), c = Hash(x0, z0 + 1), d = Hash(x0 + 1, z0 + 1);
-            double k = a - b - c + d;
-
-            n = a + (b - a) * sx + (c - a) * sz + k * sx * sz;
-            nx = ((b - a) + k * sz) * dsx;
-            nz = ((c - a) + k * sx) * dsz;
-        }
-
-        double Hash(int x, int z)
-        {
-            unchecked
-            {
-                uint h = (uint)(x * 374761393 + z * 668265263 + seed * 1442695041);
-                h = (h ^ (h >> 13)) * 1274126177u;
-                h ^= h >> 16;
-                return (h & 0xFFFFFF) / (double)0xFFFFFF * 2.0 - 1.0;
-            }
         }
     }
 }

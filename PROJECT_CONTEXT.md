@@ -1,8 +1,8 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–3 ukończone. Następny: **Etap 3b — Naturalny teren i skalowalność**,
-> potem **Etap 4 — Ruch v2 (boost i fizyka 2D) + płynna kamera**. Uwagi z testu gry: sekcja 4.3.
+> statek kosmiczny, boost na podjazdach). Etapy 0–3b ukończone. Następny: **Etap 4 — Ruch v2 (boost i fizyka 2D) + płynna kamera**.
+> Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
 
 ---
@@ -247,7 +247,25 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - ✅ Kamień milowy: w scenie widać szeroki tor z wydmami, które da się ominąć, i grzbietami przez całą szerokość.
 - Do Etapu 9: koniec streamowanego terenu i krawędź świata widoczne bez mgły; oświetlenie słabo pokazuje łagodne stoki.
 
-### Etap 3b — Naturalny teren i skalowalność (TDD)
+### Etap 3b — Naturalny teren i skalowalność (TDD) ✅
+**Zrobione:**
+- [x] `ValueNoise` (szum 1D/2D z analitycznym gradientem, `Fractal1D`) + `FractalNoise2D` (fBm: 4 oktawy, amplituda 1.6 m,
+      najniższa fala 50 m, najdrobniejsza ~5 m; znane ograniczenia `Amplitude` i `MaxSlope`). Zastępuje pojedynczy szum bazowy w `DuneField`.
+- [x] Grzbiety: wysokość zmienna wzdłuż grzbietu (±35%, szum 1D), wygięcie grzbietu z szumu (≥ 30% maks., nigdy proste);
+      `LimitHeight` uwzględnia wahania wysokości, więc limit nachylenia podjazdu nadal obowiązuje.
+- [x] Wydmy pojedyncze: nieregularny kontur (przesunięcie grzbietu z szumu, do 2 m) + rogi półksiężyca.
+- [x] Skalowalność: gęstość wydm **na 10 000 m²** (`singlesPer10000m2`, `singleMinPer10000m2` → `MinimumSingleCount` z wolnej powierzchni),
+      szerokość grzbietu = `trackHalfWidth + ridgeExtraHalfWidth`, `DuneFieldSettings.Validate()` z czytelnymi komunikatami
+      (m.in. „tor za wąski na najszerszą wydmę + przejazd”).
+- [x] `TerrainGenerator`: chunki 50 × 50 m w siatce 2D (x × z), streaming w obu osiach (450 m przód, 60 m tył, 250 m na boki),
+      budowa od najbliższych; `FieldSettings` do zmiany szerokości przed `Generate`.
+- [x] Scena: zresetowane zapisane w scenie ustawienia toru (scena trzymała stare wartości i przesłaniała nowe domyślne).
+- Testy: 85 EditMode (+`NoiseTests`, nowe w `DuneFeatureTests` / `DuneLayoutGeneratorTests` / `DuneFieldTests`:
+  nieregularność grzbietów, nierówność płaskich odcinków, walidacja, skalowanie ×10, budżet czasu) + 11 PlayMode
+  (+`Streaming_WideTrack_KeepsChunkCountBounded`).
+- Wniosek na przyszłość: po zmianie domyślnych wartości w klasach `[Serializable]` sprawdzić, czy scena nie trzyma starych.
+
+**Pierwotny plan:**
 - **Nierówności** (uwaga 4.3/1):
   - `DetailNoise`: wielooktawowy szum z analitycznym gradientem (średnie garby 0.5–1.5 m, drobne zmarszczki 0.1–0.3 m).
   - Grzbiety: wysokość zmienna wzdłuż x (szum), wygięcie grzbietu z szumu (zamiast czystego sinusa), lekko nieregularne stoki.

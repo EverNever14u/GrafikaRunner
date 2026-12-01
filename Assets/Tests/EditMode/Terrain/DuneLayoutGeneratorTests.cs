@@ -18,6 +18,25 @@ namespace ToTheStars.Tests.EditMode.Terrain
             for (int seed = 0; seed < SeedCount; seed++) yield return Layout(seed);
         }
 
+        static DuneFieldSettings Wide(float factor)
+        {
+            var s = new DuneFieldSettings();
+            s.trackHalfWidth *= factor;
+            return s;
+        }
+
+        static void AssertPassableGap(IReadOnlyList<DuneFeature> layout, DuneFieldSettings s)
+        {
+            var singles = layout.Where(f => f.Kind == DuneKind.Single).ToList();
+            for (float z = 0f; z < s.trackLength; z += 1f)
+            {
+                var intervals = singles.Where(f => f.MinZ <= z && z <= f.MaxZ)
+                    .Select(f => (f.MinX, f.MaxX)).ToList();
+                float gap = DuneLayoutGenerator.MaxFreeGap(intervals, -s.trackHalfWidth, s.trackHalfWidth);
+                Assert.GreaterOrEqual(gap, s.minPassGap - 1e-4f, $"z={z}");
+            }
+        }
+
         [Test]
         public void SameSeed_SameLayout()
         {
@@ -45,12 +64,16 @@ namespace ToTheStars.Tests.EditMode.Terrain
         }
 
         [Test]
-        public void EveryLayout_HasRidgesAndSingleDunes()
+        public void EveryLayout_HasRidges_AndAtLeastMinimumSingles()
         {
-            foreach (var l in ManyLayouts())
+            for (int seed = 0; seed < SeedCount; seed++)
             {
-                Assert.GreaterOrEqual(l.Count(f => f.Kind == DuneKind.Ridge), 3);
-                Assert.GreaterOrEqual(l.Count(f => f.Kind == DuneKind.Single), S.singleMinCount);
+                var generator = new DuneLayoutGenerator(S, seed);
+                var l = generator.Generate();
+
+                Assert.GreaterOrEqual(l.Count(f => f.Kind == DuneKind.Ridge), 3, $"seed={seed}");
+                Assert.GreaterOrEqual(generator.MinimumSingleCount, 4, $"seed={seed}");
+                Assert.GreaterOrEqual(l.Count(f => f.Kind == DuneKind.Single), generator.MinimumSingleCount, $"seed={seed}");
             }
         }
 
@@ -72,7 +95,7 @@ namespace ToTheStars.Tests.EditMode.Terrain
         }
 
         [Test]
-        public void Ridges_CoverWholeTrackWidthAtFullHeight()
+        public void Ridges_CoverWholeTrackWidth()
         {
             foreach (var l in ManyLayouts())
                 foreach (var f in l.Where(f => f.Kind == DuneKind.Ridge))
@@ -124,17 +147,7 @@ namespace ToTheStars.Tests.EditMode.Terrain
         [Test]
         public void SingleDunes_AlwaysLeavePassableGap()
         {
-            foreach (var l in ManyLayouts())
-            {
-                var singles = l.Where(f => f.Kind == DuneKind.Single).ToList();
-                for (float z = 0f; z < S.trackLength; z += 1f)
-                {
-                    var intervals = singles.Where(f => f.MinZ <= z && z <= f.MaxZ)
-                        .Select(f => (f.MinX, f.MaxX)).ToList();
-                    float gap = DuneLayoutGenerator.MaxFreeGap(intervals, -S.trackHalfWidth, S.trackHalfWidth);
-                    Assert.GreaterOrEqual(gap, S.minPassGap - 1e-4f, $"z={z}");
-                }
-            }
+            foreach (var l in ManyLayouts()) AssertPassableGap(l, S);
         }
 
         [Test]
@@ -143,6 +156,55 @@ namespace ToTheStars.Tests.EditMode.Terrain
             foreach (var l in ManyLayouts())
                 foreach (var f in l)
                     Assert.LessOrEqual(f.MaxWindwardSlope, S.maxWindwardSlope + 1e-4f);
+        }
+
+        [Test]
+        public void Ridges_AreIrregular()
+        {
+            foreach (var l in ManyLayouts())
+                foreach (var f in l.Where(f => f.Kind == DuneKind.Ridge))
+                {
+                    Assert.Greater(f.HeightVariation, 0f);
+                    Assert.Greater(f.CurveAmplitude, 0f);
+                }
+        }
+
+        // ---------- skalowalność ----------
+
+        [Test]
+        public void Layout_ScalesWithTrackWidth()
+        {
+            var wide = Wide(10f);
+            double normal = 0, scaled = 0;
+            for (int seed = 0; seed < 10; seed++)
+            {
+                normal += Layout(seed).Count(f => f.Kind == DuneKind.Single);
+                scaled += new DuneLayoutGenerator(wide, seed).Generate().Count(f => f.Kind == DuneKind.Single);
+            }
+
+            double ratio = scaled / normal;
+            Assert.That(ratio, Is.InRange(6.0, 14.0), $"ratio={ratio}");
+        }
+
+        [Test]
+        public void WideTrack_KeepsAllRules()
+        {
+            var wide = Wide(10f);
+            for (int seed = 0; seed < 3; seed++)
+            {
+                var l = new DuneLayoutGenerator(wide, seed).Generate();
+                AssertPassableGap(l, wide);
+                foreach (var f in l.Where(f => f.Kind == DuneKind.Ridge))
+                {
+                    Assert.LessOrEqual(f.FullHeightMinX, -wide.trackHalfWidth);
+                    Assert.GreaterOrEqual(f.FullHeightMaxX, wide.trackHalfWidth);
+                }
+                foreach (var f in l.Where(f => f.Kind == DuneKind.Single))
+                {
+                    Assert.GreaterOrEqual(f.MinX, -wide.trackHalfWidth - 1e-4f);
+                    Assert.LessOrEqual(f.MaxX, wide.trackHalfWidth + 1e-4f);
+                }
+            }
         }
 
         [Test]

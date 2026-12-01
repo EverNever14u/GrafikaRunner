@@ -11,13 +11,18 @@ namespace ToTheStars.Core.Terrain
     /// </list>
     /// Reguły: brak wydm na starcie i przed górą, footprinty się nie nakładają,
     /// obok wydm pojedynczych zawsze zostaje przejazd ≥ minPassGap, podjazdy nie są za strome.
+    /// Gęstość wydm pojedynczych jest liczona na powierzchnię, więc szerszy tor = proporcjonalnie więcej wydm.
     /// </summary>
     public class DuneLayoutGenerator
     {
+        const double SquareMetersPerDensityUnit = 10000.0;
 
         readonly DuneFieldSettings s;
         readonly Random rng;
         readonly List<DuneFeature> features = new List<DuneFeature>();
+
+        /// <summary>Gwarantowana liczba wydm pojedynczych dla ostatnio wygenerowanego układu (z wolnej powierzchni).</summary>
+        public int MinimumSingleCount { get; private set; }
 
         public DuneLayoutGenerator(DuneFieldSettings settings, int seed)
         {
@@ -41,14 +46,16 @@ namespace ToTheStars.Core.Terrain
             {
                 float windward = Range(s.ridgeWindwardMin, s.ridgeWindwardMax);
                 float slip = Range(s.ridgeSlipMin, s.ridgeSlipMax);
-                float curve = Range(0f, s.ridgeCurveMax);
+                // co najmniej 30% maks. wygięcia — grzbiety nigdy nie są proste
+                float curve = Range(0.3f * s.ridgeCurveMax, s.ridgeCurveMax);
                 float wavelength = Range(s.ridgeCurveWavelengthMin, s.ridgeCurveWavelengthMax);
-                float phase = Range(0f, 2f * (float)Math.PI);
-                float height = LimitHeight(DuneKind.Ridge, Range(s.ridgeHeightMin, s.ridgeHeightMax), windward);
+                float variation = s.ridgeHeightVariation;
+                float height = LimitHeight(DuneKind.Ridge, Range(s.ridgeHeightMin, s.ridgeHeightMax), windward, variation);
+                int noiseSeed = rng.Next();
 
                 float crest = cursor + windward + curve;
-                var ridge = DuneFeature.Ridge(crest, s.trackHalfWidth + s.ridgeExtraHalfWidth, s.ridgeEdgeFade,
-                    height, windward, slip, curve, wavelength, phase);
+                var ridge = DuneFeature.Ridge(crest, s.RidgeHalfWidth, s.ridgeEdgeFade,
+                    height, windward, slip, curve, wavelength, variation, noiseSeed);
                 if (ridge.MaxZ > s.DuneZoneEnd) break;
 
                 features.Add(ridge);
@@ -59,6 +66,8 @@ namespace ToTheStars.Core.Terrain
         void PlaceSingles()
         {
             var free = FreeIntervalsBetweenRidges();
+            float totalFree = TotalLength(free);
+            MinimumSingleCount = (int)Math.Ceiling(s.singleMinPer10000m2 * Area(totalFree) - 1e-6);
 
             for (float sectionStart = s.startFlatLength; sectionStart < s.DuneZoneEnd; sectionStart += s.sectionLength)
             {
@@ -67,17 +76,20 @@ namespace ToTheStars.Core.Terrain
                 if (freeLength <= 0f) continue;
 
                 float density = Range(s.sectionDensityMin, s.sectionDensityMax);
-                int target = (int)Math.Round(s.singlesPer100m * freeLength / 100f * density);
+                int target = (int)Math.Round(s.singlesPer10000m2 * Area(freeLength) * density);
                 int placed = 0;
                 for (int i = 0; i < target * s.attemptsPerSingle && placed < target; i++)
                     if (TryPlaceSingle(sectionFree, freeLength)) placed++;
             }
 
             // gwarantowane minimum — rytm mógł wylosować same rzadkie odcinki
-            float totalFree = TotalLength(free);
-            for (int i = 0; i < s.singleExtraAttempts && CountSingles() < s.singleMinCount && totalFree > 0f; i++)
+            int missing = MinimumSingleCount - CountSingles();
+            for (int i = 0; i < missing * s.attemptsPerSingle * 4 && CountSingles() < MinimumSingleCount && totalFree > 0f; i++)
                 TryPlaceSingle(free, totalFree);
         }
+
+        /// <summary>Powierzchnia pasa jazdy o danej długości, w jednostkach gęstości (10 000 m²).</summary>
+        double Area(float length) => length * s.TrackWidth / SquareMetersPerDensityUnit;
 
         /// <summary>Wolne odcinki z między grzbietami (z odstępem), w których mogą leżeć wydmy pojedyncze.</summary>
         List<(float a, float b)> FreeIntervalsBetweenRidges()
@@ -129,12 +141,15 @@ namespace ToTheStars.Core.Terrain
             float windward = Range(s.singleWindwardMin, s.singleWindwardMax);
             float slip = Range(s.singleSlipMin, s.singleSlipMax);
             float horn = Range(0f, s.singleHornMax);
-            float height = LimitHeight(DuneKind.Single, Range(s.singleHeightMin, s.singleHeightMax), windward);
+            float curve = Range(0f, s.singleCurveMax);
+            float height = LimitHeight(DuneKind.Single, Range(s.singleHeightMin, s.singleHeightMax), windward, 0f);
             float centerX = Range(-hw + halfWidth, hw - halfWidth);
+            int noiseSeed = rng.Next();
             // punkt kotwiczący to środek footprintu w z
             float crest = anchor + 0.5f * (windward - slip);
 
-            var dune = DuneFeature.Single(centerX, crest, halfWidth, height, windward, slip, horn);
+            var dune = DuneFeature.Single(centerX, crest, halfWidth, height, windward, slip, horn,
+                curve, s.singleCurveWavelength, noiseSeed);
             if (!CanPlace(dune)) return false;
             features.Add(dune);
             return true;
@@ -198,8 +213,10 @@ namespace ToTheStars.Core.Terrain
             return true;
         }
 
-        float LimitHeight(DuneKind kind, float height, float windward) =>
-            (float)Math.Min(height, s.maxWindwardSlope * windward / DuneFeature.SlopeCoefficient(kind));
+        /// <summary>Obniża wysokość tak, by najwyższy punkt (z wahaniami) nie dał za stromego podjazdu.</summary>
+        float LimitHeight(DuneKind kind, float height, float windward, float heightVariation) =>
+            (float)Math.Min(height,
+                s.maxWindwardSlope * windward / (DuneFeature.SlopeCoefficient(kind) * (1 + heightVariation)));
 
         float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 

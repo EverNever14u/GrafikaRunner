@@ -123,11 +123,62 @@ namespace ToTheStars.Tests.EditMode.Terrain
         [Test]
         public void Field_UsesProvidedFeatures()
         {
-            var dune = DuneFeature.Single(0f, 300f, 10f, 5f, 20f, 8f, 0f);
+            var dune = DuneFeature.Single(0f, 300f, 10f, 5f, 20f, 8f, 0f, 0f, 10f, 1);
             var f = new DuneField(S, 1, new[] { dune });
 
             Assert.AreEqual(1, f.Features.Count);
             Assert.AreEqual(5f, f.Height(0f, 300f) - f.BaseHeight(0f, 300f), 1e-4f);
+        }
+
+        [Test]
+        public void FlatSections_AreUneven()
+        {
+            // teren bez wydm (tylko szum) między startem a górą nie jest idealnie płaski
+            var f = new DuneField(S, 3, new DuneFeature[0]);
+            double sum = 0, sumSq = 0; int n = 0;
+            for (float z = 100f; z < 800f; z += 3f)
+            for (float x = -30f; x <= 30f; x += 5f)
+            {
+                double h = f.Height(x, z);
+                sum += h; sumSq += h * h; n++;
+            }
+            double std = Math.Sqrt(sumSq / n - (sum / n) * (sum / n));
+
+            Assert.Greater(std, 0.2);
+        }
+
+        [Test]
+        public void Validate_InvalidSettings_ThrowWithMessage()
+        {
+            var tooShort = new DuneFieldSettings { trackLength = 200f };
+            var noWidth = new DuneFieldSettings { trackHalfWidth = 0f };
+            var badRange = new DuneFieldSettings { singleHalfWidthMin = 20f, singleHalfWidthMax = 10f };
+            var singleWiderThanTrack = new DuneFieldSettings { trackHalfWidth = 10f };
+
+            Assert.Throws<ArgumentException>(() => new DuneField(tooShort, 1));
+            Assert.Throws<ArgumentException>(() => new DuneField(noWidth, 1));
+            Assert.Throws<ArgumentException>(() => new DuneField(badRange, 1));
+            Assert.Throws<ArgumentException>(() => new DuneField(singleWiderThanTrack, 1));
+            Assert.DoesNotThrow(() => new DuneFieldSettings().Validate());
+        }
+
+        [Test]
+        public void WideTrack_GeneratesWithinTimeBudget()
+        {
+            var wide = new DuneFieldSettings { trackHalfWidth = 360f };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var f = new DuneField(wide, 1);
+            long generateMs = watch.ElapsedMilliseconds;
+
+            watch.Restart();
+            for (float z = 0f; z < 50f; z += 2f)
+            for (float x = -25f; x < 25f; x += 2f)
+                f.Sample(x + 100f, z + 300f);
+            long sampleMs = watch.ElapsedMilliseconds;
+
+            Assert.Less(generateMs, 3000, "field generation");
+            Assert.Less(sampleMs, 100, "sampling one 50x50 m chunk");
+            Assert.Greater(f.Features.Count, 50);
         }
     }
 }
