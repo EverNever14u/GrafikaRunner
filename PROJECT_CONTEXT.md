@@ -1,6 +1,6 @@
 # To The Stars — kontekst projektu i plan działania
 
-> Status: **Etap 0 ukończony** (asmdefy, pipeline testów). Następny: **Etap 1 — Teren**.
+> Status: **Etap 1 ukończony** (teren low poly z testami). Następny: **Etap 2 — Ruch gracza**.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
 
 ---
@@ -147,10 +147,17 @@ Assets/
 - [x] Decyzje z sekcji 4.
 - Stare skrypty (`Gracz.cs`, `RockSpawner.cs` itd.) zostają w `Assembly-CSharp` do czasu zastąpienia.
 
-### Etap 1 — Teren (TDD)
-- `DuneProfile` (funkcja wysokości + pochodne + góra końcowa).
-- `TerrainMeshBuilder` (low poly, flat shading).
-- `TerrainChunkView` — wyświetlanie chunków w scenie `Game`.
+### Etap 1 — Teren (TDD) ✅
+- [x] `IHeightProfile` + `DuneProfile`: `h(z) = E(z)·D(z) + M(z)` — płaski start (30 m), wydmy z sumy sinusoid
+      (seed), obwiednia smootherstep (C2), góra `P·t³` kończąca się rampą (nachylenie ≈ 1.2 na szczycie).
+      Amplitudy normalizowane tak, by |nachylenie| wydm ≤ `maxDuneSlope` dla **każdego** seeda.
+- [x] `TerrainSurface`: w pasie jazdy (|x| ≤ 12 m) dokładnie profil trasy; poza nim skarpy + value noise (tylko wizualne).
+- [x] `TerrainMeshBuilder` → `MeshData`: flat shading (osobne wierzchołki na trójkąt), naprzemienne przekątne.
+- [x] `Runtime/Terrain/TerrainGenerator` (MonoBehaviour): losowy seed na starcie, chunki po 50 m, materiał `Materials/Sand.mat`.
+- [x] Scena `Game`: dodany obiekt `Terrain`; stare obiekty (Plane, Player, Rock, RockSpawnerManager, ScoreManager) **wyłączone**.
+- Testy: 26 EditMode (`Tests/EditMode/Terrain/*`) + 3 PlayMode (`TerrainGeneratorTests`).
+- Odstępstwo od planu: wszystkie chunki (~22) generowane od razu na starcie zamiast recyklingu — przy ~100k wierzchołków to wystarcza; recykling wróci tylko, jeśli pojawi się problem z wydajnością.
+- Do zrobienia w Etapie 6: widoczna krawędź świata po bokach (poszerzyć teren / mgła).
 
 ### Etap 2 — Ruch gracza (TDD)
 - `PlayerState`, `PlayerMotionModel`, `LaunchRule`.

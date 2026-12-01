@@ -3,6 +3,7 @@
     "rootNamespace": "ToTheStars.Tests.PlayMode",
     "references": [
         "ToTheStars.Core",
+        "ToTheStars.Runtime",
         "UnityEngine.TestRunner"
     ],
     "includePlatforms": [],

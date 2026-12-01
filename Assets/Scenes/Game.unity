@@ -247,7 +247,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &562368935
 Transform:
   m_ObjectHideFlags: 0
@@ -324,7 +324,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!64 &602819024
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -430,6 +430,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Rock
       objectReference: {fileID: 0}
+    - target: {fileID: 555869823402493543, guid: e09c4479d9112fb45a5928b1d10c9227, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3032583066650382747, guid: e09c4479d9112fb45a5928b1d10c9227, type: 3}
       propertyPath: m_LocalPosition.x
       value: 1
@@ -491,7 +495,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &834369976
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -505,6 +509,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   score: 0
+  endScore: 10000
 --- !u!4 &834369977
 Transform:
   m_ObjectHideFlags: 0
@@ -579,7 +584,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.3
-  far clip plane: 1000
+  far clip plane: 1500
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -606,8 +611,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 963275789}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: -10}
+  m_LocalRotation: {x: 0.15643448, y: 0, z: 0, w: 0.98768836}
+  m_LocalPosition: {x: 0, y: 25, z: -30}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -748,7 +753,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1979098396}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalRotation: {x: 0.28257102, y: 0.3261904, z: -0.102847435, w: 0.89620084}
   m_LocalPosition: {x: 3.19, y: 5.63, z: 5.46}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -784,6 +789,76 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &2109494271
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2109494273}
+  - component: {fileID: 2109494272}
+  m_Layer: 0
+  m_Name: Terrain
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2109494272
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2109494271}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 81e70678f7208754a9fb7bf9d7cd15a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Terrain.TerrainGenerator
+  dunes:
+    trackLength: 1000
+    startFlatLength: 30
+    blendLength: 40
+    mountainLength: 150
+    peakHeight: 60
+    waveCount: 3
+    minWavelength: 30
+    maxWavelength: 80
+    maxDuneSlope: 0.7
+    minAmplitudeFactor: 0.5
+  banks:
+    trackHalfWidth: 12
+    bankWidth: 25
+    bankHeight: 8
+    noiseAmplitude: 3
+    noiseScale: 0.08
+  useRandomSeed: 1
+  fixedSeed: 12345
+  chunkLength: 50
+  segmentLength: 2.5
+  segmentWidth: 3
+  extraSideWidth: 20
+  lengthBeforeStart: 40
+  lengthAfterPeak: 60
+  material: {fileID: 2100000, guid: 46a734babd45189468b6e27c8fd33cb0, type: 2}
+--- !u!4 &2109494273
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2109494271}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &7477487108075977018
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -795,6 +870,10 @@ PrefabInstance:
     - target: {fileID: 8562128817838879495, guid: 05d6c19cfe094b24b8b22f70491cb138, type: 3}
       propertyPath: m_Name
       value: RockSpawnerManager
+      objectReference: {fileID: 0}
+    - target: {fileID: 8562128817838879495, guid: 05d6c19cfe094b24b8b22f70491cb138, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8760848710680299741, guid: 05d6c19cfe094b24b8b22f70491cb138, type: 3}
       propertyPath: m_LocalPosition.x
@@ -852,3 +931,4 @@ SceneRoots:
   - {fileID: 7477487108075977018}
   - {fileID: 562368935}
   - {fileID: 834369977}
+  - {fileID: 2109494273}
