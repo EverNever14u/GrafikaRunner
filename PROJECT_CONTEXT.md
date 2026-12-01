@@ -1,7 +1,8 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–2 (v1) ukończone, decyzje v2 podjęte. Następny: **Etap 3 — Teren 2D**.
+> statek kosmiczny, boost na podjazdach). Etapy 0–3 ukończone. Następny: **Etap 3b — Naturalny teren i skalowalność**,
+> potem **Etap 4 — Ruch v2 (boost i fizyka 2D) + płynna kamera**. Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
 
 ---
@@ -97,6 +98,28 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
 | Ruch boczny (v2) | **Lekka bezwładność** (przyspieszenie boczne + maks. prędkość boczna + wygaszanie). |
 | Kamera (v2) | **Nie oddalać na stałe** mimo szerszego toru. Zamiast tego kamera **mocniej podąża za graczem na boki**, a **oddala się (i poszerza FOV) wraz z prędkością**. |
 | Model statku (v2) | **Proceduralna siatka w kodzie** (`ShipMeshBuilder`, testowalna jak teren). |
+| Sekcje toru | **Zostają** — rytm odcinków o różnej gęstości wydm się podoba. |
+| Skalowalność | Zmiana szerokości toru (np. **10×**) ma być **zmianą parametru**, nie przebudową (patrz 4.3/3). |
+
+### 4.3 Uwagi z testu gry po Etapie 3
+
+1. **Teren za gładki / duże górki nienaturalne.** Grzbiety mają stałą wysokość na całej szerokości, idealnie gładkie stoki
+   i regularne (sinusoidalne) wygięcie — wyglądają jak sztuczne wały.
+   → **Etap 3b**: wielooktawowy szum (nierówności średnie + drobne zmarszczki piasku), zmienna wysokość wzdłuż grzbietu,
+   wygięcie grzbietu z szumu zamiast sinusa, zaburzenie stoków, delikatne garby na płaskich odcinkach.
+   Zasada: duże kształty sterują rozgrywką, drobne nierówności są niskie (nie psują przejezdności ani limitu nachylenia — testy).
+2. **Kamera „skacze”, gdy przestajesz skręcać.** Przyczyny: ruch boczny jest natychmiastowy (prędkość w x skacze z 18 do 0 m/s),
+   a kamera patrzy bezpośrednio na gracza (rotacja przenosi każde szarpnięcie).
+   → **Etap 4**: bezwładność boczna w modelu ruchu (prędkość boczna zmienia się płynnie) + kamera na sprężynie krytycznie tłumionej
+   z wygładzonym punktem patrzenia i ograniczonym przyspieszeniem; logika kamery w `Core` (`CameraRigModel`) z testami
+   „brak skoku prędkości/obrotu kamery po puszczeniu skrętu”.
+3. **Łatwa rozbudowa — np. 10× szerszy tor bez przepisywania.** Obecne ograniczenia:
+   - gęstość wydm pojedynczych liczona **na 100 m długości** → przy szerszym torze byłoby ich proporcjonalnie mniej,
+   - siatka ma jeden chunk na całą szerokość → przy 10× szerokości ~60k wierzchołków na chunk,
+   - część rozmiarów (skarpy, kamera, prędkość boczna) to stałe w metrach, niezależne od szerokości.
+   → **Etap 3b**: gęstość **na powierzchnię** (wydmy / 10 000 m²), chunki w siatce 2D (x × z) + streaming w obu osiach,
+   prędkość boczna i rozmiary pochodne wyrażone względem szerokości tam, gdzie ma to sens, walidacja ustawień,
+   test skalowania (tor ×10: liczba wydm rośnie ~×10, reguły nadal spełnione, generowanie mieści się w budżecie czasu).
 
 ---
 
@@ -203,13 +226,45 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
       `PlayerController`, `DevicePlayerInput`, `CameraFollow`, `PlayerSled` z prymitywów. +26 EditMode + 5 PlayMode.
 - Wnioski z testu gry → rewizja v2 (ta wersja dokumentu).
 
-### Etap 3 — Teren 2D: szeroki tor i nieregularne wydmy (TDD)
-- `ITerrainField` (wysokość + gradient); adapter `ProfileField` (pole 1D → 2D), żeby stare testy i kod działały w trakcie przebudowy.
-- `DuneFeature` (grzbietowa / pojedyncza, asymetria wiatrowa), `DuneLayoutGenerator` (reguły + seed), `DuneField` (+ indeks przestrzenny).
-- `BankedSurface` dla ±36 m; `TerrainGenerator` z gęstszą siatką i **streamingiem chunków**.
+### Etap 3 — Teren 2D: szeroki tor i nieregularne wydmy (TDD) ✅
+- [x] `ITerrainField` + `TerrainSample` (wysokość, ∂h/∂x, ∂h/∂z); adapter `ProfileField` (profil 1D → pole 2D) — stare testy ruchu działają bez zmian.
+- [x] `DuneFeature`:
+  - **Ridge** (nieomijalny): `H·Px(x)·Pz(z − crest(x))`, pełna wysokość na całej szerokości toru, grzbiet falujący (`A·sin`), wygaszanie na końcach w skarpach.
+  - **Single** (omijalna): zaokrąglony pagórek `H·S(1 − (u² + v²))` — szeroka podstawa, rogi półksiężyca (`horn·u²`).
+  - Obie asymetryczne: łagodny podjazd (windward), stromy zjazd (slip) → naturalne skocznie. Analityczny gradient, zwarty nośnik.
+  - `SlopeCoefficient(kind)`: 1.875 (Ridge), 2.726 (Single) → `MaxWindwardSlope = k·H/windward`.
+- [x] `DuneLayoutGenerator`: grzbiety co losową przerwę (zawsze ≥ 3), potem wydmy pojedyncze losowane **tylko w wolnych przerwach** między grzbietami,
+      docelowa liczba na odcinek wg rytmu (`singlesPer100m × gęstość odcinka`), gwarantowane minimum (`singleMinCount = 8`).
+      Reguły: brak wydm na starcie i przed górą, brak nakładania footprintów, **dokładne** sprawdzenie przejazdu ≥ `minPassGap` obok wydm pojedynczych
+      (sprawdzane na krawędziach aktywności, nie próbkowane), limit nachylenia podjazdu.
+- [x] `DuneField`: szum bazowy (wygaszony na starcie / przed górą) + wydmy + góra `P·t³` na całą szerokość; **indeks przestrzenny** (kubełki 25 m).
+- [x] `BankedSurface` (zastępuje `TerrainSurface`): pas ±36 m = dokładnie pole terenu, skarpy poza nim.
+- [x] `TerrainGenerator`: pole 2D, siatka 2 × 2 m, **streaming chunków** wokół gracza (450 m przed, 60 m za, ≤ 2 chunki/klatkę); bez celu buduje całą trasę.
+- [x] Tymczasowo (do Etapu 4): `PlayerMotionModel` działa na `ITerrainField` (wysokość i nachylenie wzdłuż z w punkcie (x, z)); `lateralSpeed` 18, kamera `lateralFollow` 0.85.
+- [x] Usunięte: `DuneProfile`, `DuneSettings`, `TerrainSurface` (+ ich testy; wymagania przeniesione do testów `DuneField` / `BankedSurface`).
+- Testy: 71 EditMode (nowe: `DuneFeatureTests`, `DuneLayoutGeneratorTests`, `DuneFieldTests`, `ProfileFieldTests`, `BankedSurfaceTests`) + 10 PlayMode (m.in. streaming).
+- Średnio ~12 wydm pojedynczych + 4 grzbiety na trasę (sprawdzone na 40 seedach).
 - ✅ Kamień milowy: w scenie widać szeroki tor z wydmami, które da się ominąć, i grzbietami przez całą szerokość.
+- Do Etapu 9: koniec streamowanego terenu i krawędź świata widoczne bez mgły; oświetlenie słabo pokazuje łagodne stoki.
 
-### Etap 4 — Ruch v2: boost i fizyka 2D (TDD)
+### Etap 3b — Naturalny teren i skalowalność (TDD)
+- **Nierówności** (uwaga 4.3/1):
+  - `DetailNoise`: wielooktawowy szum z analitycznym gradientem (średnie garby 0.5–1.5 m, drobne zmarszczki 0.1–0.3 m).
+  - Grzbiety: wysokość zmienna wzdłuż x (szum), wygięcie grzbietu z szumu (zamiast czystego sinusa), lekko nieregularne stoki.
+  - Wydmy pojedyncze: lekka losowa deformacja konturu (nie idealne elipsy).
+  - Testy: gradient = pochodna numeryczna, nachylenie podjazdów nadal ≤ limit (z marginesem na szum), przejezdność bez zmian,
+    „grzbiet nie ma stałej wysokości na całej szerokości”.
+- **Skalowalność** (uwaga 4.3/3):
+  - `DuneFieldSettings`: gęstość wydm pojedynczych na powierzchnię; wartości pochodne od `trackHalfWidth` (np. szerokość grzbietu, zasięg skarp).
+  - `TerrainGenerator`: chunki 2D (x × z), streaming w obu osiach, rozmiar chunka niezależny od szerokości toru.
+  - Walidacja ustawień (czytelne błędy zamiast dziwnego terenu).
+  - Testy: `Layout_ScalesWithTrackWidth` (tor ×10 → wydm ~×10, reguły spełnione), `Streaming_WideTrack_KeepsChunkCountBounded`,
+    budżet czasu generowania pola i chunka.
+- ✅ Kamień milowy: teren wygląda naturalnie; zmiana szerokości toru to zmiana jednej liczby w Inspectorze.
+
+### Etap 4 — Ruch v2: boost i fizyka 2D + płynna kamera (TDD)
+- **Kamera** (uwaga 4.3/2): `CameraRigModel` w `Core` (sprężyna krytycznie tłumiona, wygładzony punkt patrzenia, dystans/FOV od prędkości,
+  mocniejsze podążanie w bok); `CameraFollow` tylko ustawia transform. Testy: brak skoków po puszczeniu skrętu, ciągłość prędkości kamery.
 - Najpierw zmiana testów (boost, opór kwadratowy, boczne nachylenie, bezwładność boczna), potem model.
 - `IBoostModel` + `ContinuousSlopeBoost` (strategia wstrzykiwana do modelu; wybór w Inspectorze `PlayerController`).
 - Model na `ITerrainField`; `PlayerState` z prędkością 3D.
@@ -256,9 +311,9 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 |---|---|
 | `TerrainMeshBuilder`, `MeshData`, `Smooth` | **Bez zmian.** |
 | `LaunchRule` | **Bez zmian** (reguła jest niezależna od kierunku). |
-| `DuneProfile`, `IHeightProfile` | Zastąpione przez `ITerrainField` / `DuneField`; profil może zostać jako warstwa bazowa lub zniknąć. Testy 1D zostają przez adapter do czasu przebudowy. |
-| `TerrainSurface` | Zastąpiona przez `BankedSurface` (ta sama idea, szerszy pas, pole 2D). |
-| `TerrainGenerator` | Rozbudowa: pole 2D, gęstsza siatka, streaming chunków. |
+| `DuneProfile`, `DuneSettings` | ✅ Usunięte w Etapie 3 (zastąpione przez `DuneField`). `IHeightProfile` zostaje dla testowych profili 1D (przez `ProfileField`). |
+| `TerrainSurface` | ✅ Zastąpiona przez `BankedSurface` w Etapie 3. |
+| `TerrainGenerator` | ✅ Rozbudowany w Etapie 3: pole 2D, gęstsza siatka, streaming chunków. |
 | `PlayerMotionModel`, `PlayerState`, `MotionSettings` | **Przebudowa** (boost, 2D, bezwładność boczna). Część testów v1 zmienia oczekiwania (np. podjazd). |
 | `PlayerController`, `DevicePlayerInput`, `IPlayerInputSource` | Drobne zmiany (unoszenie, przechył). |
 | `CameraFollow` | Drobne zmiany (mocniejsze podążanie w bok, dystans i FOV od prędkości). |
