@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, boost na podjazdach). Etapy 0–5 ukończone. Następny: **Etap 6 — Przeszkody (skały)**.
+> statek kosmiczny, boost na podjazdach). Etapy 0–5 ukończone. Następny: **Etap 5b — Sterowanie v3 (dash, dive)**, potem **Etap 6 — Skały**.
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -133,6 +133,16 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
    Ulepszenia modyfikują parametry z `GameTuning` (np. +boost, +maks. prędkość, +sterowność), mogą też odblokować inną
    strategię `IBoostModel` (np. boost ładowany). → **Etap 8c**.
 6. **Start w nocy → wschód słońca** jako epicki moment chwilę po starcie (pomysł „na później”). → **Etap 9**.
+
+### 4.5 Sterowanie v3 (pomysły po Etapie 5) → Etap 5b
+1. **Dash w bok**: Shift + A/D → krótki, szybki odskok w lewo/prawo (np. ~6–8 m w ~0.2 s), z **cooldownem** (np. 1.5 s);
+   pomaga omijać skały. Działa na ziemi i w powietrzu; nie wyprowadza poza pas toru.
+2. **Dive jednym kliknięciem**: Spacja w powietrzu = nurkowanie w dół **aż do lądowania** (nie trzeba trzymać), mocniejsze niż obecny docisk.
+   Wizualnie: pochylenie dziobu w dół **ograniczone** (np. maks. ~20–25°), żeby statek nie wyglądał dziwnie.
+3. **Usunięcie docisku na ziemi**: obecnie trzymanie Spacji na ziemi zwiększa grawitację przy regule oderwania
+   (statek „przykleja się” do grzbietu zamiast z niego wylecieć), co zmienia prędkość na krawędziach wydm — do usunięcia.
+   Spacja działa tylko w powietrzu (dive). *(Interpretacja uwagi „usunąłbym mechanikę dociskania — jak jesteś na krawędzi,
+   to cię przyspiesza lub zwalnia” — do potwierdzenia.)*
 
 ---
 
@@ -366,6 +376,24 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - `ShipVisual`: unoszenie nad piaskiem z lekkim „bujaniem”, przechył przy skręcie, pochylenie wg zbocza, świecące silniki.
 - Kamera: bez stałego oddalenia — mocniejsze podążanie za graczem na boki; dystans i FOV rosną z prędkością.
 - Usunięcie `PlayerSled`.
+
+### Etap 5b — Sterowanie v3: dash, dive jednym kliknięciem (TDD) (sekcja 4.5)
+- `PlayerInput`: zdarzenia jednorazowe (`DashLeft`, `DashRight`, `DivePressed`) obok osi skrętu; `DevicePlayerInput` wykrywa naciśnięcia
+  (Shift + A/D, Spacja/LPM/przycisk pada) — w `FixedUpdate` nie wolno zgubić kliknięcia z `Update` (bufor zdarzeń).
+- `PlayerState`: `DashTimeLeft`, `DashCooldownLeft`, `DashDirection`, `Diving`.
+- `PlayerMotionModel`:
+  - dash: przez czas trwania prędkość boczna = `dashSpeed` w danym kierunku (zamiast zwykłego skrętu), potem normalne wygaszanie;
+    cooldown blokuje kolejny dash; krawędź toru zatrzymuje dash;
+  - dive: kliknięcie w powietrzu włącza tryb nurkowania (`diveGravityMultiplier` większy niż dotąd), wyłącza się przy lądowaniu;
+    na ziemi kliknięcie nic nie robi;
+  - usunięcie wpływu docisku na regułę oderwania na ziemi (zawsze zwykła grawitacja).
+- `MotionSettings` / `GameTuning`: `dashSpeed`, `dashDuration`, `dashCooldown`, `diveGravityMultiplier`.
+- Wygląd: `ShipPose.TargetPitch` — pochylenie dziobu wg prędkości z limitem w dół (np. 22°) i w górę; `PlayerController` przestaje
+  obracać statek pełnym wektorem prędkości.
+- Testy: dash przesuwa o oczekiwany dystans, cooldown blokuje drugi dash, dash zatrzymuje się na krawędzi, dive trwa do lądowania
+  bez trzymania przycisku, dive na ziemi nic nie robi, na grzbiecie z wciśniętą Spacją statek wylatuje tak samo jak bez niej,
+  pochylenie nigdy nie przekracza limitu; PlayMode: krótkie kliknięcie między klatkami fizyki nie ginie.
+- HUD (Etap 8): wskaźnik cooldownu dasha.
 
 ### Etap 6 — Przeszkody: skały (TDD)
 - `ObstaclePlacer` na polu 2D (gwarancja luki, brak skał na górze końcowej, skały mogą stać na wydmach i w dolinach).
