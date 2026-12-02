@@ -155,6 +155,32 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ExitButton_QuitsTheGame()
+        {
+            Create(menu: true);
+            yield return null;
+            bool quit = false;
+            director.QuitAction = () => quit = true; // w teście nie zamykamy edytora
+
+            Assert.IsTrue(director.Menu.HasExitButton, "exit button in the menu");
+            director.Menu.PressExit();
+            Assert.IsTrue(quit);
+        }
+
+        [UnityTest]
+        public IEnumerator ExitButton_IsIgnored_WhileAPanelIsOpen()
+        {
+            Create(menu: true);
+            yield return null;
+            bool quit = false;
+            director.QuitAction = () => quit = true;
+
+            director.Menu.OpenHelp();
+            director.Menu.PressExit();
+            Assert.IsFalse(quit, "no accidental quit from the controls screen");
+        }
+
+        [UnityTest]
         public IEnumerator StartButton_IsIgnored_WhileHelpIsOpen()
         {
             Create(menu: true);

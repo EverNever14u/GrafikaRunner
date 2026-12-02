@@ -841,6 +841,28 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Testy: 339 EditMode (+6 `MenuCameraShotTests`) + 73 PlayMode (+1 kamera menu → przelot za statek, +2 „Jak grać”).
   Ustabilizowany `Credits_RollIn_AndEndWithThanks` (czeka do 5 s czasu zamiast 200 klatek).
 
+### Etap 9f — Mgła w buildzie, sprzątanie projektu, przycisk „Wyjdź” ✅
+- [x] **Mgła w buildzie** (błąd: w edytorze była, w buildzie nie): Graphics → **Fog Modes = Custom** z mgłą liniową
+      (przy „Automatic” Unity wycinał warianty shaderów z mgłą, bo w scenie mgła była wyłączona — włączamy ją z kodu);
+      mgła liniowa włączona też w scenie. Setup Visuals ustawia oba; test `Build_KeepsTheLinearFogShaders`.
+      Po naprawie mgły zniknął też problem z widocznym „doładowywaniem” cieni (zmiany cieni wycofane).
+- [x] **Sprzątanie** (analiza zależności sceny `Game` + `Resources` + potoków URP): usunięte stare sceny (Menu, Instruction,
+      EndGame, GameWon, ExitConfirm, `notUsed/*`), stare skrypty v1 (`Gracz`, `RockMovement`, `RockSpawner`, `ScoreManager`,
+      `SManager`, `TheEnd`) i nieużywany `CrashHandler`, wyłączone obiekty v1 w scenie (Plane, Rock, RockSpawnerManager, Player,
+      ScoreManager), folder `Prefabs` (stare skały, menedżery, przycisk), animacje, `Textures and Sprites`, materiały `Base*`,
+      readme szablonu URP (`TutorialInfo`, `Readme.asset`). **Zostawione celowo:** `TextMesh Pro` (zasoby pakietu),
+      `UniversalRenderPipelineGlobalSettings` i `DefaultVolumeProfile` (wymagane przez URP), preset `Fast`,
+      `InputSystem_Actions` (domyślne akcje Input System), licencja `OFL.txt`, eksporty `.obj` modeli (do edycji w Blenderze).
+- **Jak działają modele (statek, skały, drony, crawlery):** kształt jest generowany **kodem** (`ShipMeshBuilder`,
+  `RockMeshBuilder`, `EnemyMeshBuilder` — testowalne), a **wypiekacze** w edytorze (Tools → To The Stars → Bake … Model)
+  zapisują go jako zwykły model w projekcie: siatka `*Mesh.asset` + prefab z materiałami + `.obj` do Blendera. Gra używa
+  zapisanych prefabów (`Assets/Models/...`); kod generuje siatkę w locie tylko awaryjnie (np. w testach, gdy prefab nie ma siatki).
+  Ponowne wypieczenie nadpisuje pliki z zachowaniem GUID-ów (odwołania w scenie zostają).
+- [x] **Przycisk „Wyjdź”** — ostatni w prawej kolumnie menu (pod „Opcje”); w buildzie zamyka grę, w edytorze kończy Play Mode
+      (`FinaleDirector.QuitAction`, w testach podstawiana); nieaktywny przy otwartych opcjach / sterowaniu. Dołożony do sceny
+      przez Create Game UI (`StartMenu.AddMissingUi` → `AddHelpUi` + `AddExitUi`).
+- Testy: 341 EditMode + 75 PlayMode (+2: „Wyjdź” zamyka grę, nie działa przy otwartym panelu).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

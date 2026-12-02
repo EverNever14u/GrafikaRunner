@@ -34,6 +34,9 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] TMP_Text helpGoalText;
         [SerializeField] TMP_Text helpKeysText; // sterowanie: klawisze + czynności
 
+        [Header("Wyjście z gry")]
+        [SerializeField] Button exitButton;
+
         [Header("Teksty opcji")]
         [SerializeField] string cheatOnText = "Kody testowe: P — nieśmiertelność + skok przed górę, O — sama nieśmiertelność";
         [SerializeField] string cheatOffText = "Kody testowe (P, O): wyłączone w tej wersji gry";
@@ -43,6 +46,9 @@ namespace ToTheStars.Runtime.Game
         bool wired;
 
         public event Action StartPressed;
+        /// <summary>Przycisk „Wyjdź” — co dalej (zamknięcie gry), decyduje <see cref="FinaleDirector"/>.</summary>
+        public event Action ExitPressed;
+        public bool HasExitButton => exitButton != null;
         public bool HasUi => root != null;
         public bool IsVisible => root != null && root.activeSelf;
         public string ResultText => resultText != null ? resultText.text : "";
@@ -66,6 +72,7 @@ namespace ToTheStars.Runtime.Game
             cheatToggle.onValueChanged.AddListener(v => { if (options != null) options.CheatEnabled = v; });
             if (helpButton != null) helpButton.onClick.AddListener(OpenHelp);
             if (helpBackButton != null) helpBackButton.onClick.AddListener(CloseHelp);
+            if (exitButton != null) exitButton.onClick.AddListener(PressExit);
         }
 
         public void Show(ScoreKeeper scores, GameOptions gameOptions, bool cheatAllowed)
@@ -97,6 +104,13 @@ namespace ToTheStars.Runtime.Game
         {
             if (!IsVisible || OptionsOpen || HelpOpen) return;
             StartPressed?.Invoke();
+        }
+
+        /// <summary>Wyjście z gry (tylko z głównego ekranu — nie z otwartych opcji / sterowania).</summary>
+        public void PressExit()
+        {
+            if (!IsVisible || OptionsOpen || HelpOpen) return;
+            ExitPressed?.Invoke();
         }
 
         public void OpenHelp()
@@ -192,8 +206,27 @@ namespace ToTheStars.Runtime.Game
                 new Vector2(300f, 50f), TextAlignmentOptions.Center, 90f);
             optionsPanel.SetActive(false);
 
-            AddHelpUi();
+            AddMissingUi();
             root.SetActive(false);
+        }
+
+        /// <summary>
+        /// Dokłada do istniejącego ekranu startowego elementy dodane w nowszych wersjach (panel „Jak grać”, przycisk „Wyjdź”)
+        /// jako zwykłe obiekty w scenie — tylko brakujące, reszty nie rusza. Używane przez Tools → To The Stars → Create Game UI.
+        /// </summary>
+        public void AddMissingUi()
+        {
+            AddHelpUi();
+            AddExitUi();
+        }
+
+        /// <summary>Przycisk „Wyjdź” — ostatni w prawej kolumnie, pod „Opcje”.</summary>
+        public void AddExitUi()
+        {
+            if (root == null || mainPanel == null || exitButton != null) return;
+            exitButton = Ui.TextButton(mainPanel.transform, "ExitButton", "Wyjdź", 17f, UiWeight.Medium, new Vector2(1f, 0.5f),
+                new Vector2(-Ui.Margin, -218f), new Vector2(300f, 50f), TextAlignmentOptions.Right, 90f);
+            if (wired) exitButton.onClick.AddListener(PressExit); // UI dołożone już po podpięciu przycisków
         }
 
         static Vector2 OptionsButtonPosition => new Vector2(-Ui.Margin, -168f);

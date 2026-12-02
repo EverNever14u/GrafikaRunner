@@ -80,6 +80,18 @@ namespace ToTheStars.Runtime.Game
             machine.Changed += OnStateChanged;
         }
 
+        /// <summary>Co robi przycisk „Wyjdź”: w buildzie zamyka grę, w edytorze kończy Play Mode (testy podstawiają własną akcję).</summary>
+        public Action QuitAction { get; set; } = QuitGame;
+
+        static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         /// <summary>Włącza ekran startowy (przed Start — np. w testach).</summary>
         public void UseStartMenu(bool value)
         {
@@ -102,6 +114,7 @@ namespace ToTheStars.Runtime.Game
             if (player != null) player.Crashed += OnCrashed;
 
             startMenu.StartPressed += StartRun;
+            startMenu.ExitPressed += () => QuitAction?.Invoke();
             if (machine.State == GameState.Menu)
             {
                 if (player != null) player.SetHeld(true);
