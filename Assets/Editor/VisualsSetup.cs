@@ -106,6 +106,8 @@ namespace ToTheStars.EditorTools
                 EditorUtility.SetDirty(profile);
             }
 
+            ApplyLook(profile);
+
             var volume = Object.FindFirstObjectByType<Volume>();
             if (volume == null)
             {
@@ -121,6 +123,55 @@ namespace ToTheStars.EditorTools
             {
                 data.renderPostProcessing = true;
                 EditorUtility.SetDirty(data);
+            }
+        }
+
+        /// <summary>
+        /// Wygląd z postprocessingu (Etap 9c, krok 5): filmowe ACES, bloom łapiący słońce HDR (a nie piasek), korekcja w HDR
+        /// i split toning — chłodne, turkusowe cienie i ciepłe światła (paleta „Journey”). Wartości nadpisywane przy każdym uruchomieniu.
+        /// </summary>
+        static void ApplyLook(VolumeProfile profile)
+        {
+            T Ensure<T>() where T : VolumeComponent
+            {
+                if (!profile.TryGet(out T c))
+                {
+                    c = profile.Add<T>(true);
+                    AssetDatabase.AddObjectToAsset(c, profile);
+                }
+                c.active = true;
+                return c;
+            }
+
+            var tone = Ensure<Tonemapping>();
+            tone.mode.Override(TonemappingMode.ACES);
+
+            var bloom = Ensure<Bloom>();
+            bloom.threshold.Override(0.8f);
+            bloom.intensity.Override(0.8f);
+            bloom.scatter.Override(0.7f);
+
+            var colors = Ensure<ColorAdjustments>();
+            colors.postExposure.Override(0.4f); // ACES przyciemnia średnie tony
+            colors.contrast.Override(4f);
+            colors.saturation.Override(8f);
+
+            // szarość 0.5 = brak zmiany; delikatne odchylenie, bo o wschodzie (dużo cieni) mocny odcień robił granatowy obraz
+            var split = Ensure<SplitToning>();
+            split.shadows.Override(new Color(0.46f, 0.52f, 0.56f));    // lekko turkusowe cienie
+            split.highlights.Override(new Color(0.58f, 0.52f, 0.45f)); // ciepłe światła
+            split.balance.Override(0f);
+
+            foreach (var c in profile.components) EditorUtility.SetDirty(c);
+            EditorUtility.SetDirty(profile);
+
+            // korekcja kolorów w HDR (z ACES) — we wszystkich zasobach URP projektu
+            foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }))
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
+                if (asset == null || asset.colorGradingMode == ColorGradingMode.HighDynamicRange) continue;
+                asset.colorGradingMode = ColorGradingMode.HighDynamicRange;
+                EditorUtility.SetDirty(asset);
             }
         }
 

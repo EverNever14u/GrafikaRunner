@@ -250,8 +250,8 @@ MonoBehaviour:
     skyExposureDay: 1.3
     atmosphereNight: 1
     atmosphereDay: 2
-    fogStart: 0
-    fogEnd: 200
+    fogStart: 40
+    fogEnd: 260
     dustPerSecondAtFullSpeed: 500
     dustFullSpeed: 60
     dustMaxHeight: 1.5

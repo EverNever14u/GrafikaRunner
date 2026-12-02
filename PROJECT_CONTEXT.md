@@ -763,7 +763,15 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    cząsteczek (przezroczystość `dustAlphaMin/Max`). Działa też w finale. Mgła na pyle: shader URP Particles/Unlit ją ma.
    Ograniczenie: cząsteczki nie dostają cieni, więc w cieniu skały pył jest odrobinę jaśniejszy od piasku. Testy: 313 EditMode
    (+6 `DustModelTests`) + 65 PlayMode (+1: pył ciemny w nocy, jasny w dzień, kolor nowych cząsteczek).
-5. **Bloom i kolory** — próg ~0,8, ACES zamiast Neutral, korekcja w HDR, lekki split toning (chłodne cienie, ciepłe światła).
+5. ✅ **Bloom i kolory** — próg ~0,8, ACES zamiast Neutral, korekcja w HDR, lekki split toning (chłodne cienie, ciepłe światła).
+   **Zrobione:** `VisualsSetup.ApplyLook` (Setup Visuals; nadpisuje wartości przy każdym uruchomieniu): Tonemapping **ACES**,
+   Bloom próg **0,8** / intensywność 0,8 / scatter 0,7, Color Adjustments: post exposure +0,4 (ACES przyciemnia średnie tony),
+   kontrast 4, nasycenie 8; **Split Toning** delikatny (cienie 0.46/0.52/0.56, światła 0.58/0.52/0.45 — szarość 0,5 = bez
+   zmian; mocniejszy odcień robił o wschodzie granatowy obraz); korekcja kolorów **HDR** w `PC_RPAsset` i `Mobile_RPAsset`.
+   Testy: `PostProcessLookTests` (+4: ACES, próg bloomu 0,7–0,9, chłodne cienie / ciepłe światła, HDR w każdym zasobie URP).
+   **Mgła w presecie Default (prośba 2026-12-02, lepsza widoczność):** `fogStart` 0 → **40 m**, `fogEnd` 200 → **260 m**
+   (streaming i cienie idą za nią). Uwaga: noc jest bardzo ciemna — ACES + `moonIntensity` = 0,01 w presecie Default.
+   Niestabilne testy zależne od czasu (przechodzą osobno): `Holograms_TurnRed_WhileDashIsUsed`, `Credits_RollIn_AndEndWithThanks`.
 6. **Wydmy po bokach** — dalekie pasmo terenu (81 m → 500–800 m) w niskiej rozdzielczości (oczko 8–16 m), duże łagodne wydmy
    z szumu, płynne łączenie ze skarpami, bez kolizji, streamowane jak chunki. Testy: ciągłość na styku ze skarpą, nie wchodzi na tor,
    deterministyczne dla seeda.
