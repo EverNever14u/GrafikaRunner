@@ -10363,6 +10363,9 @@ MonoBehaviour:
   keepBehind: 60
   viewDistanceSide: 850
   maxChunksPerFrame: 2
+  farChunkSize: 100
+  farSegmentSize: 10
+  maxFarChunksPerFrame: 2
 --- !u!4 &2109494273
 Transform:
   m_ObjectHideFlags: 0

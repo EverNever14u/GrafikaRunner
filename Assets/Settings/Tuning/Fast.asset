@@ -66,6 +66,9 @@ MonoBehaviour:
     bankHeight: 8
     noiseAmplitude: 3
     noiseScale: 0.08
+    farDuneHeight: 25
+    farDuneWavelength: 150
+    farDuneBlend: 80
   obstacles:
     rocksPer10000m2Start: 5
     rocksPer10000m2End: 12
@@ -243,15 +246,19 @@ MonoBehaviour:
     sunColorDay: {r: 1, g: 0.96, b: 0.88, a: 1}
     ambientNight: {r: 0.16, g: 0.18, b: 0.3, a: 1}
     ambientDay: {r: 0.62, g: 0.56, b: 0.5, a: 1}
-    fogNight: {r: 0.08, g: 0.09, b: 0.18, a: 1}
-    fogSunrise: {r: 0.85, g: 0.52, b: 0.38, a: 1}
-    fogDay: {r: 0.86, g: 0.76, b: 0.62, a: 1}
-    skyExposureNight: 0.12
-    skyExposureDay: 1.3
-    atmosphereNight: 0.5
-    atmosphereDay: 1
+    skyZenithNight: {r: 0.012, g: 0.016, b: 0.05, a: 1}
+    skyHorizonNight: {r: 0.05, g: 0.06, b: 0.13, a: 1}
+    skyZenithSunrise: {r: 0.2, g: 0.17, b: 0.4, a: 1}
+    skyHorizonSunrise: {r: 0.95, g: 0.58, b: 0.52, a: 1}
+    skyZenithDay: {r: 0.3, g: 0.6, b: 0.78, a: 1}
+    skyHorizonDay: {r: 0.82, g: 0.9, b: 0.92, a: 1}
+    sunDiscSize: 3.5
+    sunHaloSize: 28
+    sunDiscIntensity: 6
+    sunHaloStrength: 0.6
     fogStart: 220
     fogEnd: 650
+    shadowMaxDistance: 300
     dustPerSecondAtFullSpeed: 120
     dustFullSpeed: 60
     dustMaxHeight: 1.5

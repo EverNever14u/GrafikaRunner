@@ -787,8 +787,10 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    zamiast wąskiego pasa na „morzu mgły”. Uwaga: w scenie `Extra Distance Beyond Fog` = 600 → zasięg 920 m (~200 dalekich chunków).
    Testy: 325 EditMode (+4 dalekie wydmy w `BankedSurfaceTests`, +4 `FarTerrainLayoutTests`) + 67 PlayMode (+2: wydmy po obu
    stronach do mgły, nie wchodzą na tor, rzadka siatka, bez kolizji; bez celu streamingu — brak dalekich wydm).
-7. **Wiatr** — system cząsteczek jadący z graczem: niskie, płaskie smugi piasku sunące przy ziemi w kierunku wiatru (preset),
-   na wysokości terenu, kolor jak pył. Później (opcjonalnie): piasek zwiewany z grzbietów wydm (`DuneField` zna grzbiety).
+7. ❌ **Wiatr — zrobiony i usunięty (decyzja autora 2026-12-02).** Smugi piasku sunące przy ziemi (`WindModel` + `WindSand`,
+   emisja wokół gracza, przyklejanie do terenu, kolor oświetlonego piasku) — po testach w grze (najpierw za gęste, potem rzadsze
+   i szybsze) autor uznał, że nie pasują. Nie były commitowane; kod, testy, ustawienia presetu i obiekt w scenie usunięte.
+   Wniosek na przyszłość: smuga w dokładnie tym samym kolorze co piasek jest na nim niewidoczna — trzeba ją rozjaśnić.
 
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
