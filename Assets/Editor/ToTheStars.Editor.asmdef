@@ -3,7 +3,9 @@
     "rootNamespace": "ToTheStars.EditorTools",
     "references": [
         "ToTheStars.Core",
-        "ToTheStars.Runtime"
+        "ToTheStars.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

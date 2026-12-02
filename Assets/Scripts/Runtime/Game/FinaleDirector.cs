@@ -47,13 +47,13 @@ namespace ToTheStars.Runtime.Game
 
         static readonly int ExposureId = Shader.PropertyToID("_Exposure");
         static readonly int AtmosphereId = Shader.PropertyToID("_AtmosphereThickness");
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         TuningBinding tuning;
         GameStateMachine machine;
         LaunchSequence launch;
-        GameObject stars;
-        Material starsInstance, skyInstance;
+        StarDome stars;
+        float stars0, fogStart0, fogEnd0;
+        Material skyInstance;
         Camera cam;
         float exposure0 = 1f, atmosphere0 = 1f, sunIntensity0 = 1f, ambientIntensity0 = 1f;
         Color ambient0, fog0, background0;
@@ -127,7 +127,6 @@ namespace ToTheStars.Runtime.Game
         {
             tuning?.Dispose();
             if (player != null) player.Crashed -= OnCrashed;
-            if (starsInstance != null) Destroy(starsInstance);
             if (skyInstance != null) Destroy(skyInstance);
         }
 
@@ -216,15 +215,11 @@ namespace ToTheStars.Runtime.Game
             RenderSettings.fogColor = Color.Lerp(fog0, spaceColor, sky);
             if (cam != null && cam.clearFlags == CameraClearFlags.SolidColor) cam.backgroundColor = Color.Lerp(background0, spaceColor, sky);
 
-            if (stars != null)
-            {
-                stars.transform.position = cam != null ? cam.transform.position : Vector3.zero;
-                var c = Color.white;
-                c.a = launch.StarsAlpha(t);
-                starsInstance.SetColor(BaseColorId, c);
-                starsInstance.color = c;
-                stars.SetActive(c.a > 0.001f);
-            }
+            // mgła rozsuwa się w kosmosie (statek ma znikać wśród gwiazd, a nie we mgle)
+            RenderSettings.fogStartDistance = Mathf.Lerp(fogStart0, 4000f, sky);
+            RenderSettings.fogEndDistance = Mathf.Lerp(fogEnd0, 8000f, sky);
+
+            if (stars != null) stars.SetAlpha(Mathf.Max(stars0, launch.StarsAlpha(t)));
         }
 
         void PrepareSky()
@@ -235,6 +230,8 @@ namespace ToTheStars.Runtime.Game
             ambient0 = RenderSettings.ambientLight;
             ambientIntensity0 = RenderSettings.ambientIntensity;
             fog0 = RenderSettings.fogColor;
+            fogStart0 = RenderSettings.fogStartDistance;
+            fogEnd0 = RenderSettings.fogEndDistance;
             if (cam != null) background0 = cam.backgroundColor;
 
             // kopia materiału nieba — zmieniamy tylko ją (asset zostaje nietknięty)
@@ -249,29 +246,9 @@ namespace ToTheStars.Runtime.Game
 
         void CreateStars()
         {
-            float radius = cam != null ? cam.farClipPlane * 0.85f : 800f;
-            var mesh = MeshDataConverter.ToMesh(StarFieldBuilder.Build(starCount, radius, radius * 0.0028f, 7), "Stars");
-            stars = new GameObject("Stars");
-            stars.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = stars.AddComponent<MeshRenderer>();
-            starsInstance = starsMaterial != null ? new Material(starsMaterial) : CreateStarsMaterial();
-            r.sharedMaterial = starsInstance;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            stars.SetActive(false);
-        }
-
-        static Material CreateStarsMaterial()
-        {
-            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = "Stars (runtime)" };
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
-            return m;
+            // wspólna kopuła gwiazd (ta sama co w nocy na starcie)
+            stars = StarDome.Ensure(cam, starsMaterial, starCount);
+            stars0 = stars.Alpha;
         }
 
         static bool AnyKeyPressed()

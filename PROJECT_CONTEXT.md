@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–8 ukończone (ekran startowy, HUD, pełna pętla start → meta → napisy, powrót na start). Następny: **Etap 8b — Złom** (lub 9 — oprawa).
+> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–9 ukończone (pełna pętla, ekran startowy, HUD, noc → wschód słońca, efekty). Następny: **Etap 8b/8c — Złom i sklep** albo **10 — balans i build**.
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -656,13 +656,30 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 ### Etap 8d — (opcjonalnie) kolejne boosty jako zakupy
 - Np. `ChargedBoost` (pasek energii ładowany na podjazdach, odpalany przyciskiem) jako nowa strategia `IBoostModel` — bez zmian w modelu ruchu.
 
-### Etap 9 — Oprawa low poly sci-fi
-- **Noc → wschód słońca** (uwaga 4.4/6): gra startuje w nocy (gwiazdy, chłodne światło), po chwili od startu słońce wschodzi
-  nad horyzontem jako „epicki moment” (obrót i kolor światła, gradient nieba, mgła, ewentualnie muzyczny akcent);
-  `DayCycleModel` w `Core` (czas od startu → kąt/kolor słońca, krzywe) z testami, komponent tylko ustawia światło i niebo.
-- Obce niebo (np. dwa słońca, planeta/księżyce na horyzoncie), gradient dzień → kosmos, mgła ukrywająca krawędź świata.
-- Cząsteczki piasku spod statku, smugi silników, postprocessing URP (bloom na silnikach).
-- Dźwięk: silnik zależny od prędkości, wiatr, lądowanie, start.
+### Etap 9 — Oprawa low poly sci-fi ✅ (bez dźwięku)
+> **Decyzja (2026-12-02):** start i ekran startowy nocą; wschód słońca po ~6 s jazdy, trwa ~14 s, słońce wstaje **przed statkiem**;
+> potem dzień. Wszystko w presecie: sekcja „Oprawa”. Dźwięk — później.
+
+**Zrobione:**
+- [x] `Core/Game/DayCycleModel` (czas jazdy → kąt/kolor/jasność słońca, księżyc, światło otoczenia, mgła, ekspozycja i atmosfera nieba,
+      gwiazdy; smootherstep, gradient barw noc → wschód → złota godzina → dzień) + `VisualSettings` w `GameTuning`.
+- [x] `Runtime/Game/DayCycleDirector`: słońce, **światło księżyca** (rzeźba wydm nocą, gaśnie o wschodzie), ambient Flat,
+      **mgła liniowa** 220–650 m (ukrywa krawędź świata), kopia skyboxa; czas = czas przejazdu (ekran startowy = noc); w finale oddaje niebo.
+- [x] `Runtime/Game/StarDome`: wspólna kopuła gwiazd (noc + finał), shader **`ToTheStars/Unfogged`** (gwiazdy są dalej niż koniec mgły).
+- [x] `Runtime/Game/SkyPlanet`: obca planeta z pierścieniem, stała odległość i kierunek względem kamery; shader **`ToTheStars/Planet`**
+      (płaskie cieniowanie low poly, poświata krawędzi, bez mgły); `PlanetMeshBuilder` (sfera low poly, pierścień).
+- [x] `Runtime/Ship/ShipEffects`: **pył piasku** spod statku (`ShipEffectsModel.DustRate`: rośnie z prędkością, zanika z wysokością,
+      wyłączony na starcie i w finale) i **smugi silników** przy dyszach modelu (HDR → bloom), czyszczone przy teleporcie i na starcie
+      (inaczej rysowały jaskrawą linię przez ekran).
+- [x] **Postprocessing URP**: Volume `PostProcess` + `Assets/Settings/PostProcessProfile.asset` (Bloom, Tonemapping Neutral, Vignette,
+      Color Adjustments), postprocessing włączony w kamerze.
+- [x] Finał: mgła rozsuwa się w kosmosie, gwiazdy z tej samej kopuły.
+- [x] **Tools → To The Stars → Setup Visuals** (`VisualsSetup`): materiały (Stars, PlanetBody, PlanetRing, SandDust, EngineTrail),
+      tekstura `SoftDot.png`, komponenty na GameFlow i PlayerShip, obiekty efektów (Dust, EngineTrail_L/R) i Volume jako zwykłe obiekty
+      w scenie — nie nadpisuje istniejących.
+- Testy: 289 EditMode (+13: cykl dnia, księżyc, pył, teleport, planeta) + 61 PlayMode (+6 `VisualsTests`: noc z gwiazdami i mgłą,
+  wschód → dzień, noc na ekranie startowym, pył na ziemi, brak pyłu na starcie, czyszczenie smug przy teleporcie).
+- Do zrobienia później: dźwięk (silnik zależny od prędkości, wiatr, start w gwiazdy).
 
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.

@@ -45,6 +45,9 @@ namespace ToTheStars.Runtime.Config
         [Header("Statek (wygląd)")]
         [SerializeField] ShipVisualSettings shipVisual = new ShipVisualSettings();
 
+        [Header("Oprawa (noc → wschód słońca, mgła, pył, planeta)")]
+        [SerializeField] VisualSettings visuals = new VisualSettings();
+
         [Header("Finał (góra → gwiazdy → napisy)")]
         [SerializeField] FinaleSettings finale = new FinaleSettings();
 
@@ -61,6 +64,7 @@ namespace ToTheStars.Runtime.Config
         public ProgressionSettings Progression => progression;
         public CameraRigSettings Camera => cameraRig;
         public ShipVisualSettings ShipVisual => shipVisual;
+        public VisualSettings Visuals => visuals;
         public FinaleSettings Finale => finale;
         public DebugSettings Debug => debug;
 

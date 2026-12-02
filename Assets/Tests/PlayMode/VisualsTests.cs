@@ -1,0 +1,157 @@
+using System.Collections;
+using NUnit.Framework;
+using ToTheStars.Core.Player;
+using ToTheStars.Runtime.Game;
+using ToTheStars.Runtime.Player;
+using ToTheStars.Runtime.Ship;
+using ToTheStars.Runtime.Terrain;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace ToTheStars.Tests.PlayMode
+{
+    public class VisualsTests
+    {
+        class ScriptedInput : IPlayerInputSource
+        {
+            public int Dash;
+            public PlayerInput Read()
+            {
+                var input = new PlayerInput(0f, false, Dash);
+                Dash = 0;
+                return input;
+            }
+        }
+
+        GameObject terrainGo, playerGo, sunGo, flowGo;
+        TerrainGenerator terrain;
+        PlayerController player;
+        ScriptedInput input;
+        Light sun;
+
+        [SetUp]
+        public void SetUp()
+        {
+            terrainGo = new GameObject("Terrain");
+            terrain = terrainGo.AddComponent<TerrainGenerator>();
+            terrain.Generate(9);
+
+            playerGo = new GameObject("PlayerShip");
+            player = playerGo.AddComponent<PlayerController>();
+            input = new ScriptedInput();
+            player.SetInputSource(input);
+            player.Initialize(terrain);
+
+            sunGo = new GameObject("Sun");
+            sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var go in new[] { flowGo, playerGo, terrainGo, sunGo, GameObject.Find("Stars"), GameObject.Find("Moon") })
+                if (go != null) Object.Destroy(go);
+        }
+
+        DayCycleDirector CreateDayCycle()
+        {
+            flowGo = new GameObject("GameFlow");
+            flowGo.SetActive(false);
+            var day = flowGo.AddComponent<DayCycleDirector>();
+            var so = typeof(DayCycleDirector).GetField("sun", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            so.SetValue(day, sun);
+            flowGo.SetActive(true);
+            return day;
+        }
+
+        [UnityTest]
+        public IEnumerator Run_StartsAtNight_WithStarsAndFog()
+        {
+            var day = CreateDayCycle();
+            day.TimeOverride = 0f;
+            yield return null;
+
+            Assert.Less(Vector3.Dot(sun.transform.forward, Vector3.down), 0f, "sun below the horizon (shines upwards)");
+            Assert.IsTrue(day.Stars.IsVisible, "stars at night");
+            Assert.IsTrue(RenderSettings.fog, "fog hides the edge of the world");
+            Assert.Greater(RenderSettings.fogEndDistance, RenderSettings.fogStartDistance);
+        }
+
+        [UnityTest]
+        public IEnumerator Sunrise_TurnsNightIntoDay()
+        {
+            var day = CreateDayCycle();
+            day.TimeOverride = 0f;
+            yield return null;
+            float nightIntensity = sun.intensity;
+
+            day.TimeOverride = 200f;
+            yield return null;
+
+            Assert.Greater(Vector3.Dot(sun.transform.forward, Vector3.down), 0.4f, "sun high in the sky");
+            Assert.Greater(sun.intensity, nightIntensity);
+            Assert.IsFalse(day.Stars.IsVisible, "stars gone by day");
+        }
+
+        [UnityTest]
+        public IEnumerator Night_UsesRunTime_SoTheStartScreenStaysDark()
+        {
+            var day = CreateDayCycle();
+            player.SetHeld(true);
+            float heldAt = player.SimulationTime;
+            for (int i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.AreEqual(heldAt, player.SimulationTime, 1e-5f, "run time stands still on the start screen");
+            Assert.IsTrue(day.Stars.IsVisible);
+        }
+
+        ShipEffects CreateEffects()
+        {
+            var visual = new GameObject("ShipVisual");
+            visual.transform.SetParent(playerGo.transform, false);
+            visual.AddComponent<ShipVisual>();
+            var fx = playerGo.AddComponent<ShipEffects>();
+            fx.BuildDefault(visual.transform, null, null);
+            return fx;
+        }
+
+        [UnityTest]
+        public IEnumerator Dust_FliesWhileRidingOnTheGround()
+        {
+            var fx = CreateEffects();
+            for (int i = 0; i < 30; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.IsFalse(player.State.Airborne);
+            Assert.Greater(fx.CurrentDustRate, 0f);
+        }
+
+        [UnityTest]
+        public IEnumerator Dust_Stops_OnTheStartScreen()
+        {
+            var fx = CreateEffects();
+            player.SetHeld(true);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0f, fx.CurrentDustRate, 1e-5f);
+        }
+
+        [UnityTest]
+        public IEnumerator Teleport_ClearsEngineTrails()
+        {
+            var fx = CreateEffects();
+            Assert.AreEqual(2, fx.Trails.Length, "one trail per engine nozzle");
+            for (int i = 0; i < 40; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+            Assert.Greater(fx.Trails[0].positionCount, 0, "trail behind the moving ship");
+
+            input.Dash = 1;
+            yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.Less(fx.Trails[0].positionCount, 3, "no long line across the screen after the teleport");
+        }
+    }
+}

@@ -114,9 +114,8 @@ namespace ToTheStars.Tests.PlayMode
             director.BeginFinale();
             yield return new WaitForSeconds(0.6f);
 
-            var stars = GameObject.Find("Stars");
-            Assert.IsNotNull(stars);
-            Assert.IsTrue(stars.activeSelf);
+            Assert.IsNotNull(StarDome.Instance);
+            Assert.IsTrue(StarDome.Instance.IsVisible);
         }
 
         [UnityTest]
