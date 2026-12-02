@@ -79,8 +79,26 @@ namespace ToTheStars.Runtime.CameraRig
             initialized = false;
         }
 
+        Transform watched;
+        float watchSharpness;
+
+        /// <summary>Finał: kamera przestaje jechać za statkiem, zostaje w miejscu i płynnie obraca się za celem.</summary>
+        public void Watch(Transform t, float sharpness = 4f)
+        {
+            watched = t;
+            watchSharpness = sharpness;
+        }
+
+        public bool IsWatching => watched != null;
+
         void LateUpdate()
         {
+            if (watched != null)
+            {
+                var look = Quaternion.LookRotation(watched.position - transform.position, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-watchSharpness * Time.deltaTime));
+                return;
+            }
             if (target == null) return;
             if (player == null || player.transform != target) player = target.GetComponent<PlayerController>();
 

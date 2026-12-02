@@ -129,6 +129,8 @@ GameObject:
   m_Component:
   - component: {fileID: 21291520}
   - component: {fileID: 21291519}
+  - component: {fileID: 21291522}
+  - component: {fileID: 21291521}
   m_Layer: 0
   m_Name: GameFlow
   m_TagString: Untagged
@@ -167,6 +169,44 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &21291521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21291518}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f11b43ed2240b58469789467210fc86c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Game.CreditsRoller
+  title: TO THE STARS
+  body: "A game by\n<b>[Your name]</b>\n\nMade with Unity 6 \xB7 URP"
+  finalLine: Thanks for playing
+  restartHint: Press any key to fly again
+  textColor: {r: 1, g: 1, b: 1, a: 1}
+--- !u!114 &21291522
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 21291518}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7001b4be7853b794c8ac074f700cb21d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Game.FinaleDirector
+  player: {fileID: 599265056}
+  terrain: {fileID: 2109494272}
+  cameraFollow: {fileID: 963275794}
+  credits: {fileID: 21291521}
+  sun: {fileID: 1979098397}
+  starsMaterial: {fileID: 2100000, guid: 3eb15624bbbba2441bbb44496e75260b, type: 2}
+  starCount: 1500
+  spaceColor: {r: 0.01, g: 0.012, b: 0.03, a: 1}
+  restartOnKey: 1
 --- !u!1001 &81474519
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -483,7 +523,6 @@ MonoBehaviour:
   hologramMaterial: {fileID: 2100000, guid: 5bd0722b49a9abe43b138f4c312b7232, type: 2}
   clearColor: {r: 0.35, g: 0.95, b: 1, a: 0.38}
   blockedColor: {r: 1, g: 0.18, b: 0.12, a: 0.45}
-  coolingDownDim: 0.3
   fadeSpeed: 10
 --- !u!1 &602819023
 GameObject:

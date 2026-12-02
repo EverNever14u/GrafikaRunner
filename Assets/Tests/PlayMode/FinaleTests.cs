@@ -1,0 +1,167 @@
+using System.Collections;
+using NUnit.Framework;
+using ToTheStars.Core.Game;
+using ToTheStars.Core.Obstacles;
+using ToTheStars.Core.Player;
+using ToTheStars.Runtime.Game;
+using ToTheStars.Runtime.Obstacles;
+using ToTheStars.Runtime.Player;
+using ToTheStars.Runtime.Terrain;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace ToTheStars.Tests.PlayMode
+{
+    public class FinaleTests
+    {
+        class NoInput : IPlayerInputSource
+        {
+            public PlayerInput Read() => new PlayerInput(0f);
+        }
+
+        GameObject terrainGo, playerGo, flowGo, obstaclesGo;
+        TerrainGenerator terrain;
+        PlayerController player;
+        FinaleDirector director;
+
+        [SetUp]
+        public void SetUp()
+        {
+            terrainGo = new GameObject("Terrain");
+            terrain = terrainGo.AddComponent<TerrainGenerator>();
+            terrain.Generate(5);
+
+            playerGo = new GameObject("PlayerShip");
+            player = playerGo.AddComponent<PlayerController>();
+            player.SetInputSource(new NoInput());
+            player.Initialize(terrain);
+
+            flowGo = new GameObject("GameFlow");
+            flowGo.SetActive(false);
+            director = flowGo.AddComponent<FinaleDirector>();
+            flowGo.SetActive(true);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var go in new[] { flowGo, playerGo, obstaclesGo, terrainGo })
+                if (go != null) Object.Destroy(go);
+            var stars = GameObject.Find("Stars");
+            if (stars != null) Object.Destroy(stars);
+        }
+
+        float TrackLength => terrain.FieldSettings.trackLength;
+
+        [UnityTest]
+        public IEnumerator ReachingTheTop_StartsTheFinale_ShipFliesIntoTheSky()
+        {
+            yield return null;
+            player.WarpTo(TrackLength - 40f);
+
+            for (int i = 0; i < 300 && director.State == GameState.Playing; i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(GameState.Launching, director.State);
+            Assert.IsTrue(player.IsFrozen);
+
+            float y0 = playerGo.transform.position.y;
+            yield return new WaitForSeconds(1.5f);
+            Assert.Greater(playerGo.transform.position.y, y0 + 30f, "ship climbs into the sky");
+            Assert.Greater(playerGo.transform.eulerAngles.x, 180f, "nose pitched up (negative x rotation)");
+        }
+
+        [UnityTest]
+        public IEnumerator Finale_AlwaysWins_EvenWhenSlow()
+        {
+            yield return null;
+            // statek wjeżdża na szczyt powoli — i tak zaczyna się finał (brak „prędkości ucieczki”)
+            player.WarpTo(TrackLength - 10f);
+            for (int i = 0; i < 400 && director.State == GameState.Playing; i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(GameState.Launching, director.State);
+        }
+
+        [UnityTest]
+        public IEnumerator Credits_RollIn_AndEndWithThanksForPlaying()
+        {
+            director.FinaleOptions.creditsDelay = 0.2f;
+            director.FinaleOptions.creditsSpeed = 20000f;
+            yield return null;
+            director.BeginFinale();
+
+            for (int i = 0; i < 200 && director.State != GameState.Finished; i++) yield return null;
+
+            Assert.AreEqual(GameState.Finished, director.State);
+            Assert.IsTrue(director.Credits.IsRunning);
+            StringAssert.Contains("Thanks for playing", director.Credits.FullText);
+            StringAssert.Contains("TO THE STARS", director.Credits.FullText);
+        }
+
+        [UnityTest]
+        public IEnumerator Stars_AppearDuringTheFinale()
+        {
+            director.FinaleOptions.skyDelay = 0f;
+            director.FinaleOptions.skyDuration = 0.3f;
+            yield return null;
+            director.BeginFinale();
+            yield return new WaitForSeconds(0.6f);
+
+            var stars = GameObject.Find("Stars");
+            Assert.IsNotNull(stars);
+            Assert.IsTrue(stars.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator Cheat_MakesInvincible_AndWarpsBeforeTheMountain()
+        {
+            yield return null;
+            Assert.IsTrue(director.ActivateCheat());
+
+            Assert.IsTrue(player.Invincible);
+            float expected = terrain.FieldSettings.MountainStart - director.DebugOptions.warpDistanceBeforeMountain;
+            Assert.AreEqual(expected, player.State.Z, 0.5f);
+            Assert.AreEqual(0f, player.State.X, 1e-3f);
+        }
+
+        [UnityTest]
+        public IEnumerator Cheat_DoesNothing_WhenDisabledInOptions()
+        {
+            director.DebugOptions.cheatsEnabled = false;
+            yield return null;
+            float z = player.State.Z;
+
+            Assert.IsFalse(director.ActivateCheat());
+            Assert.IsFalse(player.Invincible);
+            Assert.AreEqual(z, player.State.Z, 1e-3f);
+        }
+
+        [UnityTest]
+        public IEnumerator Invincible_ShipPassesThroughRocks()
+        {
+            obstaclesGo = new GameObject("Obstacles");
+            var spawner = obstaclesGo.AddComponent<ObstacleSpawner>();
+            spawner.Initialize(terrain);
+            spawner.UseRocks(new[] { new RockSpec(0f, 30f, terrain.Field.Height(0f, 30f), 2f, 3f, 0, 0f) });
+            player.SetObstacles(spawner);
+            player.SetInvincible(true);
+
+            for (int i = 0; i < 150; i++) yield return new WaitForFixedUpdate();
+
+            Assert.IsFalse(player.IsCrashed);
+            Assert.Greater(player.State.Z, 35f);
+        }
+
+        [UnityTest]
+        public IEnumerator Crash_EndsTheRun_WithoutFinale()
+        {
+            obstaclesGo = new GameObject("Obstacles");
+            var spawner = obstaclesGo.AddComponent<ObstacleSpawner>();
+            spawner.Initialize(terrain);
+            spawner.UseRocks(new[] { new RockSpec(0f, 30f, terrain.Field.Height(0f, 30f), 2f, 3f, 0, 0f) });
+            player.SetObstacles(spawner);
+
+            for (int i = 0; i < 300 && !player.IsCrashed; i++) yield return new WaitForFixedUpdate();
+            yield return null;
+
+            Assert.AreEqual(GameState.Crashed, director.State);
+        }
+    }
+}

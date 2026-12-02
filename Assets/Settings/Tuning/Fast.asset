@@ -225,3 +225,15 @@ MonoBehaviour:
     engineIdle: 0.35
     engineFullSpeed: 80
     engineColor: {r: 0.8, g: 3.6, b: 4, a: 4}
+  finale:
+    triggerBeforePeak: 5
+    launchAccelerationUp: 30
+    launchAccelerationForward: 10
+    maxPitch: 75
+    skyDelay: 0.8
+    skyDuration: 4
+    creditsDelay: 5.5
+    creditsSpeed: 90
+  debug:
+    cheatsEnabled: 1
+    warpDistanceBeforeMountain: 250

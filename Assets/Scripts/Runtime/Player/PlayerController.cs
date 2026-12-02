@@ -87,7 +87,29 @@ namespace ToTheStars.Runtime.Player
             RebuildModel();
             state = previous = model.CreateStartState(startZ);
             IsCrashed = false;
+            IsFrozen = false;
             SimulationTime = 0f;
+            ApplyTransform(1f, snapRotation: true);
+        }
+
+        /// <summary>Nieśmiertelność (kod testowy P): przeszkody nie rozbijają statku.</summary>
+        public bool Invincible { get; private set; }
+
+        public void SetInvincible(bool value) => Invincible = value;
+
+        /// <summary>Symulacja zatrzymana — statkiem steruje finał (start w gwiazdy).</summary>
+        public bool IsFrozen { get; private set; }
+
+        public void Freeze() => IsFrozen = true;
+
+        /// <summary>Przeniesienie na zadane z (środek toru, na terenie), z zachowaniem prędkości postępowej.</summary>
+        public void WarpTo(float z)
+        {
+            if (model == null || IsFrozen) return;
+            var start = model.CreateStartState(z);
+            float speed = Mathf.Max(state.VZ, start.VZ);
+            var ground = terrain.Field.Sample(0f, z);
+            state = previous = new PlayerState(0f, ground.Height, z, speed, speed * ground.DhDz, false, 0f, false, state.DashCooldownLeft);
             ApplyTransform(1f, snapRotation: true);
         }
 
@@ -128,9 +150,9 @@ namespace ToTheStars.Runtime.Player
 
         void FixedUpdate()
         {
-            if (model == null) return;
+            if (model == null || IsFrozen) return;
             previous = state;
-            if (IsCrashed) return; // rozbity statek stoi
+            if (IsCrashed || IsFrozen) return; // rozbity statek stoi; w finale statkiem steruje FinaleDirector
 
             // zdarzenia (teleport, nurkowanie) przed krokiem: po teleporcie odcinek zderzenia i interpolacja zaczynają się
             // w miejscu docelowym — statek przeskakuje natychmiast, przeszkody po drodze nie mają znaczenia
@@ -145,7 +167,7 @@ namespace ToTheStars.Runtime.Player
         void CheckObstacles()
         {
             var field = obstacles != null ? obstacles.Field : null;
-            if (field == null) return;
+            if (field == null || Invincible) return;
 
             var o = Obstacles;
             var sweep = new ShipSweep(previous.X, previous.Z, state.X, state.Z,
@@ -162,7 +184,7 @@ namespace ToTheStars.Runtime.Player
         {
             // kliknięcia wykrywane co klatkę i buforowane do najbliższego kroku fizyki
             input.Poll();
-            if (model == null) return;
+            if (model == null || IsFrozen) return;
             float alpha = Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
             ApplyTransform(alpha, snapRotation: false);
         }
@@ -184,7 +206,7 @@ namespace ToTheStars.Runtime.Player
 
         void OnGUI()
         {
-            if (!showDebug || model == null) return;
+            if (!showDebug || model == null || IsFrozen) return;
             GUI.color = Color.black;
             if (IsCrashed)
             {
@@ -195,7 +217,8 @@ namespace ToTheStars.Runtime.Player
             string dash = state.DashCooldownLeft > 0f ? $"dash za {state.DashCooldownLeft:F1} s" : "dash gotowy";
             GUI.Label(new Rect(10, 10, 500, 80),
                 $"Prędkość: {state.Speed:F1} m/s   Wysokość: {state.Y:F1} m\n" +
-                $"Dystans: {state.Z:F0} / {terrain.Field.TrackEnd:F0} m   {(state.Airborne ? (state.Diving ? "NURKOWANIE" : "W POWIETRZU") : "na ziemi")}   {dash}");
+                $"Dystans: {state.Z:F0} / {terrain.Field.TrackEnd:F0} m   {(state.Airborne ? (state.Diving ? "NURKOWANIE" : "W POWIETRZU") : "na ziemi")}   {dash}" +
+                (Invincible ? "\nNIEŚMIERTELNOŚĆ (kod P)" : ""));
         }
     }
 }

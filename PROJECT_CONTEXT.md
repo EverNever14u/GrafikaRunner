@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–6b i 5c ukończone. Następny: **Etap 7 — Góra końcowa i finał** (zawsze wygrana, napisy „Thanks for playing”).
+> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–7 ukończone (pełna pętla start → meta → napisy). Następny: **Etap 8 — Menu w grze, przepływ i HUD**.
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -584,15 +584,30 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 **Strojenie:** sekcja `GameTuning` „Sekcje i przeciwnicy” (długość sekcji, wagi typów od postępu, gęstości, rozmiary, zasięg patrolu, pasmo wysokości dronów).
 - ✅ Kamień milowy: każda sekcja wymaga innego ruchu (dash przez przerwę / nurkowanie pod dronami / wyczucie czasu przy crawlerach).
 
-### Etap 7 — Góra końcowa i finał (TDD)
+### Etap 7 — Góra końcowa i finał (TDD) ✅
 > **Decyzja (2026-12-02):** dojechanie do góry = **zawsze wygrana**, niezależnie od prędkości (brak „prędkości ucieczki” i przegranej „za wolno”).
 > Jedyny sposób na przegraną to zderzenie z przeszkodą.
-- Góra na całą szerokość toru na końcu trasy (bez przeszkód); wjazd na nią uruchamia finał.
-- `GameStateMachine` (Playing → Launching → Credits; Playing → Crashed) z testami przejść.
-- `LaunchSequence` (Core, funkcja czasu → pozycja/prędkość statku, kolor nieba, jasność gwiazd): statek odpala silniki i odlatuje w gwiazdy,
-  niebo przechodzi w kosmos, kamera zostaje i patrzy, jak statek znika.
-- **Napisy końcowe**: po chwili wjeżdżają napisy („To The Stars”, autorzy) zakończone **„Thanks for playing”**; potem powrót do menu / restart.
-- ✅ Kamień milowy: pełna grywalna pętla start → meta → napisy.
+
+**Zrobione:**
+- [x] Góra: istniejąca rampa `DuneField.Mountain` (60 m na ostatnich 150 m, bez przeszkód); finał startuje `triggerBeforePeak` (5 m) przed szczytem.
+- [x] `Core/Game/GameStateMachine`: Playing → Launching → Credits → Finished; Playing → Crashed; w finale nic nie rozbija statku;
+      `TimeSinceLaunch`, zdarzenie `Changed`, czas napisów ustawiany po ich złożeniu.
+- [x] `Core/Game/LaunchSequence` (funkcja czasu): ruch jednostajnie przyspieszony od prędkości zjazdu z rampy (bez dryfu w bok),
+      zadarcie dziobu wg kierunku lotu (limit `maxPitch`), `SkyBlend` (niebo → kosmos), `StarsAlpha` (gwiazdy, gdy już ciemno).
+- [x] `Core/Game/CreditsRoll`: napisy wjeżdżają od dołu i zatrzymują się z „Thanks for playing” na środku ekranu.
+- [x] `Core/Game/StarFieldBuilder`: kopuła gwiazd (trójkąty na sferze, głównie nad horyzontem, zwrócone do środka).
+- [x] `FinaleSettings` + `DebugSettings` w presecie `GameTuning` (sekcje „Finał” i „Debug / testy”).
+- [x] `Runtime/Game/FinaleDirector`: wykrywa szczyt, zamraża symulację (`PlayerController.Freeze`), prowadzi statek po `LaunchSequence`,
+      kamera zostaje i płynnie patrzy na statek (`CameraFollow.Watch`), niebo (kopia materiału skyboxa: ekspozycja, atmosfera),
+      słońce, światło otoczenia, kopuła gwiazd; po napisach dowolny klawisz → scena od nowa (nowa losowa trasa).
+- [x] `Runtime/Game/CreditsRoller`: Canvas + TextMeshPro tworzone w locie; teksty edytowalne w Inspectorze (GameFlow → CreditsRoller):
+      „TO THE STARS”, „A game by [Your name]”, „Made with Unity 6 · URP”, „Thanks for playing”, podpowiedź „Press any key to fly again”.
+- [x] **Kod testowy P**: nieśmiertelność (`PlayerController.Invincible` — przeszkody nie rozbijają) + przeniesienie 250 m przed górę
+      (`WarpTo`, zachowuje prędkość). **Wyłączany w presecie: Debug / testy → `cheatsEnabled`** (domyślnie włączony; wyłącz w wersji dla graczy).
+      W debugowym OnGUI napis „NIEŚMIERTELNOŚĆ (kod P)”. Gdy powstanie menu (Etap 8) — ten sam przełącznik w opcjach.
+- Testy: 260 EditMode (+23: automat stanów, sekwencja startu, napisy, gwiazdy, meta, warp) + 48 PlayMode (+8 `FinaleTests`:
+  szczyt → finał i lot w górę, zawsze wygrana, napisy z „Thanks for playing”, gwiazdy, kod P, kod P wyłączony, nieśmiertelność, rozbicie).
+- ✅ Kamień milowy: pełna grywalna pętla start → meta → napisy → nowa trasa.
 
 ### Etap 8 — Menu w grze, przepływ i HUD (uwaga 4.4/3)
 - `GameStateMachine` rozszerzony: **Menu → Launching → Playing → (Escaped → Credits | Crashed) → Menu**; testy przejść.
@@ -602,6 +617,7 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - HUD (TextMeshPro): prędkość, dystans do góry, złom (zastępuje debug OnGUI).
 - Stare sceny `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon`: do usunięcia lub zamiany na panele; `SceneLoader` po nazwach, jeśli coś zostanie.
 - `ScoreCalculator` + najlepszy wynik.
+- Panel opcji: przełącznik kodu testowego P (`DebugSettings.cheatsEnabled`), docelowo zapisywany w ustawieniach gracza.
 
 ### Etap 8b — Złom do zbierania (uwaga 4.4/4, TDD)
 - `ScrapPlacer` (seed): złom **w ryzykownych miejscach** (uwaga 4.7/2) — nad grzbietami między dronami, w przerwach ścian skalnych,

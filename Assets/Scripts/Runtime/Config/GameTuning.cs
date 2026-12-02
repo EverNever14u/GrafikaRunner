@@ -1,5 +1,6 @@
 using System;
 using ToTheStars.Core.CameraRig;
+using ToTheStars.Core.Game;
 using ToTheStars.Core.Obstacles;
 using ToTheStars.Core.Player;
 using ToTheStars.Core.Ship;
@@ -44,6 +45,12 @@ namespace ToTheStars.Runtime.Config
         [Header("Statek (wygląd)")]
         [SerializeField] ShipVisualSettings shipVisual = new ShipVisualSettings();
 
+        [Header("Finał (góra → gwiazdy → napisy)")]
+        [SerializeField] FinaleSettings finale = new FinaleSettings();
+
+        [Header("Debug / testy")]
+        [SerializeField] DebugSettings debug = new DebugSettings();
+
         public DuneFieldSettings Terrain => terrain;
         public BankSettings Banks => banks;
         public ObstacleSettings Obstacles => obstacles;
@@ -54,6 +61,8 @@ namespace ToTheStars.Runtime.Config
         public ProgressionSettings Progression => progression;
         public CameraRigSettings Camera => cameraRig;
         public ShipVisualSettings ShipVisual => shipVisual;
+        public FinaleSettings Finale => finale;
+        public DebugSettings Debug => debug;
 
         /// <summary>Wywoływane po każdej zmianie wartości (Inspector lub <see cref="NotifyChanged"/>).</summary>
         public event Action<GameTuning> Changed;
@@ -81,7 +90,7 @@ namespace ToTheStars.Runtime.Config
         {
             if (!IsValid(out string error))
             {
-                Debug.LogWarning($"{name}: {error}", this);
+                UnityEngine.Debug.LogWarning($"{name}: {error}", this);
                 return; // nie przebudowujemy gry na nieprawidłowych ustawieniach
             }
             NotifyChanged();
