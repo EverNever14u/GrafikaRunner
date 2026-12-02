@@ -171,8 +171,7 @@ MonoBehaviour:
   motion:
     gravity: 20
     diveGravityMultiplier: 4
-    dashSpeed: 55
-    dashDuration: 0.12
+    dashDistance: 6.6
     dashCooldown: 3
     linearDrag: 0.02
     quadraticDrag: 0.0009

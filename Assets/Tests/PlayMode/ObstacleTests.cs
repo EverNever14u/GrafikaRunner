@@ -236,6 +236,56 @@ namespace ToTheStars.Tests.PlayMode
             Assert.IsTrue(player.IsCrashed);
         }
 
+        /// <summary>Wejście: jeden teleport w prawo, gdy statek minie zadane z.</summary>
+        class TeleportAtZ : IPlayerInputSource
+        {
+            readonly PlayerController player;
+            readonly float z;
+            bool done;
+            public TeleportAtZ(PlayerController player, float z) { this.player = player; this.z = z; }
+            public PlayerInput Read()
+            {
+                if (done || player.State.Z < z) return new PlayerInput(0f);
+                done = true;
+                return new PlayerInput(0f, false, dash: 1);
+            }
+        }
+
+        PlayerController CreateTeleportingPlayer(float teleportAtZ)
+        {
+            var player = CreatePlayer();
+            player.SetInputSource(new TeleportAtZ(player, teleportAtZ));
+            return player;
+        }
+
+        [UnityTest]
+        public IEnumerator Teleport_PassesThroughRockInBetween()
+        {
+            // długa, wąska skała po prawej (x ≈ 3.3, z 22–38) — dokładnie między statkiem a celem teleportu
+            float ground = terrain.Field.Height(3.3f, 30f);
+            spawner.UseRocks(new[] { new RockSpec(3.3f, 30f, ground, 1f, 4f, 0, 0f, radiusZ: 8f) });
+            var player = CreateTeleportingPlayer(28f);
+
+            for (int i = 0; i < 300 && player.State.Z < 60f && !player.IsCrashed; i++) yield return new WaitForFixedUpdate();
+
+            Assert.IsFalse(player.IsCrashed, "teleport jumps over the obstacle in between");
+            Assert.Greater(player.State.X, 5f, "ship is on the other side of the rock");
+        }
+
+        [UnityTest]
+        public IEnumerator Teleport_IntoRock_Crashes()
+        {
+            var settings = new MotionSettings();
+            float x = settings.dashDistance;
+            spawner.UseRocks(new[] { new RockSpec(x, 31f, terrain.Field.Height(x, 31f), 2f, 4f, 0, 0f) });
+            var player = CreateTeleportingPlayer(28f);
+
+            for (int i = 0; i < 300 && !player.IsCrashed; i++) yield return new WaitForFixedUpdate();
+
+            Assert.IsTrue(player.IsCrashed);
+            Assert.Less(player.State.Z, 31f);
+        }
+
         [UnityTest]
         public IEnumerator TerrainRegenerated_RespawnsRocks()
         {

@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–6b ukończone. Następny: **Etap 7 — Góra końcowa i ucieczka**.
+> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–6b i 5c ukończone. Następny: **Etap 7 — Góra końcowa i finał** (zawsze wygrana, napisy „Thanks for playing”).
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -29,8 +29,7 @@
 3. Na grzbietach wyskakuje w powietrze; dobre lądowanie (na zjeździe) zachowuje pęd, złe go zabiera.
 4. Omija skały. **Uderzenie w skałę = koniec gry.**
 5. Wielka góra:
-   - prędkość ≥ **prędkość ucieczki** → sekwencja startu w kosmos → **wygrana** (`GameWon`),
-   - prędkość za mała → **przegrana** (`EndGame`).
+   - dojechanie do góry = **zawsze wygrana**: statek odlatuje w gwiazdy, potem napisy końcowe „Thanks for playing”.
 
 ### Zasady ruchu
 - **Tylko do przodu** — prędkość postępowa ma dolny próg > 0, nie da się zawrócić.
@@ -135,7 +134,7 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
 6. **Start w nocy → wschód słońca** jako epicki moment chwilę po starcie (pomysł „na później”). → **Etap 9**.
 
 ### 4.5 Sterowanie v3 (pomysły po Etapie 5) → Etap 5b
-1. **Dash w bok**: Shift + A/D → krótki, szybki odskok w lewo/prawo (np. ~6–8 m w ~0.2 s), z **cooldownem** (np. 1.5 s);
+1. **Dash w bok**: Shift + A/D → **natychmiastowy teleport** w lewo/prawo (6.6 m; decyzja 2026-12-02 — animowany odskok wyglądał dziwnie; wcześniej ~6–8 m w ~0.2 s), z **cooldownem** (np. 1.5 s);
    pomaga omijać skały. Działa na ziemi i w powietrzu; nie wyprowadza poza pas toru.
 2. **Dive jednym kliknięciem**: Spacja w powietrzu = nurkowanie w dół **aż do lądowania** (nie trzeba trzymać), mocniejsze niż obecny docisk.
    Wizualnie: pochylenie dziobu w dół **ograniczone** (np. maks. ~20–25°), żeby statek nie wyglądał dziwnie.
@@ -424,12 +423,12 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
   (Shift + A/D, Spacja/LPM/przycisk pada) — w `FixedUpdate` nie wolno zgubić kliknięcia z `Update` (bufor zdarzeń).
 - `PlayerState`: `DashTimeLeft`, `DashCooldownLeft`, `DashDirection`, `Diving`.
 - `PlayerMotionModel`:
-  - dash: przez czas trwania prędkość boczna = `dashSpeed` w danym kierunku (zamiast zwykłego skrętu), potem normalne wygaszanie;
+  - dash: ~~prędkość boczna `dashSpeed` przez czas trwania~~ → od 2026-12-02 **teleport** o `dashDistance` (patrz Etap 5c);
     cooldown blokuje kolejny dash; krawędź toru zatrzymuje dash;
   - dive: kliknięcie w powietrzu włącza tryb nurkowania (`diveGravityMultiplier` większy niż dotąd), wyłącza się przy lądowaniu;
     na ziemi kliknięcie nic nie robi;
   - usunięcie wpływu docisku na regułę oderwania na ziemi (zawsze zwykła grawitacja).
-- `MotionSettings` / `GameTuning`: `dashSpeed`, `dashDuration`, `dashCooldown`, `diveGravityMultiplier`.
+- `MotionSettings` / `GameTuning`: `dashDistance` (wcześniej `dashSpeed`, `dashDuration`), `dashCooldown`, `diveGravityMultiplier`.
 - Wygląd: `ShipPose.TargetPitch` — pochylenie dziobu wg prędkości z limitem w dół (np. 22°) i w górę; `PlayerController` przestaje
   obracać statek pełnym wektorem prędkości.
 - Testy: dash przesuwa o oczekiwany dystans, cooldown blokuje drugi dash, dash zatrzymuje się na krawędzi, dive trwa do lądowania
@@ -437,13 +436,30 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
   pochylenie nigdy nie przekracza limitu; PlayMode: krótkie kliknięcie między klatkami fizyki nie ginie.
 - HUD (Etap 8): wskaźnik cooldownu dasha.
 
-### Etap 5c — Hologramy podglądu dasha (TDD) (uwaga 4.6/5)
-- `Core/Player/DashPredictor`: przewidywana pozycja końca dasha w lewo/prawo z bieżącego stanu (dystans dasha, przycięcie do toru,
-  przesunięcie w z o `vz × dashDuration`, wysokość terenu); testy: krawędź toru, symetria, zgodność z faktycznym wynikiem `PlayerMotionModel`.
-- `PlayerInput` / `DevicePlayerInput`: stan „Shift trzymany” (`DashPreview`).
-- `Runtime/Ship/DashHologram`: dwie kopie modelu statku z półprzezroczystym, świecącym materiałem; widoczne przy trzymanym Shift,
-  przygaszone podczas cooldownu; płynne pojawianie/znikanie.
-- PlayMode: hologramy pojawiają się tylko przy trzymanym Shift i stoją tam, gdzie faktycznie kończy się dash.
+### Etap 5c — Hologramy podglądu dasha (TDD) (uwaga 4.6/5) ✅
+- [x] `Core/Player/DashPredictor`: symuluje dash **tym samym modelem ruchu** co gra (`PlayerMotionModel.Step`, te same podkroki) —
+      wynik zawsze zgodny z prawdziwym dashem (krawędź toru, teren, lot, ruch do przodu). Cooldown pomijany (podgląd „gdy będzie gotowy”).
+      Sprawdza przeszkody po drodze (8 odcinków, `ShipSweep` w czasie, w którym statek tam będzie — także drony i crawlery) → `Blocked`.
+- [x] `IPlayerInputSource.DashPreviewHeld` (domyślnie false); `DevicePlayerInput`: trzymany Shift lub lewy spust pada.
+- [x] `PlayerController.PredictDash(dir)`, `DashReady`, `DashPreviewHeld`.
+- [x] `Runtime/Ship/DashHologram`: dwie kopie modelu statku (ta sama siatka) w miejscach końca dasha w lewo/prawo;
+      **turkus = droga wolna, czerwony = dash wpadnie na przeszkodę**; przygaszone (×0.3), gdy dash się ładuje; płynne pojawianie/znikanie.
+- [x] Shader `ToTheStars/Hologram` (`Assets/Shaders/Hologram.shader`): przezroczysty, poświata na krawędziach, **ZTest Always** —
+      hologram widać także wewnątrz/za skałą (czerwone ostrzeżenie nie chowa się w przeszkodzie). Materiał `DashHologram.mat`.
+- Testy: 236 EditMode (+6 `DashPredictorTests`: zgodność z prawdziwym dashem, symetria, krawędź toru, cooldown, przeszkoda, przeszkoda ruchoma)
+  + 38 PlayMode (+5 `DashHologramTests`: ukryte bez Shift, pozycje = koniec dasha, model statku, przygaszenie przy cooldownie, znikanie).
+
+**Poprawki po teście (2026-12-02):**
+- [x] **Dash = natychmiastowy teleport w bok** o `dashDistance` (6.6 m, przycięty do toru) — animowany odskok wyglądał dziwnie.
+      Przeszkody po drodze nie mają znaczenia (można „przeskoczyć” przez skałę), liczy się miejsce docelowe. Prędkości bez zmian;
+      na ziemi statek staje na terenie w nowym miejscu, w powietrzu zachowuje wysokość (chyba że cel jest pod terenem → ląduje).
+      `PlayerMotionModel.ApplyEvents` publiczne: kontroler stosuje zdarzenia przed krokiem, a odcinek zderzenia i interpolacja
+      zaczynają się w miejscu docelowym (bez „przesuwania” modelu). Usunięte `dashSpeed`, `dashDuration`, `DashTimeLeft`, `DashDirection`.
+- [x] Podgląd: cel teleportu + sprawdzenie zderzeń przez `LookAhead` = 0.15 s lotu od celu (także przeszkody ruchome).
+- [x] **Czerwony hologram, gdy dash jest zużyty** (ładuje się) albo w celu jest przeszkoda; turkus = można się teleportować.
+- Testy: 237 EditMode (teleport natychmiastowy, na terenie w celu, w powietrzu, krawędź toru, cooldown, raz na krok;
+  predyktor: zgodność, przeskok przez przeszkodę po drodze, przeszkoda w celu) + 40 PlayMode (+`Teleport_PassesThroughRockInBetween`,
+  `Teleport_IntoRock_Crashes`, `Holograms_TurnRed_WhileDashIsUsed`).
 
 ### Etap 6 — Przeszkody: skały (TDD) ✅
 **Zrobione:**
@@ -568,18 +584,22 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 **Strojenie:** sekcja `GameTuning` „Sekcje i przeciwnicy” (długość sekcji, wagi typów od postępu, gęstości, rozmiary, zasięg patrolu, pasmo wysokości dronów).
 - ✅ Kamień milowy: każda sekcja wymaga innego ruchu (dash przez przerwę / nurkowanie pod dronami / wyczucie czasu przy crawlerach).
 
-### Etap 7 — Góra końcowa i ucieczka (TDD)
-- Góra na całą szerokość toru, boost na jej stoku.
-- `EscapeEvaluator`, `GameStateMachine` (Playing → Launching → Won / Lost).
-- `LaunchSequence`: statek odpala silniki, niebo przechodzi w kosmos, gwiazdy → `GameWon`; za wolno → `EndGame`.
-- ✅ Kamień milowy: pełna grywalna pętla start → meta.
+### Etap 7 — Góra końcowa i finał (TDD)
+> **Decyzja (2026-12-02):** dojechanie do góry = **zawsze wygrana**, niezależnie od prędkości (brak „prędkości ucieczki” i przegranej „za wolno”).
+> Jedyny sposób na przegraną to zderzenie z przeszkodą.
+- Góra na całą szerokość toru na końcu trasy (bez przeszkód); wjazd na nią uruchamia finał.
+- `GameStateMachine` (Playing → Launching → Credits; Playing → Crashed) z testami przejść.
+- `LaunchSequence` (Core, funkcja czasu → pozycja/prędkość statku, kolor nieba, jasność gwiazd): statek odpala silniki i odlatuje w gwiazdy,
+  niebo przechodzi w kosmos, kamera zostaje i patrzy, jak statek znika.
+- **Napisy końcowe**: po chwili wjeżdżają napisy („To The Stars”, autorzy) zakończone **„Thanks for playing”**; potem powrót do menu / restart.
+- ✅ Kamień milowy: pełna grywalna pętla start → meta → napisy.
 
 ### Etap 8 — Menu w grze, przepływ i HUD (uwaga 4.4/3)
-- `GameStateMachine` rozszerzony: **Menu → Launching → Playing → (Escaped | Crashed | TooSlow) → Menu**; testy przejść.
+- `GameStateMachine` rozszerzony: **Menu → Launching → Playing → (Escaped → Credits | Crashed) → Menu**; testy przejść.
 - Menu w scenie `Game`: statek stoi na starcie, kamera w trybie „pokaz” (powolny obrót wokół statku), przycisk **ESCAPE!**
   (UI Toolkit lub uGUI/TMP) → odliczanie / zapłon silników → przejście kamery do trybu „za statkiem” (`CameraRigModel` z trybami i płynnym blendem).
-- Wynik po przejeździe (wygrana / rozbicie / za wolno) jako panel w tej samej scenie + „jeszcze raz” (nowa losowa trasa).
-- HUD (TextMeshPro): prędkość, pasek do prędkości ucieczki, dystans do góry, złom (zastępuje debug OnGUI).
+- Wynik po przejeździe (wygrana / rozbicie) jako panel w tej samej scenie + „jeszcze raz” (nowa losowa trasa).
+- HUD (TextMeshPro): prędkość, dystans do góry, złom (zastępuje debug OnGUI).
 - Stare sceny `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon`: do usunięcia lub zamiany na panele; `SceneLoader` po nazwach, jeśli coś zostanie.
 - `ScoreCalculator` + najlepszy wynik.
 
@@ -608,7 +628,7 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Dźwięk: silnik zależny od prędkości, wiatr, lądowanie, start.
 
 ### Etap 10 — Balans i szlify
-- Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, prędkość ucieczki, gęstość wydm; testy botów jako zabezpieczenie.
+- Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.
 
 ---

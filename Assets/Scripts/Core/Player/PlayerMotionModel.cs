@@ -29,6 +29,8 @@ namespace ToTheStars.Core.Player
             this.boost = boost ?? throw new ArgumentNullException(nameof(boost));
         }
 
+        public MotionSettings Settings => settings;
+
         public PlayerState CreateStartState(float z)
         {
             var ground = field.Sample(0f, z);
@@ -55,10 +57,14 @@ namespace ToTheStars.Core.Player
             return state;
         }
 
-        PlayerState ApplyEvents(PlayerState s, PlayerInput input)
+        /// <summary>
+        /// Zdarzenia jednorazowe: dash (natychmiastowy teleport w bok) i nurkowanie. Wywoływane przez <see cref="Step"/>;
+        /// publiczne, żeby kontroler mógł sprawdzić zderzenie od miejsca docelowego teleportu (a nie po drodze).
+        /// </summary>
+        public PlayerState ApplyEvents(PlayerState s, PlayerInput input)
         {
-            if (input.Dash != 0 && !s.IsDashing && s.DashCooldownLeft <= 0f)
-                s = s.WithDash(settings.dashDuration, settings.dashCooldown, input.Dash);
+            if (input.Dash != 0 && s.DashCooldownLeft <= 0f)
+                s = Teleport(s, input.Dash).WithDashCooldown(settings.dashCooldown);
 
             // nurkowanie: tylko w powietrzu; kasuje ruch w górę i trwa do lądowania
             if (input.DivePressed && s.Airborne && !s.Diving)
@@ -67,12 +73,25 @@ namespace ToTheStars.Core.Player
             return s;
         }
 
+        /// <summary>Teleport w bok o dashDistance (przycięty do toru). Prędkości bez zmian; na ziemi statek stoi na terenie w nowym miejscu.</summary>
+        PlayerState Teleport(PlayerState s, int direction)
+        {
+            float vx = s.VX;
+            float x = ClampToTrack(s.X + Math.Sign(direction) * settings.dashDistance, ref vx);
+            var ground = field.Sample(x, s.Z);
+
+            if (s.Airborne && s.Y > ground.Height)
+                return s.WithMotion(x, s.Y, s.Z, s.VZ, s.VY, true, vx);
+
+            // na ziemi (albo w powietrzu, ale cel jest pod terenem) — statek ląduje na powierzchni w nowym miejscu
+            float vy = s.VZ * ground.DhDz + vx * ground.DhDx;
+            return s.WithMotion(x, ground.Height, s.Z, s.VZ, vy, false, vx).WithDiving(false);
+        }
+
         static PlayerState TickTimers(PlayerState s, float dt)
         {
-            if (s.DashTimeLeft <= 0f && s.DashCooldownLeft <= 0f) return s;
-            float time = Math.Max(0f, s.DashTimeLeft - dt);
-            float cooldown = Math.Max(0f, s.DashCooldownLeft - dt);
-            return s.WithDash(time, cooldown, time > 0f ? s.DashDirection : 0);
+            if (s.DashCooldownLeft <= 0f) return s;
+            return s.WithDashCooldown(Math.Max(0f, s.DashCooldownLeft - dt));
         }
 
         PlayerState GroundStep(PlayerState s, PlayerInput input, float dt)
@@ -144,9 +163,6 @@ namespace ToTheStars.Core.Player
 
         float Lateral(PlayerState s, PlayerInput input, float slopeX, bool airborne, float dt)
         {
-            // dash: stała, duża prędkość boczna przez krótki czas (zamiast zwykłego skrętu)
-            if (s.IsDashing) return s.DashDirection * settings.dashSpeed;
-
             float vx = s.VX;
             float steer = Math.Min(Math.Max(input.Horizontal, -1f), 1f);
             float speedFactor = LateralSpeedFactor(s.VZ);

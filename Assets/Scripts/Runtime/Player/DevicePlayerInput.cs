@@ -8,7 +8,7 @@ namespace ToTheStars.Runtime.Player
     /// Sterowanie z klawiatury / myszy / pada (Input System):
     /// <list type="bullet">
     /// <item>A/D lub ←/→ (lewa gałka) — skręt,</item>
-    /// <item>Shift + A/D (←/→) lub LB/RB — dash w bok (z cooldownem),</item>
+    /// <item>Shift + A/D (←/→) lub LB/RB — dash w bok (z cooldownem); sam Shift / lewy spust — podgląd dasha (hologramy),</item>
     /// <item>Spacja / LPM / przycisk A — nurkowanie w powietrzu (jedno kliknięcie, trwa do lądowania).</item>
     /// </list>
     /// Kliknięcia są wykrywane w <see cref="Poll"/> (co klatkę) i buforowane w <see cref="InputEventLatch"/>.
@@ -49,6 +49,17 @@ namespace ToTheStars.Runtime.Player
         }
 
         public PlayerInput Read() => latch.Consume(ReadHorizontal());
+
+        public bool DashPreviewHeld
+        {
+            get
+            {
+                var keyboard = Keyboard.current;
+                if (keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed)) return true;
+                var gamepad = Gamepad.current;
+                return gamepad != null && gamepad.leftTrigger.ReadValue() > 0.5f;
+            }
+        }
 
         static float ReadHorizontal()
         {

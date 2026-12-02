@@ -10,5 +10,8 @@ namespace ToTheStars.Runtime.Player
 
         /// <summary>Wejście dla jednego kroku symulacji (FixedUpdate); zdarzenia jednorazowe są oddawane raz.</summary>
         PlayerInput Read();
+
+        /// <summary>Podgląd dasha trzymany (Shift) — pokazuje hologramy miejsc, w których skończy się dash.</summary>
+        bool DashPreviewHeld => false;
     }
 }

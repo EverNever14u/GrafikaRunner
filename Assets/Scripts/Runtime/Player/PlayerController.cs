@@ -62,6 +62,16 @@ namespace ToTheStars.Runtime.Player
 
         public void SetInputSource(IPlayerInputSource source) => input = source;
 
+        /// <summary>Gracz trzyma podgląd dasha (Shift).</summary>
+        public bool DashPreviewHeld => input != null && input.DashPreviewHeld;
+
+        /// <summary>Dash (teleport) można teraz wykonać — nie ładuje się.</summary>
+        public bool DashReady => state.DashCooldownLeft <= 0f;
+
+        /// <summary>Gdzie skończyłby się dash w danym kierunku z bieżącego stanu i czy po drodze jest przeszkoda.</summary>
+        public DashPrediction PredictDash(int direction) =>
+            DashPredictor.Predict(model, state, direction, SimulationTime, obstacles != null ? obstacles.Field : null, Obstacles);
+
         public void SetObstacles(ObstacleSpawner spawner) => obstacles = spawner;
 
         public void Initialize(TerrainGenerator generator)
@@ -122,7 +132,12 @@ namespace ToTheStars.Runtime.Player
             previous = state;
             if (IsCrashed) return; // rozbity statek stoi
 
-            state = model.Step(state, input.Read(), Time.fixedDeltaTime);
+            // zdarzenia (teleport, nurkowanie) przed krokiem: po teleporcie odcinek zderzenia i interpolacja zaczynają się
+            // w miejscu docelowym — statek przeskakuje natychmiast, przeszkody po drodze nie mają znaczenia
+            var frameInput = input.Read();
+            state = model.ApplyEvents(state, frameInput);
+            if (state.X != previous.X) previous = state;
+            state = model.Step(state, frameInput.WithoutEvents(), Time.fixedDeltaTime);
             SimulationTime += Time.fixedDeltaTime;
             CheckObstacles();
         }

@@ -11,11 +11,10 @@ namespace ToTheStars.Core.Player
         [Tooltip("Nurkowanie (kliknięcie w powietrzu, trwa do lądowania): mnożnik grawitacji.")]
         public float diveGravityMultiplier = 4f;
 
-        [Header("Dash w bok")]
-        [Tooltip("Prędkość boczna w trakcie dasha [m/s]. Dystans ≈ dashSpeed × dashDuration.")]
-        public float dashSpeed = 55f;
-        public float dashDuration = 0.12f;
-        [Tooltip("Czas od rozpoczęcia dasha do możliwości kolejnego [s].")]
+        [Header("Dash w bok (teleport)")]
+        [Tooltip("Dystans teleportu w bok [m] — statek przenosi się natychmiast (przeszkody po drodze nie mają znaczenia, liczy się miejsce docelowe).")]
+        public float dashDistance = 6.6f;
+        [Tooltip("Czas od teleportu do możliwości kolejnego [s].")]
         public float dashCooldown = 3f;
 
         [Header("Prędkość")]

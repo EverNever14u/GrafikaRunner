@@ -13,8 +13,7 @@ namespace ToTheStars.Tests.EditMode.Player
         {
             gravity = 20f,
             diveGravityMultiplier = 4f,
-            dashSpeed = 30f,
-            dashDuration = 0.2f,
+            dashDistance = 6f,
             dashCooldown = 1.5f,
             linearDrag = drag,
             quadraticDrag = quadraticDrag,
@@ -413,32 +412,31 @@ namespace ToTheStars.Tests.EditMode.Player
         static readonly PlayerInput DashLeft = new PlayerInput(0f, false, dash: -1);
 
         [Test]
-        public void Dash_MovesQuicklySideways_ByDashSpeedTimesDuration()
+        public void Dash_TeleportsSideways_Instantly()
         {
             var p = new LinearProfile(0f);
             var settings = WideTrack();
             var m = Physics(p, settings);
 
             var s = m.Step(Grounded(p, 0f, 10f), DashRight, Dt);
-            s = Run(m, s, NoInput, settings.dashDuration - Dt);
 
-            Assert.AreEqual(settings.dashSpeed * settings.dashDuration, s.X, 0.3f);
+            Assert.AreEqual(settings.dashDistance, s.X, 0.05f, "whole distance in a single step");
+            Assert.AreEqual(10f * Dt, s.Z, 0.01f, "no extra forward movement");
+            Assert.AreEqual(0f, s.VX, 0.05f, "teleport does not add lateral speed");
         }
 
         [Test]
-        public void Dash_EndsSmoothlyIntoNormalLateralSpeed()
+        public void Dash_OnGround_PutsShipOnTheSurfaceAtTheTarget()
         {
-            var p = new LinearProfile(0f);
+            var p = new SineProfile(2f, 60f);
             var settings = WideTrack();
             var m = Physics(p, settings);
 
-            var s = m.Step(Grounded(p, 0f, 10f), DashLeft, Dt);
-            s = Run(m, s, NoInput, settings.dashDuration + 0.05f);
+            var s = m.ApplyEvents(Grounded(p, 12f, 10f), DashLeft);
 
-            Assert.AreEqual(0f, s.DashTimeLeft, 1e-5f);
-            Assert.GreaterOrEqual(s.VX, -settings.maxLateralSpeed - 1e-3f, "after the dash lateral speed is back within normal limits");
-            s = Run(m, s, NoInput, 2f);
-            Assert.Less(Math.Abs(s.VX), 0.5f);
+            Assert.AreEqual(-settings.dashDistance, s.X, 1e-4f);
+            Assert.IsFalse(s.Airborne);
+            Assert.AreEqual(p.Height(12f), s.Y, 1e-4f);
         }
 
         [Test]
@@ -452,12 +450,12 @@ namespace ToTheStars.Tests.EditMode.Player
             s = Run(m, s, NoInput, 0.5f);
             float xBefore = s.X;
             s = m.Step(s, DashRight, Dt);
-            Assert.AreEqual(0f, s.DashTimeLeft, 1e-5f, "dash on cooldown must be ignored");
+            Assert.AreEqual(xBefore, s.X, 0.05f, "dash on cooldown must be ignored");
 
             s = Run(m, s, NoInput, settings.dashCooldown);
+            xBefore = s.X;
             s = m.Step(s, DashRight, Dt);
-            Assert.Greater(s.DashTimeLeft, 0f, "dash available again after cooldown");
-            Assert.Greater(s.X, xBefore);
+            Assert.AreEqual(xBefore + settings.dashDistance, s.X, 0.05f, "dash available again after cooldown");
         }
 
         [Test]
@@ -468,24 +466,24 @@ namespace ToTheStars.Tests.EditMode.Player
             var start = new PlayerState(11f, 0f, 0f, 10f, 0f, false);
 
             var s = m.Step(start, DashRight, Dt);
-            s = Run(m, s, NoInput, 0.5f);
 
-            Assert.LessOrEqual(s.X, 12f + 1e-4f);
+            Assert.AreEqual(12f, s.X, 1e-3f);
         }
 
         [Test]
-        public void Dash_WorksInAir()
+        public void Dash_WorksInAir_KeepingHeightAndVerticalSpeed()
         {
             var p = new LinearProfile(0f);
             var settings = WideTrack();
             var m = Physics(p, settings);
-            var flying = new PlayerState(0f, 30f, 0f, 10f, 0f, true);
+            var flying = new PlayerState(0f, 30f, 0f, 10f, 3f, true);
 
-            var s = m.Step(flying, DashLeft, Dt);
-            s = Run(m, s, NoInput, settings.dashDuration - Dt);
+            var s = m.ApplyEvents(flying, DashLeft);
 
             Assert.IsTrue(s.Airborne);
-            Assert.AreEqual(-settings.dashSpeed * settings.dashDuration, s.X, 0.3f);
+            Assert.AreEqual(-settings.dashDistance, s.X, 1e-4f);
+            Assert.AreEqual(30f, s.Y, 1e-4f);
+            Assert.AreEqual(3f, s.VY, 1e-4f);
         }
 
         [Test]
@@ -497,7 +495,7 @@ namespace ToTheStars.Tests.EditMode.Player
 
             var s = m.Step(Grounded(p, 0f, 10f), DashRight, 0.1f);
 
-            Assert.AreEqual(settings.dashDuration - 0.1f, s.DashTimeLeft, 1e-4f);
+            Assert.AreEqual(settings.dashDistance, s.X, 0.05f, "one teleport, not one per substep");
             Assert.AreEqual(settings.dashCooldown - 0.1f, s.DashCooldownLeft, 1e-4f);
         }
 
