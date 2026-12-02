@@ -169,8 +169,8 @@ namespace ToTheStars.Core.Obstacles
                 if (crests.Count > 0 && rng.NextDouble() < d.crestBias)
                 {
                     var crest = crests[rng.Next(crests.Count)];
-                    // tuż za grzbietem — tam statek jest w powietrzu po wybiciu
-                    z = crest.z + Range(2f, 8f);
+                    // za grzbietem — tam statek jest w powietrzu po wybiciu (z zapasem na reakcję: zanurkowanie lub unik w bok)
+                    z = crest.z + Range(10f, 25f);
                     x = crest.single ? Clamp(crest.x + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
                 }
                 else
@@ -194,7 +194,7 @@ namespace ToTheStars.Core.Obstacles
                 float altitude = highest + Range(d.altitudeMin, d.altitudeMax) + d.driftY + d.radius;
 
                 drones.Add(new DroneSpec(z, x, altitude, d.driftX, d.driftY, Range(d.periodMin, d.periodMax),
-                    Range(0f, 2f * (float)Math.PI), d.radius));
+                    Range(0f, 2f * (float)Math.PI), d.radius, d.ColumnHeight));
                 placed++;
             }
         }

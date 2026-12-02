@@ -530,6 +530,15 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Testy: 224 EditMode (+skręt od prędkości, krótka rozgrzewka, wyzwanie od startu, widoczna przerwa w ścianie, modele większe od stref zderzenia)
   + 33 PlayMode (+`Models_AreBiggerThanTheirColliders`).
 
+**Drony z blokiem na linie (nie da się nad nimi przeskoczyć):**
+- [x] Pod dronem na linie wisi długi blok (`blockLength` 14 m, `cableLength` 2.5 m). Strefa zderzenia to stała pionowa kolumna od spodu bloku
+      po wierzch drona (~18 m) — nic nagle nie rusza się w górę, wysokość widać z daleka. Statek jadący po ziemi przelatuje pod blokiem;
+      w powietrzu trzeba zanurkować (Space) albo uskoczyć w bok (dash). (Odrzucony wariant: dron podążający za wysokością statku — zaskakujący.)
+- [x] Model budowany pod wymiary z presetu (`EnemyMeshBuilder.HaulerDrone`); blok szerszy niż strefa zderzenia.
+- [x] Drony turkusowe (`DroneBody`) z żółtymi pasami — z daleka odróżnialne od ciemnych crawlerów.
+- [x] Drony stoją 10–25 m za grzbietem (wcześniej 2–8 m) — czas na reakcję po wybiciu.
+- Testy: 230 EditMode (+kolumna zderzenia, przelot pod blokiem, brak przeskoku, mijanie z boku, model drona z blokiem) + 33 PlayMode.
+
 **Pierwotny plan:**
 
 **Fundament:**

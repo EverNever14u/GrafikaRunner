@@ -69,6 +69,42 @@ namespace ToTheStars.Tests.EditMode.Obstacles
             Assert.IsFalse(Drone.IsHit(Sweep(0f, 195f, 0f, 205f, 6.5f)));
         }
 
+        // ---------- dron z blokiem na linie (wysoka kolumna) ----------
+
+        // spód bloku na 5 − 0.9 = 4.1 m, kolumna (blok + lina + dron) 20 m → szczyt na 24.1 m; stała wysokość
+        static readonly DroneSpec Hauler = new DroneSpec(z: 200f, centerX: 0f, baseAltitude: 5f, driftX: 0f, driftY: 0f,
+            period: 4f, phase: 0f, radius: 0.9f, columnHeight: 20f);
+
+        [Test]
+        public void Hauler_ShipRidingLow_PassesUnderTheBlock()
+        {
+            Assert.AreEqual(4.1f, Hauler.BottomY(0f), 1e-4f);
+            Assert.AreEqual(24.1f, Hauler.TopY(0f), 1e-4f);
+            Assert.IsFalse(Hauler.IsHit(Sweep(0f, 195f, 0f, 205f, 0.3f)));
+            Assert.IsFalse(Hauler.IsHit(Sweep(0f, 195f, 0f, 205f, 3.1f)), "just below the block");
+        }
+
+        [Test]
+        public void Hauler_CannotBeFlownOver_WithinItsColumn()
+        {
+            foreach (float bottom in new[] { 4f, 6f, 12f, 18f, 23.5f })
+                Assert.IsTrue(Hauler.IsHit(Sweep(0f, 195f, 0f, 205f, bottom)), $"ship bottom at {bottom} m");
+            Assert.IsFalse(Hauler.IsHit(Sweep(0f, 195f, 0f, 205f, 24.5f)), "above the drone on top");
+        }
+
+        [Test]
+        public void Hauler_PassingBeside_IsNotHit()
+        {
+            Assert.IsFalse(Hauler.IsHit(Sweep(2.5f, 195f, 2.5f, 205f, 10f)));
+        }
+
+        [Test]
+        public void Drone_WithoutColumn_IsASphere()
+        {
+            Assert.AreEqual(4.1f, Drone.BottomY(0f), 1e-4f);
+            Assert.AreEqual(5.9f, Drone.TopY(0f), 1e-4f);
+        }
+
         [Test]
         public void Drone_HitUsesPositionAtSweepTime()
         {

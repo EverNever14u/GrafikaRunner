@@ -36,6 +36,27 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         }
 
         [Test]
+        public void HaulerDrone_BlockHangsFromDrone_ColumnMatchesCollider()
+        {
+            // promień zderzenia 1.6, model ×1.5, blok 14 m, lina 2.5 m
+            var parts = EnemyMeshBuilder.HaulerDrone(collisionRadius: 1.6f, visualScale: 1.5f, blockLength: 14f, cableLength: 2.5f);
+            AssertFlatShadedAndConsistent(parts);
+            Assert.AreEqual(3, parts.Length);
+
+            var v = parts.SelectMany(p => p.vertices).ToArray();
+            Assert.AreEqual(0f, v.Min(p => p.y), 1e-3f, "origin at the bottom of the block");
+            float column = 14f + 2.5f + 1.6f;
+            Assert.AreEqual(column, v.Max(p => p.y), 0.25f, "top of the model ≈ top of the collision column");
+
+            // blok (dolne 14 m) szerszy niż strefa zderzenia w każdym kierunku poziomym
+            var block = parts[0].vertices.Where(p => p.y < 13f).ToArray();
+            Assert.GreaterOrEqual(block.Max(p => p.x), 1.6f);
+            Assert.LessOrEqual(block.Min(p => p.x), -1.6f);
+            Assert.GreaterOrEqual(block.Max(p => p.z), 1.6f);
+            Assert.LessOrEqual(block.Min(p => p.z), -1.6f);
+        }
+
+        [Test]
         public void Crawler_HasBodyLegsAndLight_StandsOnGround()
         {
             var parts = EnemyMeshBuilder.Crawler(radius: 1.6f, height: 1.5f);

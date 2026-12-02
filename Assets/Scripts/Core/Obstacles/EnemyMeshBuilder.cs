@@ -16,19 +16,65 @@ namespace ToTheStars.Core.Obstacles
             var body = new LowPolyBuilder();
             var accent = new LowPolyBuilder();
             var light = new LowPolyBuilder();
+            AddDrone(body, accent, light, Vector3.zero, radius);
+            return new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
+        }
 
-            body.Octahedron(Vector3.zero, new Vector3(0.55f, 0.32f, 0.55f) * radius);
+        /// <summary>Połowa wysokości korpusu drona (względem jego promienia) — wierzch drona jest tyle nad środkiem.</summary>
+        public const float DroneHalfHeight = 0.32f;
+
+        /// <summary>
+        /// Dron z długim blokiem na linie (w metrach, początek układu na spodzie bloku). Blok jest szerszy niż strefa zderzenia,
+        /// wierzch drona ≈ szczyt kolumny zderzenia (blok + lina + promień).
+        /// </summary>
+        public static MeshData[] HaulerDrone(float collisionRadius, float visualScale, float blockLength, float cableLength)
+        {
+            var body = new LowPolyBuilder();
+            var accent = new LowPolyBuilder();
+            var light = new LowPolyBuilder();
+
+            float droneRadius = collisionRadius * visualScale;
+            float half = Mathf.Max(collisionRadius, 0.75f * droneRadius);
+            float L = blockLength;
+
+            // blok: kolumna z pasami ostrzegawczymi i światłem na spodzie
+            body.Box(new Vector3(0f, L * 0.5f, 0f), new Vector3(2f * half, L, 2f * half), Quaternion.identity);
+            foreach (float t in new[] { 0.12f, 0.5f, 0.88f })
+                accent.Box(new Vector3(0f, L * t, 0f), new Vector3(2.08f * half, Mathf.Min(1.2f, L * 0.08f), 2.08f * half), Quaternion.identity);
+            // światła ostrzegawcze na czterech ścianach, tuż nad spodem bloku
+            for (int i = 0; i < 4; i++)
+            {
+                var rotation = Quaternion.Euler(0f, i * 90f, 0f);
+                light.Box(rotation * new Vector3(0f, 0f, half) + Vector3.up * 0.6f, new Vector3(0.5f, 0.5f, 0.2f) * half, rotation);
+            }
+
+            // dron na górze: wierzch = blok + lina + promień zderzenia
+            float top = L + cableLength + collisionRadius;
+            var droneCenter = new Vector3(0f, top - DroneHalfHeight * droneRadius, 0f);
+            AddDrone(body, accent, light, droneCenter, droneRadius);
+
+            // lina od bloku do spodu drona
+            float cableBottom = L, cableTop = droneCenter.y;
+            if (cableTop > cableBottom)
+                body.Prism(new Vector3(0f, cableBottom, 0f), 0.12f * half, cableTop - cableBottom, 6);
+
+            var parts = new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
+            ClampToGround(parts);
+            return parts;
+        }
+
+        static void AddDrone(LowPolyBuilder body, LowPolyBuilder accent, LowPolyBuilder light, Vector3 center, float radius)
+        {
+            body.Octahedron(center, new Vector3(0.55f, DroneHalfHeight, 0.55f) * radius);
             for (int i = 0; i < 4; i++)
             {
                 float angle = 45f + i * 90f;
                 var rotation = Quaternion.Euler(0f, angle, 0f);
                 Vector3 dir = rotation * Vector3.forward;
-                body.Box(dir * 0.45f * radius, new Vector3(0.12f, 0.08f, 0.5f) * radius, rotation);
-                accent.Prism(dir * 0.78f * radius + Vector3.up * 0.04f * radius, 0.2f * radius, 0.05f * radius, 6);
+                body.Box(center + dir * 0.45f * radius, new Vector3(0.12f, 0.08f, 0.5f) * radius, rotation);
+                accent.Prism(center + dir * 0.78f * radius + Vector3.up * 0.04f * radius, 0.2f * radius, 0.05f * radius, 6);
             }
-            light.Octahedron(Vector3.down * 0.3f * radius, new Vector3(0.14f, 0.14f, 0.14f) * radius);
-
-            return new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
+            light.Octahedron(center + Vector3.down * 0.3f * radius, new Vector3(0.14f, 0.14f, 0.14f) * radius);
         }
 
         /// <summary>Crawler: sześciokątny korpus na 6 nogach, pas ostrzegawczy, światło na grzbiecie. Stopy na y = 0.</summary>

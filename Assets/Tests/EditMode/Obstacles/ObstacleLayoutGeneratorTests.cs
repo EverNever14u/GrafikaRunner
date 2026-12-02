@@ -210,6 +210,14 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         }
 
         [Test]
+        public void Drones_CarryTallColumn_ByDefault()
+        {
+            foreach (var (seed, layout, _) in Many(3))
+                foreach (var d in layout.Drones)
+                    Assert.AreEqual(E.drones.ColumnHeight, d.ColumnHeight, 1e-4f, $"seed={seed}");
+        }
+
+        [Test]
         public void Drones_AreMostlyPlacedOverDuneCrests()
         {
             int nearCrest = 0, total = 0;
@@ -219,7 +227,7 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                 foreach (var d in layout.Drones)
                 {
                     total++;
-                    if (crests.Any(c => Math.Abs(c - d.Z) < 12f)) nearCrest++;
+                    if (crests.Any(c => d.Z - c > 0f && d.Z - c < 30f)) nearCrest++;
                 }
             }
 

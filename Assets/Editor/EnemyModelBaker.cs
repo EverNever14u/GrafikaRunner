@@ -11,7 +11,8 @@ namespace ToTheStars.EditorTools
     /// <summary>
     /// Wypieka modele przeciwników (<see cref="EnemyMeshBuilder"/>) do zwykłych modeli w projekcie:
     /// <c>Assets/Models/Enemies/Drone.prefab</c>, <c>Crawler.prefab</c>, <c>DroneShadow.prefab</c> (+ siatki .asset i .obj).
-    /// Modele są znormalizowane (promień 1) — <c>ObstacleSpawner</c> skaluje je do rozmiaru przeciwnika.
+    /// Crawler jest znormalizowany (promień 1) — <c>ObstacleSpawner</c> skaluje go; dron z blokiem jest w metrach (domyślny preset),
+    /// a spawner podmienia jego siatkę na dopasowaną do aktualnego presetu.
     /// </summary>
     public static class EnemyModelBaker
     {
@@ -25,12 +26,15 @@ namespace ToTheStars.EditorTools
 
             var body = LitMaterial("EnemyBody", new Color(0.17f, 0.19f, 0.23f), 0.55f);
             var accent = LitMaterial("EnemyAccent", new Color(1f, 0.72f, 0.08f), 0.3f);
+            // drony w innym kolorze niż naziemne crawlery — rozpoznawalne z daleka na tle piasku
+            var droneBody = LitMaterial("DroneBody", new Color(0.08f, 0.62f, 0.72f), 0.6f);
             var droneLight = EmissiveMaterial("EnemyLightRed", new Color(1f, 0.12f, 0.05f));
             var crawlerLight = EmissiveMaterial("EnemyLightOrange", new Color(1f, 0.45f, 0.05f));
             var shadow = ShadowMaterial();
 
             var defaults = new EncounterSettings();
-            var droneParts = EnemyMeshBuilder.Drone(1f);
+            var droneParts = EnemyMeshBuilder.HaulerDrone(defaults.drones.radius, defaults.drones.visualScale,
+                defaults.drones.blockLength, defaults.drones.cableLength);
             var crawlerParts = EnemyMeshBuilder.Crawler(1f, defaults.crawlers.height / defaults.crawlers.radius);
             var shadowDisc = EnemyMeshBuilder.ShadowDisc(1f, 20);
 
@@ -40,7 +44,7 @@ namespace ToTheStars.EditorTools
             File.WriteAllText($"{Folder}/Drone.obj", Core.Ship.ObjExporter.Export("Drone", droneParts, EnemyMeshBuilder.PartNames));
             File.WriteAllText($"{Folder}/Crawler.obj", Core.Ship.ObjExporter.Export("Crawler", crawlerParts, EnemyMeshBuilder.PartNames));
 
-            SavePrefab($"{Folder}/Drone.prefab", droneMesh, new[] { body, accent, droneLight },
+            SavePrefab($"{Folder}/Drone.prefab", droneMesh, new[] { droneBody, accent, droneLight },
                 go => Ensure<BlinkingLight>(go).Configure(2, new Color(1f, 0.12f, 0.05f) * 6f, 2.5f));
             SavePrefab($"{Folder}/Crawler.prefab", crawlerMesh, new[] { body, accent, crawlerLight },
                 go => Ensure<BlinkingLight>(go).Configure(2, new Color(1f, 0.45f, 0.05f) * 6f, 1.5f));

@@ -153,6 +153,8 @@ MonoBehaviour:
       periodMax: 4
       crestBias: 0.75
       minSpacing: 14
+      blockLength: 14
+      cableLength: 2.5
     crawlers:
       per100mStart: 1.8
       per100mEnd: 3

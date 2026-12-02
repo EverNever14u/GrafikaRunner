@@ -127,6 +127,13 @@ namespace ToTheStars.Core.Obstacles
         [Tooltip("Szansa, że dron zostanie postawiony nad grzbietem wydmy (tam, gdzie statek wyskakuje).")]
         [Range(0f, 1f)] public float crestBias = 0.75f;
         public float minSpacing = 14f;
+        [Tooltip("Długość bloku wiszącego pod dronem [m] — razem z liną i dronem tworzy wysoką kolumnę, nad którą nie da się przeskoczyć (0 = sam dron).")]
+        public float blockLength = 14f;
+        [Tooltip("Długość liny między blokiem a dronem [m] (lina też jest częścią strefy zderzenia).")]
+        public float cableLength = 2.5f;
+
+        /// <summary>Wysokość kolumny zderzenia: blok + lina + dron.</summary>
+        public float ColumnHeight => blockLength > 0f ? blockLength + cableLength + radius : 2f * radius;
     }
 
     [Serializable]

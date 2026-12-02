@@ -190,7 +190,8 @@ namespace ToTheStars.Runtime.Obstacles
             {
                 var d = Layout.Drones[index];
                 float x = d.XAt(time);
-                go.transform.position = new Vector3(x, d.YAt(time), d.Z);
+                // dron z blokiem: model zaczyna się na spodzie bloku; sam dron (kula): model wyśrodkowany
+                go.transform.position = new Vector3(x, HasColumn(d) ? d.BottomY(time) : d.YAt(time), d.Z);
                 go.transform.rotation = Quaternion.Euler(0f, time * 90f, 0f); // powolny obrót — „żywy” dron
                 if (shadows.TryGetValue(index, out var shadow))
                 {
@@ -230,7 +231,9 @@ namespace ToTheStars.Runtime.Obstacles
         {
             var go = Take("drone", () => CreateEnemy(dronePrefab, "Drone", () => EnemyMeshBuilder.Drone(1f)), dronesRoot);
             go.name = $"Drone_{index}";
-            go.transform.localScale = Vector3.one * drone.Radius * Encounters.drones.visualScale;
+            // model w metrach budowany pod wymiary drona (blok i lina zależą od presetu) — skala 1
+            go.GetComponent<MeshFilter>().sharedMesh = DroneMesh(drone);
+            go.transform.localScale = Vector3.one;
             shadows[index] = Take("shadow", CreateShadow, dronesRoot);
             shadows[index].name = $"DroneShadow_{index}";
             return go;
@@ -253,6 +256,24 @@ namespace ToTheStars.Runtime.Obstacles
             go.name = $"Crawler_{index}";
             go.transform.localScale = Vector3.one * crawler.Radius * Encounters.crawlers.visualScale;
             return go;
+        }
+
+        static bool HasColumn(DroneSpec d) => d.ColumnHeight > 2f * d.Radius + 1e-3f;
+
+        /// <summary>Siatka drona dopasowana do jego strefy zderzenia (blok + lina + dron), współdzielona przez drony o tych samych wymiarach.</summary>
+        Mesh DroneMesh(DroneSpec d)
+        {
+            var s = Encounters.drones;
+            float visualRadius = d.Radius * s.visualScale;
+            if (!HasColumn(d))
+                return FallbackMesh($"drone_{visualRadius:F3}",
+                    () => MeshDataConverter.ToMesh(EnemyMeshBuilder.Drone(visualRadius), "DroneMesh"));
+
+            float cable = s.cableLength;
+            float block = d.ColumnHeight - d.Radius - cable;
+            if (block < 0.5f) { cable = 0f; block = d.ColumnHeight - d.Radius; }
+            return FallbackMesh($"hauler_{d.Radius:F3}_{s.visualScale:F3}_{block:F3}_{cable:F3}",
+                () => MeshDataConverter.ToMesh(EnemyMeshBuilder.HaulerDrone(d.Radius, s.visualScale, block, cable), "HaulerDroneMesh"));
         }
 
         GameObject Take(string key, Func<GameObject> create, Transform parent)
