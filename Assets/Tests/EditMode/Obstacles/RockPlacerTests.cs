@@ -51,8 +51,8 @@ namespace ToTheStars.Tests.EditMode.Obstacles
             foreach (var (seed, rocks) in Many())
                 foreach (var r in rocks)
                 {
-                    Assert.GreaterOrEqual(r.Z - r.Radius, S.startClearance - 1e-4f, $"seed={seed}");
-                    Assert.LessOrEqual(r.Z + r.Radius, T.DuneZoneEnd + 1e-4f, $"seed={seed}");
+                    Assert.GreaterOrEqual(r.Z - r.RadiusZ, S.startClearance - 1e-4f, $"seed={seed}");
+                    Assert.LessOrEqual(r.Z + r.RadiusZ, T.DuneZoneEnd + 1e-4f, $"seed={seed}");
                 }
         }
 
@@ -83,7 +83,7 @@ namespace ToTheStars.Tests.EditMode.Obstacles
             foreach (var (seed, rocks) in Many())
                 for (float z = 0f; z < T.trackLength; z += 0.5f)
                 {
-                    var intervals = rocks.Where(r => Math.Abs(r.Z - z) <= r.Radius)
+                    var intervals = rocks.Where(r => Math.Abs(r.Z - z) <= r.RadiusZ)
                         .Select(r => (r.X - r.Radius, r.X + r.Radius)).ToList();
                     float gap = DuneLayoutGenerator.MaxFreeGap(intervals, -T.trackHalfWidth, T.trackHalfWidth);
                     Assert.GreaterOrEqual(gap, S.minPassGap - 1e-3f, $"seed={seed} z={z}");
@@ -112,7 +112,8 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                 foreach (var r in rocks)
                 {
                     Assert.That(r.Radius, Is.InRange(S.radiusMin, S.radiusMax));
-                    Assert.That(r.Height / r.Radius, Is.InRange(S.heightFactorMin - 1e-4f, S.heightFactorMax + 1e-4f));
+                    Assert.That(r.RadiusZ / r.Radius, Is.InRange(S.radiusZFactorMin - 1e-4f, S.radiusZFactorMax + 1e-4f), "rocks are wider than long");
+                    Assert.That(r.Height, Is.InRange(S.heightMin - 1e-4f, S.heightMax + 1e-4f));
                     Assert.That(r.Variant, Is.InRange(0, S.variantCount - 1));
                 }
         }
@@ -143,7 +144,7 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                     else if (r.Z > zoneEnd - third) lastThird++;
                 }
 
-            Assert.Greater(lastThird, firstThird * 2, $"first third: {firstThird}, last third: {lastThird}");
+            Assert.Greater(lastThird, firstThird * 1.4f,  $"first third: {firstThird}, last third: {lastThird}");
         }
 
         [Test]
@@ -163,7 +164,7 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                 }
             }
 
-            Assert.Greater(last, first * 2);
+            Assert.Greater(last, first * 1.4f, "more rocks later (start is already hard, so the ramp is flatter)");
         }
 
         [Test]

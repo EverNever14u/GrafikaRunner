@@ -27,6 +27,9 @@ namespace ToTheStars.Runtime.Config
         [Header("Przeszkody (skały)")]
         [SerializeField] ObstacleSettings obstacles = new ObstacleSettings();
 
+        [Header("Sekcje i przeciwnicy (ściany, drony, crawlery)")]
+        [SerializeField] EncounterSettings encounters = new EncounterSettings();
+
         [Header("Ruch statku")]
         [SerializeField] MotionSettings motion = new MotionSettings();
         [Tooltip("Progressive = prędkość rośnie z postępem gry (domyślnie); Continuous = boost na podjazdach; Realistic = zwykła fizyka.")]
@@ -44,6 +47,7 @@ namespace ToTheStars.Runtime.Config
         public DuneFieldSettings Terrain => terrain;
         public BankSettings Banks => banks;
         public ObstacleSettings Obstacles => obstacles;
+        public EncounterSettings Encounters => encounters;
         public MotionSettings Motion => motion;
         public BoostType BoostType => boostType;
         public BoostSettings Boost => boost;
@@ -62,6 +66,7 @@ namespace ToTheStars.Runtime.Config
             {
                 terrain.Validate();
                 obstacles.Validate(terrain.trackHalfWidth);
+                encounters.Validate(terrain.trackHalfWidth, obstacles);
                 error = null;
                 return true;
             }

@@ -586,6 +586,24 @@ namespace ToTheStars.Tests.EditMode.Player
         }
 
         [Test]
+        public void Step_Steering_IsFaster_AtHigherForwardSpeed()
+        {
+            var p = new LinearProfile(0f);
+            var settings = WideTrack();
+            settings.lateralReferenceSpeed = 20f;
+            settings.lateralMaxMultiplier = 2.5f;
+            var m = Physics(p, settings);
+
+            var slow = Run(m, Grounded(p, 0f, 15f), Right, 2f);   // poniżej prędkości odniesienia → bez zmian
+            var fast = Run(m, Grounded(p, 0f, 40f), Right, 2f);   // 2× prędkość odniesienia → 2× szybszy skręt
+            var insane = Run(m, Grounded(p, 0f, 90f), Right, 2f); // ograniczone mnożnikiem maksymalnym
+
+            Assert.AreEqual(15f, slow.VX, 0.5f);
+            Assert.AreEqual(30f, fast.VX, 1f);
+            Assert.AreEqual(15f * 2.5f, insane.VX, 1f);
+        }
+
+        [Test]
         public void Step_NoSteer_LateralSpeedDecaysSmoothly()
         {
             var p = new LinearProfile(0f);

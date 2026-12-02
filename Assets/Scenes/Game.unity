@@ -913,10 +913,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Obstacles.ObstacleSpawner
   terrain: {fileID: 2109494272}
+  clockSource: {fileID: 599265056}
   rockPrefabs:
   - {fileID: 7065299420085656392, guid: 521dc93aaf92de848bf138b3ea15ce0a, type: 3}
   - {fileID: 7154097023408991280, guid: 5ae3d57d88bd28e4daa10665d909e4ee, type: 3}
   - {fileID: 6269434120670588366, guid: 55a8e441d079dae4a805974d8b3d1650, type: 3}
+  dronePrefab: {fileID: 7061074477092454051, guid: 88fc16bf58e814047bb32aca67a9059f, type: 3}
+  crawlerPrefab: {fileID: 5807295017327496472, guid: 21985045f068d5e4bac6dede84ef9fe1, type: 3}
+  shadowPrefab: {fileID: 7444195315795422448, guid: a0d0159305c9dcf4e9eebc85c663346c, type: 3}
   fallbackMaterial: {fileID: 2100000, guid: 1e9776deb0ea9be429297ec024557a36, type: 2}
   streamTarget: {fileID: 599265057}
   viewDistanceAhead: 450

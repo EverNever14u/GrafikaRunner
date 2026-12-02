@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using ToTheStars.Core.Terrain;
+
+namespace ToTheStars.Core.Obstacles
+{
+    /// <summary>Wynik generatora: sekcje i wszystkie przeszkody trasy.</summary>
+    public class ObstacleLayout
+    {
+        public IReadOnlyList<Section> Sections;
+        public IReadOnlyList<RockSpec> Rocks;
+        public IReadOnlyList<WallSpec> Walls;
+        public IReadOnlyList<DroneSpec> Drones;
+        public IReadOnlyList<CrawlerSpec> Crawlers;
+
+        public Section SectionAt(float z)
+        {
+            foreach (var s in Sections) if (z >= s.Start && z < s.End) return s;
+            return Sections.Count > 0 ? Sections[Sections.Count - 1] : default;
+        }
+
+        public ObstacleField ToField() => new ObstacleField(Rocks, Drones, Crawlers);
+    }
+
+    /// <summary>
+    /// Układa przeszkody sekcja po sekcji (<see cref="SectionPlanner"/>): ściany skalne, skały, crawlery i drony
+    /// w proporcjach zależnych od typu sekcji i postępu trasy. Gwarancje:
+    /// <list type="bullet">
+    /// <item>po ziemi zawsze da się przejechać (skały i ściany — dokładnie; crawlery — jeden w danym miejscu, z dala od skał),</item>
+    /// <item>drony nigdy nie trafiają statku jadącego po ziemi (wysokość liczona od najwyższego terenu pod nimi),</item>
+    /// <item>drony stoją głównie nad grzbietami wydm — tam, gdzie statek wyskakuje,</item>
+    /// <item>nic nie stoi na starcie ani na górze końcowej.</item>
+    /// </list>
+    /// </summary>
+    public class ObstacleLayoutGenerator
+    {
+        readonly ObstacleSettings rockSettings;
+        readonly EncounterSettings e;
+        readonly ITerrainField field;
+        readonly IReadOnlyList<DuneFeature> dunes;
+        readonly float zStart, zEnd, halfWidth;
+        readonly int seed;
+        readonly Random rng;
+
+        public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, DuneField field,
+            float zStart, float zEnd, int seed)
+            : this(rocks, encounters, field, field?.Features, zStart, zEnd, seed)
+        {
+        }
+
+        public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, ITerrainField field,
+            IReadOnlyList<DuneFeature> dunes, float zStart, float zEnd, int seed)
+        {
+            rockSettings = rocks ?? throw new ArgumentNullException(nameof(rocks));
+            e = encounters ?? throw new ArgumentNullException(nameof(encounters));
+            this.field = field ?? throw new ArgumentNullException(nameof(field));
+            this.dunes = dunes ?? new DuneFeature[0];
+            this.zStart = zStart;
+            this.zEnd = zEnd;
+            this.seed = seed;
+            halfWidth = field.TrackHalfWidth;
+            rng = new Random(unchecked(seed * 69069 + 0x5eed));
+        }
+
+        public ObstacleLayout Generate()
+        {
+            var sections = new SectionPlanner(e.sections, zStart, zEnd, seed).Plan();
+            var rocks = new RockPlacer(rockSettings, field, zStart, zEnd, seed);
+            var drones = new List<DroneSpec>();
+            var crawlers = new List<CrawlerSpec>();
+
+            // strefy „za grzbietem”: ściana stojąca tuż za grzbietem nieomijalnej wydmy byłaby niewidoczna do ostatniej chwili
+            var blindZones = new List<(float, float)>();
+            foreach (var dune in dunes)
+                if (dune.Kind == DuneKind.Ridge)
+                    blindZones.Add((dune.CrestZ - 5f, dune.CrestZ + e.walls.minDistanceAfterRidge));
+
+            // 1) ściany (rezerwują pas wokół siebie), 2) skały — najpierw w całej trasie, żeby crawlery mogły ich unikać
+            foreach (var s in sections)
+            {
+                var mix = e.sections.MixFor(s.Type);
+                int walls = RandomCount(mix.walls);
+                for (int i = 0; i < walls; i++) rocks.TryPlaceWall(s.Start, s.End, e.walls, blindZones);
+            }
+            foreach (var s in sections) rocks.PlaceRocks(s.Start, s.End, e.sections.MixFor(s.Type).rocks);
+
+            // 3) crawlery i drony
+            foreach (var s in sections)
+            {
+                var mix = e.sections.MixFor(s.Type);
+                float progress = rocks.Progress(0.5f * (s.Start + s.End));
+                PlaceCrawlers(s, mix.crawlers, progress, rocks, crawlers);
+                PlaceDrones(s, mix.drones, progress, drones);
+            }
+
+            drones.Sort((a, b) => a.Z.CompareTo(b.Z));
+            crawlers.Sort((a, b) => a.Z.CompareTo(b.Z));
+            return new ObstacleLayout
+            {
+                Sections = sections,
+                Rocks = rocks.Sorted(),
+                Walls = rocks.Walls,
+                Drones = drones.ToArray(),
+                Crawlers = crawlers.ToArray()
+            };
+        }
+
+        // ---------- crawlery ----------
+
+        void PlaceCrawlers(Section s, float multiplier, float progress, RockPlacer rocks, List<CrawlerSpec> crawlers)
+        {
+            if (multiplier <= 0f) return;
+            var c = e.crawlers;
+            float per100m = Lerp(c.per100mStart, c.per100mEnd, progress);
+            int target = (int)Math.Round(per100m * s.Length / 100f * multiplier);
+
+            int placed = 0;
+            for (int attempt = 0; attempt < target * 30 && placed < target; attempt++)
+            {
+                float z = Range(s.Start + c.radius, s.End - c.radius);
+                if (z - c.radius < zStart || z + c.radius > zEnd) continue;
+
+                bool spaced = true;
+                foreach (var other in crawlers) if (Math.Abs(other.Z - z) < c.minSpacingZ) { spaced = false; break; }
+                if (!spaced) continue;
+                if (!rocks.IsClearInZ(z - c.radius - c.rockClearance, z + c.radius + c.rockClearance)) continue;
+
+                float amplitude = Range(c.amplitudeMin, Math.Min(c.amplitudeMax, halfWidth - c.radius));
+                float maxCenter = halfWidth - c.radius - amplitude;
+                float centerX = Range(-maxCenter, maxCenter);
+                if (!IsGentleRow(z, centerX - amplitude - c.radius, centerX + amplitude + c.radius, c.maxSlope)) continue;
+
+                float baseY = field.Height(centerX, z);
+                crawlers.Add(new CrawlerSpec(z, centerX, amplitude, Range(c.periodMin, c.periodMax),
+                    Range(0f, 2f * (float)Math.PI), c.radius, c.height, baseY));
+                placed++;
+            }
+        }
+
+        bool IsGentleRow(float z, float xMin, float xMax, float maxSlope)
+        {
+            for (float x = xMin; x <= xMax; x += 2f)
+            {
+                var g = field.Sample(x, z);
+                if (Math.Sqrt(g.DhDx * g.DhDx + g.DhDz * g.DhDz) > maxSlope) return false;
+            }
+            return true;
+        }
+
+        // ---------- drony ----------
+
+        void PlaceDrones(Section s, float multiplier, float progress, List<DroneSpec> drones)
+        {
+            if (multiplier <= 0f) return;
+            var d = e.drones;
+            float per100m = Lerp(d.per100mStart, d.per100mEnd, progress);
+            int target = (int)Math.Round(per100m * s.Length / 100f * multiplier);
+
+            var crests = new List<(float z, float x, bool single)>();
+            foreach (var dune in dunes)
+                if (dune.CrestZ > s.Start + d.radius && dune.CrestZ < s.End - d.radius)
+                    crests.Add((dune.CrestZ, dune.CenterX, dune.Kind == DuneKind.Single));
+
+            int placed = 0;
+            for (int attempt = 0; attempt < target * 30 && placed < target; attempt++)
+            {
+                float z, x;
+                float maxCenter = halfWidth - d.driftX - d.radius;
+                if (crests.Count > 0 && rng.NextDouble() < d.crestBias)
+                {
+                    var crest = crests[rng.Next(crests.Count)];
+                    // tuż za grzbietem — tam statek jest w powietrzu po wybiciu
+                    z = crest.z + Range(2f, 8f);
+                    x = crest.single ? Clamp(crest.x + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
+                }
+                else
+                {
+                    z = Range(s.Start, s.End);
+                    x = Range(-maxCenter, maxCenter);
+                }
+                if (z - d.radius < Math.Max(zStart, s.Start) || z + d.radius > Math.Min(zEnd, s.End)) continue;
+
+                bool spaced = true;
+                foreach (var other in drones)
+                {
+                    float dx = other.CenterX - x, dz = other.Z - z;
+                    if (dx * dx + dz * dz < d.minSpacing * d.minSpacing) { spaced = false; break; }
+                }
+                if (!spaced) continue;
+
+                // wysokość od najwyższego terenu pod całym zasięgiem dryfu → statek na ziemi nigdy nie trafi drona
+                float reach = d.driftX + d.radius + rockSettings.shipRadius;
+                float highest = HighestGround(x - reach, x + reach, z - d.radius - rockSettings.shipRadius, z + d.radius + rockSettings.shipRadius);
+                float altitude = highest + Range(d.altitudeMin, d.altitudeMax) + d.driftY + d.radius;
+
+                drones.Add(new DroneSpec(z, x, altitude, d.driftX, d.driftY, Range(d.periodMin, d.periodMax),
+                    Range(0f, 2f * (float)Math.PI), d.radius));
+                placed++;
+            }
+        }
+
+        float HighestGround(float xMin, float xMax, float zMin, float zMax)
+        {
+            float highest = float.MinValue;
+            for (float x = xMin; x <= xMax + 1e-3f; x += 0.5f)
+            for (float z = zMin; z <= zMax + 1e-3f; z += 0.5f)
+                highest = Math.Max(highest, field.Height(x, z));
+            return highest;
+        }
+
+        // ---------- pomocnicze ----------
+
+        /// <summary>Liczba całkowita o wartości oczekiwanej <paramref name="expected"/> (np. 1.5 → 1 lub 2).</summary>
+        int RandomCount(float expected)
+        {
+            if (expected <= 0f) return 0;
+            int whole = (int)Math.Floor(expected);
+            return whole + (rng.NextDouble() < expected - whole ? 1 : 0);
+        }
+
+        static float Lerp(float a, float b, float t) => a + (b - a) * t;
+        static float Clamp(float v, float min, float max) => Math.Min(Math.Max(v, min), max);
+        float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+    }
+}

@@ -2,67 +2,91 @@ using System;
 using System.Collections.Generic;
 using ToTheStars.Core.Obstacles;
 using ToTheStars.Runtime.Config;
+using ToTheStars.Runtime.Player;
 using ToTheStars.Runtime.Terrain;
 using UnityEngine;
 
 namespace ToTheStars.Runtime.Obstacles
 {
     /// <summary>
-    /// Cienka warstwa Unity nad <see cref="RockPlacer"/> / <see cref="ObstacleField"/>: po każdym wygenerowaniu terenu
-    /// rozmieszcza skały (dane) i pokazuje ich modele — prefaby wariantów skalowane do promienia i wysokości skały.
-    /// Z celem streamingu (gracz) istnieją tylko obiekty skał w oknie wokół niego, a obiekty są ponownie używane (pula).
-    /// Zderzenia korzystają z danych (<see cref="Field"/>), nie z obiektów — streaming ich nie zmienia.
+    /// Cienka warstwa Unity nad <see cref="ObstacleLayoutGenerator"/> / <see cref="ObstacleField"/>: po każdym wygenerowaniu
+    /// terenu układa przeszkody (sekcje tematyczne: skały, ściany, drony, crawlery) i pokazuje ich modele.
+    /// Z celem streamingu (gracz) istnieją tylko obiekty w oknie wokół niego, a obiekty są ponownie używane (pule).
+    /// Drony i crawlery poruszają się wg czasu symulacji gracza; zderzenia liczą się na danych (<see cref="Field"/>).
     /// </summary>
     public class ObstacleSpawner : MonoBehaviour
     {
         [SerializeField] TerrainGenerator terrain;
+        [SerializeField] PlayerController clockSource;
+
+        [Header("Modele")]
         [Tooltip("Prefaby wariantów skał (model o promieniu 1 i wysokości 1, spód na y = 0).")]
         [SerializeField] GameObject[] rockPrefabs = new GameObject[0];
+        [SerializeField] GameObject dronePrefab;
+        [SerializeField] GameObject crawlerPrefab;
+        [Tooltip("Cień drona na piasku (płaski krąg o promieniu 1).")]
+        [SerializeField] GameObject shadowPrefab;
         [SerializeField] Material fallbackMaterial;
 
         [Header("Streaming")]
-        [Tooltip("Gracz. Puste = wszystkie skały jako obiekty.")]
+        [Tooltip("Gracz. Puste = wszystkie przeszkody jako obiekty.")]
         [SerializeField] Transform streamTarget;
         [SerializeField] float viewDistanceAhead = 450f;
         [SerializeField] float keepBehind = 40f;
 
-        [NonSerialized] readonly ObstacleSettings fallbackSettings = new ObstacleSettings();
-        readonly Dictionary<int, GameObject> active = new Dictionary<int, GameObject>();
-        readonly Dictionary<int, Stack<GameObject>> pools = new Dictionary<int, Stack<GameObject>>();
-        readonly Dictionary<int, Mesh> fallbackMeshes = new Dictionary<int, Mesh>();
-        readonly List<int> toRelease = new List<int>();
-        readonly HashSet<int> wanted = new HashSet<int>();
-        TuningBinding tuning;
-        Transform rocksRoot, poolRoot;
-        string spawnedSnapshot;
-        IReadOnlyList<RockSpec> overrideRocks;
-        int[] byZ = new int[0];   // indeksy skał posortowane po z (do szybkiego wyboru okna)
-        float[] sortedZ = new float[0];
+        [NonSerialized] readonly ObstacleSettings fallbackRocks = new ObstacleSettings();
+        [NonSerialized] readonly EncounterSettings fallbackEncounters = new EncounterSettings();
 
+        TuningBinding tuning;
+        Transform rocksRoot, dronesRoot, crawlersRoot, poolRoot;
+        string spawnedSnapshot;
+        ObstacleLayout overrideLayout;
+        Streamed<RockSpec> rocks;
+        Streamed<DroneSpec> drones;
+        Streamed<CrawlerSpec> crawlers;
+        readonly Dictionary<string, Stack<GameObject>> pools = new Dictionary<string, Stack<GameObject>>();
+        readonly Dictionary<string, Mesh> fallbackMeshes = new Dictionary<string, Mesh>();
+        readonly Dictionary<int, GameObject> shadows = new Dictionary<int, GameObject>();
+        Material[] fallbackEnemyMaterials;
+
+        public ObstacleLayout Layout { get; private set; }
         public ObstacleField Field { get; private set; }
-        public ObstacleSettings Settings => tuning?.Current != null ? tuning.Current.Obstacles : fallbackSettings;
+        public ObstacleSettings Settings => tuning?.Current != null ? tuning.Current.Obstacles : fallbackRocks;
+        public EncounterSettings Encounters => tuning?.Current != null ? tuning.Current.Encounters : fallbackEncounters;
 
         /// <summary>Rodzic aktywnych (widocznych) obiektów skał.</summary>
         public Transform RocksRoot => rocksRoot;
-        public int SpawnedCount => active.Count;
-        /// <summary>Ile obiektów skał utworzono łącznie (z pulą rośnie tylko do rozmiaru okna).</summary>
+        public Transform DronesRoot => dronesRoot;
+        public Transform CrawlersRoot => crawlersRoot;
+        /// <summary>Liczba aktywnych obiektów przeszkód (skały + drony + crawlery).</summary>
+        public int SpawnedCount => (rocks?.ActiveCount ?? 0) + (drones?.ActiveCount ?? 0) + (crawlers?.ActiveCount ?? 0);
+        /// <summary>Ile obiektów przeszkód utworzono łącznie (z pulą rośnie tylko do rozmiaru okna).</summary>
         public int CreatedObjectCount { get; private set; }
         public float ViewDistanceAhead => viewDistanceAhead;
         public float KeepBehind => keepBehind;
+        public float CurrentTime => clockSource != null ? clockSource.VisualTime : Time.timeSinceLevelLoad;
 
         public event Action<ObstacleSpawner> Spawned;
 
         void Awake()
         {
             tuning = new TuningBinding(OnTuningChanged);
-            rocksRoot = new GameObject("Rocks").transform;
-            rocksRoot.SetParent(transform, false);
-            poolRoot = new GameObject("RockPool").transform;
-            poolRoot.SetParent(transform, false);
+            rocksRoot = Child("Rocks");
+            dronesRoot = Child("Drones");
+            crawlersRoot = Child("Crawlers");
+            poolRoot = Child("Pool");
+        }
+
+        Transform Child(string name)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(transform, false);
+            return t;
         }
 
         void Start()
         {
+            if (clockSource == null) clockSource = FindFirstObjectByType<PlayerController>();
             if (terrain == null) terrain = FindFirstObjectByType<TerrainGenerator>();
             if (terrain != null && Field == null) Initialize(terrain);
         }
@@ -81,16 +105,27 @@ namespace ToTheStars.Runtime.Obstacles
             if (Field != null) UpdateVisible();
         }
 
-        /// <summary>Podmienia losowe rozmieszczenie na podane skały (testy, scenariusze).</summary>
-        public void UseRocks(IReadOnlyList<RockSpec> rocks)
+        public void SetClock(PlayerController player) => clockSource = player;
+
+        /// <summary>Tylko podane skały (testy, scenariusze).</summary>
+        public void UseRocks(IReadOnlyList<RockSpec> rockList) =>
+            UseLayout(rockList, new DroneSpec[0], new CrawlerSpec[0]);
+
+        /// <summary>Podany układ zamiast losowego (testy, scenariusze).</summary>
+        public void UseLayout(IReadOnlyList<RockSpec> rockList, IReadOnlyList<DroneSpec> droneList, IReadOnlyList<CrawlerSpec> crawlerList)
         {
-            overrideRocks = rocks;
+            overrideLayout = new ObstacleLayout
+            {
+                Sections = new Section[0], Rocks = rockList, Walls = new WallSpec[0], Drones = droneList, Crawlers = crawlerList
+            };
             Spawn();
         }
 
         void Update()
         {
-            if (Field != null && streamTarget != null) UpdateVisible();
+            if (Field == null) return;
+            if (streamTarget != null) UpdateVisible();
+            AnimateMovers(CurrentTime);
         }
 
         void OnDestroy()
@@ -98,141 +133,271 @@ namespace ToTheStars.Runtime.Obstacles
             tuning?.Dispose();
             if (terrain != null) terrain.Generated -= OnTerrainGenerated;
             foreach (var m in fallbackMeshes.Values) if (m != null) Destroy(m);
+            if (fallbackEnemyMaterials != null) foreach (var m in fallbackEnemyMaterials) if (m != null) Destroy(m);
         }
 
         void OnTerrainGenerated(TerrainGenerator _)
         {
-            overrideRocks = null;
+            overrideLayout = null;
             Spawn();
         }
 
         void OnTuningChanged()
         {
-            if (terrain != null && terrain.Field != null && JsonUtility.ToJson(Settings) != spawnedSnapshot) Spawn();
+            if (terrain == null || terrain.Field == null) return;
+            string snapshot = JsonUtility.ToJson(Settings) + JsonUtility.ToJson(Encounters);
+            if (snapshot != spawnedSnapshot) Spawn();
         }
 
         void Spawn()
         {
             var settings = Settings;
             var field = terrain.Field;
-            var rocks = overrideRocks ?? new RockPlacer(settings, field, settings.startClearance,
-                terrain.FieldSettings.DuneZoneEnd, field.Seed).Generate();
+            Layout = overrideLayout ?? new ObstacleLayoutGenerator(settings, Encounters, field,
+                settings.startClearance, terrain.FieldSettings.DuneZoneEnd, field.Seed).Generate();
+            Field = Layout.ToField();
+            spawnedSnapshot = JsonUtility.ToJson(settings) + JsonUtility.ToJson(Encounters);
 
-            Field = new ObstacleField(rocks);
-            spawnedSnapshot = JsonUtility.ToJson(settings);
-            BuildZIndex();
+            rocks?.ReleaseAll();
+            drones?.ReleaseAll();
+            crawlers?.ReleaseAll();
+            foreach (var s in shadows.Values) ReleaseObject("shadow", s);
+            shadows.Clear();
 
-            ReleaseAll();
+            rocks = new Streamed<RockSpec>(this, Layout.Rocks, r => r.Z, AcquireRock, (i, go) => ReleaseObject(RockKey(go), go));
+            drones = new Streamed<DroneSpec>(this, Layout.Drones, d => d.Z, AcquireDrone, ReleaseDrone);
+            crawlers = new Streamed<CrawlerSpec>(this, Layout.Crawlers, c => c.Z, AcquireCrawler, (i, go) => ReleaseObject("crawler", go));
+
             UpdateVisible();
+            AnimateMovers(CurrentTime);
             Spawned?.Invoke(this);
         }
 
-        void BuildZIndex()
-        {
-            int n = Field.Count;
-            byZ = new int[n];
-            for (int i = 0; i < n; i++) byZ[i] = i;
-            Array.Sort(byZ, (a, b) => Field[a].Z.CompareTo(Field[b].Z));
-            sortedZ = new float[n];
-            for (int i = 0; i < n; i++) sortedZ[i] = Field[byZ[i]].Z;
-        }
-
-        /// <summary>Pokazuje skały w oknie wokół celu (lub wszystkie bez celu), resztę oddaje do puli.</summary>
         void UpdateVisible()
         {
-            wanted.Clear();
-            if (streamTarget == null)
-            {
-                for (int i = 0; i < Field.Count; i++) wanted.Add(i);
-            }
-            else
-            {
-                float z = streamTarget.position.z;
-                int from = LowerBound(z - keepBehind);
-                for (int k = from; k < sortedZ.Length && sortedZ[k] <= z + viewDistanceAhead; k++) wanted.Add(byZ[k]);
-            }
-
-            toRelease.Clear();
-            foreach (var index in active.Keys) if (!wanted.Contains(index)) toRelease.Add(index);
-            foreach (var index in toRelease) Release(index);
-
-            foreach (int index in wanted)
-                if (!active.ContainsKey(index)) active[index] = Acquire(index, Field[index]);
+            bool all = streamTarget == null;
+            float z = all ? 0f : streamTarget.position.z;
+            rocks.Update(all, z - keepBehind, z + viewDistanceAhead);
+            drones.Update(all, z - keepBehind, z + viewDistanceAhead);
+            crawlers.Update(all, z - keepBehind, z + viewDistanceAhead);
         }
 
-        int LowerBound(float z)
+        // ---------- ruch dronów i crawlerów ----------
+
+        void AnimateMovers(float time)
         {
-            int lo = 0, hi = sortedZ.Length;
-            while (lo < hi)
+            foreach (var (index, go) in drones.Active)
             {
-                int mid = (lo + hi) >> 1;
-                if (sortedZ[mid] < z) lo = mid + 1; else hi = mid;
+                var d = Layout.Drones[index];
+                float x = d.XAt(time);
+                go.transform.position = new Vector3(x, d.YAt(time), d.Z);
+                go.transform.rotation = Quaternion.Euler(0f, time * 90f, 0f); // powolny obrót — „żywy” dron
+                if (shadows.TryGetValue(index, out var shadow))
+                {
+                    float ground = terrain.Surface.Height(x, d.Z);
+                    shadow.transform.position = new Vector3(x, ground + 0.06f, d.Z);
+                    float size = d.Radius * Encounters.drones.visualScale * 1.1f; // ostrzeżenie widoczne z daleka
+                    shadow.transform.localScale = new Vector3(size, 1f, size);
+                }
             }
-            return lo;
+
+            foreach (var (index, go) in crawlers.Active)
+            {
+                var c = Layout.Crawlers[index];
+                float x = c.XAt(time);
+                float velocity = c.XAt(time + 0.02f) - x;
+                go.transform.position = new Vector3(x, c.BaseY, c.Z);
+                go.transform.rotation = Quaternion.Euler(0f, velocity >= 0f ? 90f : -90f, 0f);
+            }
         }
 
-        GameObject Acquire(int index, RockSpec rock)
-        {
-            int variant = VariantKey(rock.Variant);
-            GameObject go = pools.TryGetValue(variant, out var pool) && pool.Count > 0 ? pool.Pop() : CreateObject(variant);
+        // ---------- tworzenie / pula ----------
 
-            go.transform.SetParent(rocksRoot, false);
+        GameObject AcquireRock(int index, RockSpec rock)
+        {
+            int variant = rockPrefabs != null && rockPrefabs.Length > 0 ? rock.Variant % rockPrefabs.Length : rock.Variant;
+            var go = Take($"rock{variant}", () => CreateRock(variant), rocksRoot);
             go.name = $"Rock_{index}";
             go.transform.SetPositionAndRotation(new Vector3(rock.X, rock.BaseY, rock.Z), Quaternion.Euler(0f, rock.Yaw, 0f));
-            go.transform.localScale = new Vector3(rock.Radius, rock.Height, rock.Radius);
+            // model nieregularny jest mniejszy niż elipsa zderzenia — powiększamy go, żeby nie było „niewidzialnych” krawędzi
+            float visual = Settings.rockVisualScale;
+            go.transform.localScale = new Vector3(rock.Radius * rock.VisualScaleX * visual, rock.Height * Mathf.Min(visual, 1.2f),
+                rock.RadiusZ * visual);
+            return go;
+        }
+
+        GameObject AcquireDrone(int index, DroneSpec drone)
+        {
+            var go = Take("drone", () => CreateEnemy(dronePrefab, "Drone", () => EnemyMeshBuilder.Drone(1f)), dronesRoot);
+            go.name = $"Drone_{index}";
+            go.transform.localScale = Vector3.one * drone.Radius * Encounters.drones.visualScale;
+            shadows[index] = Take("shadow", CreateShadow, dronesRoot);
+            shadows[index].name = $"DroneShadow_{index}";
+            return go;
+        }
+
+        void ReleaseDrone(int index, GameObject go)
+        {
+            ReleaseObject("drone", go);
+            if (shadows.TryGetValue(index, out var shadow))
+            {
+                ReleaseObject("shadow", shadow);
+                shadows.Remove(index);
+            }
+        }
+
+        GameObject AcquireCrawler(int index, CrawlerSpec crawler)
+        {
+            var go = Take("crawler", () => CreateEnemy(crawlerPrefab, "Crawler",
+                () => EnemyMeshBuilder.Crawler(1f, crawler.Height / crawler.Radius)), crawlersRoot);
+            go.name = $"Crawler_{index}";
+            go.transform.localScale = Vector3.one * crawler.Radius * Encounters.crawlers.visualScale;
+            return go;
+        }
+
+        GameObject Take(string key, Func<GameObject> create, Transform parent)
+        {
+            GameObject go;
+            if (pools.TryGetValue(key, out var pool) && pool.Count > 0) go = pool.Pop();
+            else
+            {
+                go = create();
+                go.AddComponent<PoolKey>().Key = key;
+                CreatedObjectCount++;
+            }
+            go.transform.SetParent(parent, false);
             go.SetActive(true);
             return go;
         }
 
-        void Release(int index)
+        void ReleaseObject(string key, GameObject go)
         {
-            var go = active[index];
-            active.Remove(index);
             if (go == null) return;
             go.SetActive(false);
             go.transform.SetParent(poolRoot, false);
-            int variant = VariantKey(ParseVariant(go));
-            if (!pools.TryGetValue(variant, out var pool)) pools[variant] = pool = new Stack<GameObject>();
+            if (!pools.TryGetValue(key, out var pool)) pools[key] = pool = new Stack<GameObject>();
             pool.Push(go);
         }
 
-        void ReleaseAll()
-        {
-            toRelease.Clear();
-            toRelease.AddRange(active.Keys);
-            foreach (var index in toRelease) Release(index);
-        }
+        static string RockKey(GameObject go) => go.TryGetComponent(out PoolKey k) ? k.Key : "rock0";
 
-        GameObject CreateObject(int variant)
+        GameObject CreateRock(int variant)
         {
-            CreatedObjectCount++;
-            var prefab = HasPrefabs ? rockPrefabs[variant] : null;
-            GameObject go;
-            if (prefab != null)
-            {
-                go = Instantiate(prefab, rocksRoot);
-            }
-            else
-            {
-                go = new GameObject();
-                go.AddComponent<MeshFilter>().sharedMesh = FallbackMesh(variant);
-                var renderer = go.AddComponent<MeshRenderer>();
-                if (fallbackMaterial != null) renderer.sharedMaterial = fallbackMaterial;
-            }
-            go.AddComponent<RockVariantTag>().Variant = variant;
+            var prefab = rockPrefabs != null && rockPrefabs.Length > 0 ? rockPrefabs[variant] : null;
+            if (prefab != null) return Instantiate(prefab);
+            var go = new GameObject();
+            go.AddComponent<MeshFilter>().sharedMesh = FallbackMesh($"rock{variant}",
+                () => MeshDataConverter.ToMesh(RockMeshBuilder.Build(variant), $"Rock_{variant}"));
+            var renderer = go.AddComponent<MeshRenderer>();
+            if (fallbackMaterial != null) renderer.sharedMaterial = fallbackMaterial;
             return go;
         }
 
-        Mesh FallbackMesh(int variant)
+        GameObject CreateEnemy(GameObject prefab, string name, Func<Core.Terrain.MeshData[]> build)
         {
-            if (fallbackMeshes.TryGetValue(variant, out var mesh)) return mesh;
-            mesh = MeshDataConverter.ToMesh(RockMeshBuilder.Build(variant), $"Rock_{variant}");
-            fallbackMeshes[variant] = mesh;
+            if (prefab != null) return Instantiate(prefab);
+            var go = new GameObject(name);
+            go.AddComponent<MeshFilter>().sharedMesh = FallbackMesh(name, () => MeshDataConverter.ToMesh(build(), name));
+            go.AddComponent<MeshRenderer>().sharedMaterials = FallbackEnemyMaterials();
+            go.AddComponent<BlinkingLight>();
+            return go;
+        }
+
+        GameObject CreateShadow()
+        {
+            if (shadowPrefab != null) return Instantiate(shadowPrefab);
+            var go = new GameObject("DroneShadow");
+            go.AddComponent<MeshFilter>().sharedMesh = FallbackMesh("shadow",
+                () => MeshDataConverter.ToMesh(EnemyMeshBuilder.ShadowDisc(1f, 16), "DroneShadow"));
+            go.AddComponent<MeshRenderer>();
+            return go;
+        }
+
+        Mesh FallbackMesh(string key, Func<Mesh> create)
+        {
+            if (!fallbackMeshes.TryGetValue(key, out var mesh)) fallbackMeshes[key] = mesh = create();
             return mesh;
         }
 
-        bool HasPrefabs => rockPrefabs != null && rockPrefabs.Length > 0;
-        int VariantKey(int variant) => HasPrefabs ? variant % rockPrefabs.Length : variant;
-        static int ParseVariant(GameObject go) => go.TryGetComponent(out RockVariantTag tag) ? tag.Variant : 0;
+        Material[] FallbackEnemyMaterials()
+        {
+            if (fallbackEnemyMaterials != null) return fallbackEnemyMaterials;
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            fallbackEnemyMaterials = new[]
+            {
+                new Material(shader) { color = new Color(0.2f, 0.22f, 0.25f) },
+                new Material(shader) { color = new Color(1f, 0.75f, 0.1f) },
+                new Material(shader) { color = new Color(1f, 0.15f, 0.05f) }
+            };
+            fallbackEnemyMaterials[2].EnableKeyword("_EMISSION");
+            return fallbackEnemyMaterials;
+        }
+
+        /// <summary>Zbiór przeszkód jednego typu z oknem streamingu po z (indeksy posortowane, wyszukiwanie binarne).</summary>
+        sealed class Streamed<T>
+        {
+            readonly IReadOnlyList<T> items;
+            readonly Func<int, T, GameObject> acquire;
+            readonly Action<int, GameObject> release;
+            readonly int[] byZ;
+            readonly float[] sortedZ;
+            readonly Dictionary<int, GameObject> active = new Dictionary<int, GameObject>();
+            readonly HashSet<int> wanted = new HashSet<int>();
+            readonly List<int> toRelease = new List<int>();
+
+            public int ActiveCount => active.Count;
+            public IEnumerable<(int, GameObject)> Active
+            {
+                get { foreach (var pair in active) yield return (pair.Key, pair.Value); }
+            }
+
+            public Streamed(ObstacleSpawner owner, IReadOnlyList<T> items, Func<T, float> z,
+                Func<int, T, GameObject> acquire, Action<int, GameObject> release)
+            {
+                this.items = items;
+                this.acquire = acquire;
+                this.release = release;
+                byZ = new int[items.Count];
+                for (int i = 0; i < byZ.Length; i++) byZ[i] = i;
+                Array.Sort(byZ, (a, b) => z(items[a]).CompareTo(z(items[b])));
+                sortedZ = new float[byZ.Length];
+                for (int i = 0; i < byZ.Length; i++) sortedZ[i] = z(items[byZ[i]]);
+            }
+
+            public void Update(bool all, float zMin, float zMax)
+            {
+                wanted.Clear();
+                if (all) for (int i = 0; i < items.Count; i++) wanted.Add(i);
+                else
+                    for (int k = LowerBound(zMin); k < sortedZ.Length && sortedZ[k] <= zMax; k++) wanted.Add(byZ[k]);
+
+                toRelease.Clear();
+                foreach (var index in active.Keys) if (!wanted.Contains(index)) toRelease.Add(index);
+                foreach (var index in toRelease)
+                {
+                    release(index, active[index]);
+                    active.Remove(index);
+                }
+                foreach (int index in wanted)
+                    if (!active.ContainsKey(index)) active[index] = acquire(index, items[index]);
+            }
+
+            public void ReleaseAll()
+            {
+                foreach (var pair in active) release(pair.Key, pair.Value);
+                active.Clear();
+            }
+
+            int LowerBound(float z)
+            {
+                int lo = 0, hi = sortedZ.Length;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi) >> 1;
+                    if (sortedZ[mid] < z) lo = mid + 1; else hi = mid;
+                }
+                return lo;
+            }
+        }
     }
 }

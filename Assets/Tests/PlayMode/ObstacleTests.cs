@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using ToTheStars.Core.Obstacles;
 using ToTheStars.Core.Player;
@@ -150,6 +151,89 @@ namespace ToTheStars.Tests.PlayMode
             {
                 Object.Destroy(target);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Spawner_CreatesDronesAndCrawlers_FromSections()
+        {
+            yield return null;
+
+            Assert.Greater(spawner.Layout.Drones.Count, 0);
+            Assert.Greater(spawner.Layout.Crawlers.Count, 0);
+            Assert.AreEqual(spawner.Layout.Drones.Count, spawner.DronesRoot.GetComponentsInChildren<MeshFilter>()
+                .Count(f => f.name.StartsWith("Drone_")));
+            Assert.AreEqual(spawner.Layout.Crawlers.Count, spawner.CrawlersRoot.childCount);
+        }
+
+        [UnityTest]
+        public IEnumerator Models_AreBiggerThanTheirColliders()
+        {
+            float ground = terrain.Field.Height(0f, 100f);
+            var rock = new RockSpec(-20f, 100f, terrain.Field.Height(-20f, 100f), 4f, 3f, 0, 0f, 2f);
+            var drone = new DroneSpec(100f, 0f, ground + 8f, 0f, 0f, 3f, 0f, 1.6f);
+            var crawler = new CrawlerSpec(100f, 20f, 0f, 3f, 0f, 2f, 1.8f, terrain.Field.Height(20f, 100f));
+            spawner.UseLayout(new[] { rock }, new[] { drone }, new[] { crawler });
+            yield return null;
+
+            var rockRenderer = spawner.RocksRoot.GetChild(0).GetComponent<MeshRenderer>();
+            var droneRenderer = spawner.DronesRoot.Cast<Transform>().First(t => t.name.StartsWith("Drone_")).GetComponent<MeshRenderer>();
+            var crawlerRenderer = spawner.CrawlersRoot.GetChild(0).GetComponent<MeshRenderer>();
+
+            Assert.Greater(rockRenderer.bounds.extents.x, rock.Radius, "rock model wider than its collider");
+            Assert.Greater(droneRenderer.bounds.extents.x, drone.Radius * 1.1f, "drone model bigger than its collider");
+            Assert.Greater(crawlerRenderer.bounds.extents.x, crawler.Radius * 1.1f, "crawler model bigger than its collider");
+            Assert.Greater(crawlerRenderer.bounds.max.y - crawler.BaseY, crawler.Height, "crawler model taller than its collider");
+        }
+
+        [UnityTest]
+        public IEnumerator Crawler_ModelMoves_LeftRight()
+        {
+            var crawler = new CrawlerSpec(60f, 0f, 10f, 2f, 0f, 1.6f, 1.5f, terrain.Field.Height(0f, 60f));
+            spawner.UseLayout(new RockSpec[0], new DroneSpec[0], new[] { crawler });
+            var go = spawner.CrawlersRoot.GetChild(0);
+
+            float minX = float.MaxValue, maxX = float.MinValue;
+            float start = Time.time;
+            while (Time.time - start < 2.2f) // ponad jeden okres patrolu (2 s), niezależnie od FPS
+            {
+                yield return null;
+                minX = Mathf.Min(minX, go.position.x);
+                maxX = Mathf.Max(maxX, go.position.x);
+            }
+
+            Assert.Greater(maxX - minX, 8f, "crawler patrols across the track");
+        }
+
+        [UnityTest]
+        public IEnumerator DroneShadow_LiesOnTerrain_UnderTheDrone()
+        {
+            float ground = terrain.Field.Height(0f, 80f);
+            var drone = new DroneSpec(80f, 0f, ground + 5f, 3f, 0.4f, 3f, 0f, 0.9f);
+            spawner.UseLayout(new RockSpec[0], new[] { drone }, new CrawlerSpec[0]);
+
+            for (int i = 0; i < 20; i++)
+            {
+                yield return null;
+                var droneGo = spawner.DronesRoot.Cast<Transform>().First(t => t.name.StartsWith("Drone_"));
+                var shadow = spawner.DronesRoot.Cast<Transform>().First(t => t.name.StartsWith("DroneShadow_"));
+                Assert.AreEqual(droneGo.position.x, shadow.position.x, 1e-3f, "shadow follows the drone");
+                Assert.AreEqual(terrain.Surface.Height(shadow.position.x, shadow.position.z), shadow.position.y, 0.1f, "shadow on the sand");
+                Assert.Greater(droneGo.position.y, shadow.position.y + 3f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Player_FlyingIntoDrone_Crashes()
+        {
+            // dron na wysokości statku jadącego po ziemi tylko w teście — sprawdzamy wykrywanie trafienia w przeszkodę latającą
+            float ground = terrain.Field.Height(0f, 30f);
+            var drone = new DroneSpec(30f, 0f, ground + 0.9f, 0f, 0f, 3f, 0f, 1f);
+            spawner.UseLayout(new RockSpec[0], new[] { drone }, new CrawlerSpec[0]);
+            var player = CreatePlayer();
+
+            for (int i = 0; i < 300 && !player.IsCrashed; i++) yield return new WaitForFixedUpdate();
+
+            Assert.IsTrue(player.IsCrashed);
         }
 
         [UnityTest]

@@ -40,8 +40,10 @@ namespace ToTheStars.Core.Obstacles
                 }
             }
 
-            // płaski spód i normalizacja do jednostkowego rozmiaru
-            float minY = float.MaxValue, maxY = float.MinValue, maxR = 0f;
+            // płaski spód i normalizacja: osobno w x i z, żeby model sięgał dokładnie ±1 w obu osiach —
+            // wtedy skala modelu odpowiada półosiom elipsy zderzenia (model nie jest węższy niż strefa zderzenia)
+            float minY = float.MaxValue, maxY = float.MinValue;
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
             for (int i = 0; i < points.Count; i++) minY = Math.Min(minY, points[i].y);
             // poziom gruntu: część dolnej połowy kuli pod piaskiem (minY < 0)
             float ground = minY * (1f - SinkBelowGround);
@@ -51,10 +53,14 @@ namespace ToTheStars.Core.Obstacles
                 p.y = Math.Max(p.y, ground) - ground;
                 points[i] = p;
                 maxY = Math.Max(maxY, p.y);
-                maxR = Math.Max(maxR, Mathf.Sqrt(p.x * p.x + p.z * p.z));
+                minX = Math.Min(minX, p.x); maxX = Math.Max(maxX, p.x);
+                minZ = Math.Min(minZ, p.z); maxZ = Math.Max(maxZ, p.z);
             }
+            // wyśrodkowanie i rozciągnięcie do [-1, 1] w obu osiach (ścięcia mogły zrobić bryłę asymetryczną)
+            float cx = 0.5f * (minX + maxX), hx = 0.5f * (maxX - minX);
+            float cz = 0.5f * (minZ + maxZ), hz = 0.5f * (maxZ - minZ);
             for (int i = 0; i < points.Count; i++)
-                points[i] = new Vector3(points[i].x / maxR, points[i].y / maxY, points[i].z / maxR);
+                points[i] = new Vector3((points[i].x - cx) / hx, points[i].y / maxY, (points[i].z - cz) / hz);
 
             return FlatShaded(points, faces);
         }

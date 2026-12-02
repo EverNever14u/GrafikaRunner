@@ -43,8 +43,14 @@ namespace ToTheStars.Runtime.Player
         public bool IsReady => model != null;
         public bool IsCrashed { get; private set; }
 
-        /// <summary>Uderzenie w skałę (koniec przejazdu).</summary>
-        public event Action<RockSpec> Crashed;
+        /// <summary>Czas symulacji od startu przejazdu [s] — wspólny zegar przeszkód ruchomych.</summary>
+        public float SimulationTime { get; private set; }
+
+        /// <summary>Czas symulacji interpolowany do bieżącej klatki (płynny ruch modeli przeszkód).</summary>
+        public float VisualTime => IsCrashed ? SimulationTime : SimulationTime + Mathf.Clamp(Time.time - Time.fixedTime, 0f, Time.fixedDeltaTime);
+
+        /// <summary>Uderzenie w przeszkodę (koniec przejazdu).</summary>
+        public event Action<IObstacle> Crashed;
 
         MotionSettings Motion => tuning?.Current != null ? tuning.Current.Motion : fallbackMotion;
         ObstacleSettings Obstacles => tuning?.Current != null ? tuning.Current.Obstacles : fallbackObstacles;
@@ -71,6 +77,7 @@ namespace ToTheStars.Runtime.Player
             RebuildModel();
             state = previous = model.CreateStartState(startZ);
             IsCrashed = false;
+            SimulationTime = 0f;
             ApplyTransform(1f, snapRotation: true);
         }
 
@@ -116,6 +123,7 @@ namespace ToTheStars.Runtime.Player
             if (IsCrashed) return; // rozbity statek stoi
 
             state = model.Step(state, input.Read(), Time.fixedDeltaTime);
+            SimulationTime += Time.fixedDeltaTime;
             CheckObstacles();
         }
 
@@ -125,11 +133,13 @@ namespace ToTheStars.Runtime.Player
             if (field == null) return;
 
             var o = Obstacles;
-            int hit = field.FirstHit(previous.X, previous.Z, state.X, state.Z, state.Y + o.shipClearance, o.shipRadius);
+            var sweep = new ShipSweep(previous.X, previous.Z, state.X, state.Z,
+                state.Y + o.shipClearance, o.shipHeight, o.shipRadius, SimulationTime);
+            int hit = field.FirstHit(sweep);
             if (hit < 0) return;
 
             IsCrashed = true;
-            state = previous; // zatrzymujemy statek przed skałą
+            state = previous; // zatrzymujemy statek przed przeszkodą
             Crashed?.Invoke(field[hit]);
         }
 

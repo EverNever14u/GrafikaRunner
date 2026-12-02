@@ -31,7 +31,7 @@ namespace ToTheStars.Runtime.Game
             if (player != null) player.Crashed -= OnCrashed;
         }
 
-        void OnCrashed(RockSpec rock)
+        void OnCrashed(IObstacle obstacle)
         {
             PlayerPrefs.SetInt(ScoreKey, Mathf.RoundToInt(player.State.Z));
             PlayerPrefs.Save();

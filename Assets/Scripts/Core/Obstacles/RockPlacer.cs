@@ -4,25 +4,45 @@ using ToTheStars.Core.Terrain;
 
 namespace ToTheStars.Core.Obstacles
 {
+    /// <summary>Ściana skalna: rząd skał w poprzek toru z jedną przerwą.</summary>
+    public readonly struct WallSpec
+    {
+        public readonly float Z;
+        public readonly float GapCenter;
+        public readonly float GapWidth;
+
+        public WallSpec(float z, float gapCenter, float gapWidth)
+        {
+            Z = z; GapCenter = gapCenter; GapWidth = gapWidth;
+        }
+    }
+
     /// <summary>
-    /// Rozmieszcza skały z seeda: gęstość na powierzchnię (szerszy tor = więcej skał), rosnąca z postępem trasy
-    /// (im dalej, tym więcej skał — rampa liczona względnie, więc działa dla każdej długości), rytm odcinków,
-    /// brak skał na starcie i za <c>zEnd</c> (góra), tylko na łagodnym terenie, bez nakładania się,
-    /// a obok skał zawsze zostaje przejazd ≥ <see cref="ObstacleSettings.minPassGap"/>.
+    /// Rozmieszcza skały z seeda: gęstość na powierzchnię (szerszy tor = więcej skał), rosnąca z postępem trasy,
+    /// rytm odcinków, tylko na łagodnym terenie, bez nakładania się, a obok skał zawsze zostaje przejazd
+    /// ≥ <see cref="ObstacleSettings.minPassGap"/>. Umie też postawić ścianę skalną z przerwą (<see cref="TryPlaceWall"/>).
     /// </summary>
     public class RockPlacer
     {
         const double SquareMetersPerDensityUnit = 10000.0;
         const float BucketSize = 10f;
+        const float RhythmLength = 150f;
+        /// <summary>Fragmenty ściany są wizualnie szersze, żeby nachodziły na siebie (ściana wygląda na litą).</summary>
+        public const float WallVisualOverlap = 1f;
 
         readonly ObstacleSettings s;
         readonly ITerrainField field;
         readonly float zStart, zEnd, halfWidth;
         readonly Random rng;
         readonly List<RockSpec> rocks = new List<RockSpec>();
+        readonly List<WallSpec> walls = new List<WallSpec>();
+        readonly List<(float min, float max)> reserved = new List<(float, float)>();
         // indeks przestrzenny po z — sprawdzamy tylko skały w pobliżu kandydata (długie i szerokie tory)
         readonly Dictionary<int, List<RockSpec>> buckets = new Dictionary<int, List<RockSpec>>();
         readonly List<RockSpec> nearby = new List<RockSpec>();
+
+        public IReadOnlyList<RockSpec> Rocks => rocks;
+        public IReadOnlyList<WallSpec> Walls => walls;
 
         public RockPlacer(ObstacleSettings settings, ITerrainField field, float zStart, float zEnd, int seed)
         {
@@ -35,52 +55,137 @@ namespace ToTheStars.Core.Obstacles
             rng = new Random(unchecked(seed * 486187739 + 0x0b5a1));
         }
 
+        /// <summary>Skały na całej strefie (bez sekcji tematycznych) — posortowane po z.</summary>
         public IReadOnlyList<RockSpec> Generate()
         {
-            rocks.Clear();
-            buckets.Clear();
-            if (zEnd <= zStart) return rocks.ToArray();
+            PlaceRocks(zStart, zEnd, 1f);
+            return Sorted();
+        }
 
-            for (float sectionStart = zStart; sectionStart < zEnd; sectionStart += s.sectionLength)
+        public RockSpec[] Sorted()
+        {
+            var result = rocks.ToArray();
+            Array.Sort(result, (a, b) => a.Z.CompareTo(b.Z));
+            return result;
+        }
+
+        /// <summary>Rozmieszcza skały w zakresie z; gęstość = rampa wg postępu × <paramref name="multiplier"/> × rytm.</summary>
+        public void PlaceRocks(float zMin, float zMax, float multiplier)
+        {
+            if (multiplier <= 0f) return;
+            zMin = Math.Max(zMin, zStart);
+            zMax = Math.Min(zMax, zEnd);
+            for (float a = zMin; a < zMax; a += RhythmLength)
             {
-                float sectionEnd = Math.Min(sectionStart + s.sectionLength, zEnd);
-                double area = (sectionEnd - sectionStart) * 2.0 * halfWidth / SquareMetersPerDensityUnit;
+                float b = Math.Min(a + RhythmLength, zMax);
+                double area = (b - a) * 2.0 * halfWidth / SquareMetersPerDensityUnit;
                 float rhythm = Range(s.sectionDensityMin, s.sectionDensityMax);
-                float progress = (0.5f * (sectionStart + sectionEnd) - zStart) / (zEnd - zStart);
-                int target = (int)Math.Round(s.DensityAt(progress) * area * rhythm);
+                float density = s.DensityAt(Progress(0.5f * (a + b)));
+                int target = (int)Math.Round(density * multiplier * area * rhythm);
 
                 int placed = 0;
                 for (int i = 0; i < target * s.attemptsPerRock && placed < target; i++)
-                    if (TryPlace(sectionStart, sectionEnd)) placed++;
+                    if (TryPlace(a, b)) placed++;
             }
+        }
 
-            rocks.Sort((a, b) => a.Z.CompareTo(b.Z));
-            return rocks.ToArray();
+        public float Progress(float z) => zEnd > zStart ? Math.Min(Math.Max((z - zStart) / (zEnd - zStart), 0f), 1f) : 0f;
+
+        /// <summary>Czy w zakresie z nie ma żadnej skały ani pasa zarezerwowanego przez ścianę.</summary>
+        public bool IsClearInZ(float zMin, float zMax)
+        {
+            foreach (var (min, max) in reserved) if (zMin < max && min < zMax) return false;
+            CollectNearby(0.5f * (zMin + zMax), 0.5f * (zMax - zMin) + s.radiusMax);
+            foreach (var r in nearby) if (r.MinZ < zMax && zMin < r.MaxZ) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Próbuje postawić ścianę skalną w zakresie z: rząd stykających się skał w poprzek toru z jedną przerwą.
+        /// Ściana stoi tylko na łagodnym terenie i rezerwuje pas wokół siebie (bez innych przeszkód).
+        /// </summary>
+        public bool TryPlaceWall(float zMin, float zMax, WallSettings w, IReadOnlyList<(float min, float max)> blindZones = null,
+            int attempts = 20)
+        {
+            float lo = Math.Max(zMin, zStart + w.clearance), hi = Math.Min(zMax, zEnd - w.clearance);
+            if (lo > hi) return false;
+            for (int attempt = 0; attempt < attempts; attempt++)
+            {
+                float z = Range(lo, hi);
+                if (InBlindZone(z, blindZones)) continue;
+                if (!IsClearInZ(z - w.clearance, z + w.clearance) || !IsGentleBand(z, w.maxSlope)) continue;
+
+                float gap = Math.Max(w.gapWidth, s.minPassGap);
+                float gapCenter = Range(-halfWidth + gap * 0.5f, halfWidth - gap * 0.5f);
+                AddWallSegment(-halfWidth, gapCenter - gap * 0.5f, z, w);
+                AddWallSegment(gapCenter + gap * 0.5f, halfWidth, z, w);
+
+                walls.Add(new WallSpec(z, gapCenter, gap));
+                reserved.Add((z - w.clearance, z + w.clearance));
+                return true;
+            }
+            return false;
+        }
+
+        static bool InBlindZone(float z, IReadOnlyList<(float min, float max)> zones)
+        {
+            if (zones == null) return false;
+            foreach (var (min, max) in zones) if (z > min && z < max) return true;
+            return false;
+        }
+
+        void AddWallSegment(float a, float b, float z, WallSettings w)
+        {
+            float length = b - a;
+            if (length < 0.5f) return; // przerwa przy samej krawędzi toru
+            float averageWidth = w.pieceRadiusMin + w.pieceRadiusMax;
+            int pieces = Math.Max(1, (int)Math.Round(length / averageWidth));
+            float pieceHalfWidth = length / pieces * 0.5f;
+            for (int i = 0; i < pieces; i++)
+            {
+                float x = a + pieceHalfWidth * (2 * i + 1);
+                var ground = field.Sample(x, z);
+                Add(new RockSpec(x, z, ground.Height, pieceHalfWidth, Range(w.heightMin, w.heightMax),
+                    rng.Next(s.variantCount), rng.Next(2) * 180f, Range(w.radiusZMin, w.radiusZMax), WallVisualOverlap));
+            }
+        }
+
+        bool IsGentleBand(float z, float maxSlope)
+        {
+            for (float x = -halfWidth; x <= halfWidth; x += 4f)
+            {
+                var g = field.Sample(x, z);
+                if (Math.Sqrt(g.DhDx * g.DhDx + g.DhDz * g.DhDz) > maxSlope) return false;
+            }
+            return true;
         }
 
         bool TryPlace(float zMin, float zMax)
         {
             float radius = Range(s.radiusMin, s.radiusMax);
-            float height = radius * Range(s.heightFactorMin, s.heightFactorMax);
+            float radiusZ = radius * Range(s.radiusZFactorMin, s.radiusZFactorMax);
+            float height = Range(s.heightMin, s.heightMax);
             float x = Range(-halfWidth + radius, halfWidth - radius);
             float z = Range(zMin, zMax);
             int variant = rng.Next(s.variantCount);
-            float yaw = Range(0f, 360f);
+            float yaw = rng.Next(2) * 180f; // tylko 0/180 — elipsa zderzenia zgodna z modelem
 
-            if (z - radius < zStart || z + radius > zEnd) return false;
+            if (z - radiusZ < zStart || z + radiusZ > zEnd) return false;
+            foreach (var (min, max) in reserved) if (z - radiusZ < max && min < z + radiusZ) return false;
 
             var ground = field.Sample(x, z);
             if (Math.Sqrt(ground.DhDx * ground.DhDx + ground.DhDz * ground.DhDz) > s.maxPlacementSlope) return false;
 
-            var candidate = new RockSpec(x, z, ground.Height, radius, height, variant, yaw);
+            var candidate = new RockSpec(x, z, ground.Height, radius, height, variant, yaw, radiusZ);
             var neighbours = new List<RockSpec>();
             CollectNearby(z, radius + s.radiusMax + s.minSpacing);
             foreach (var r in nearby)
             {
                 float dx = r.X - x, dz = r.Z - z;
+                // odstęp liczony po okręgach opisanych (półszerokość ≥ półdługość) — zachowawczo
                 float minDistance = r.Radius + radius + s.minSpacing;
                 if (dx * dx + dz * dz < minDistance * minDistance) return false;
-                if (Math.Abs(dz) <= r.Radius + radius) neighbours.Add(r);
+                if (Math.Abs(dz) <= r.RadiusZ + radiusZ) neighbours.Add(r);
             }
 
             if (neighbours.Count > 0 && !LeavesPassableGap(candidate, neighbours)) return false;
@@ -112,12 +217,12 @@ namespace ToTheStars.Core.Obstacles
         /// </summary>
         bool LeavesPassableGap(RockSpec candidate, List<RockSpec> neighbours)
         {
-            float lo = candidate.Z - candidate.Radius, hi = candidate.Z + candidate.Radius;
+            float lo = candidate.MinZ, hi = candidate.MaxZ;
             var breakpoints = new List<float> { lo, hi };
             foreach (var r in neighbours)
             {
-                if (r.Z - r.Radius > lo && r.Z - r.Radius < hi) breakpoints.Add(r.Z - r.Radius);
-                if (r.Z + r.Radius > lo && r.Z + r.Radius < hi) breakpoints.Add(r.Z + r.Radius);
+                if (r.MinZ > lo && r.MinZ < hi) breakpoints.Add(r.MinZ);
+                if (r.MaxZ > lo && r.MaxZ < hi) breakpoints.Add(r.MaxZ);
             }
             breakpoints.Sort();
             var probes = new List<float>(breakpoints);
@@ -129,7 +234,7 @@ namespace ToTheStars.Core.Obstacles
                 intervals.Clear();
                 intervals.Add((candidate.X - candidate.Radius, candidate.X + candidate.Radius));
                 foreach (var r in neighbours)
-                    if (Math.Abs(r.Z - z) <= r.Radius) intervals.Add((r.X - r.Radius, r.X + r.Radius));
+                    if (Math.Abs(r.Z - z) <= r.RadiusZ) intervals.Add((r.X - r.Radius, r.X + r.Radius));
                 if (DuneLayoutGenerator.MaxFreeGap(intervals, -halfWidth, halfWidth) < s.minPassGap) return false;
             }
             return true;

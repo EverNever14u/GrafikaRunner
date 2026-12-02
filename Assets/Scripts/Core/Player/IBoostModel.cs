@@ -80,9 +80,9 @@ namespace ToTheStars.Core.Player
     public class ProgressionSettings
     {
         [UnityEngine.Tooltip("Prędkość docelowa na starcie [m/s].")]
-        public float speedAtStart = 25f;
+        public float speedAtStart = 30f;
         [UnityEngine.Tooltip("Prędkość docelowa na końcu trasy [m/s] — rośnie liniowo z postępem.")]
-        public float speedAtEnd = 70f;
+        public float speedAtEnd = 75f;
         [UnityEngine.Tooltip("Jak szybko statek dochodzi do prędkości docelowej [1/s].")]
         public float responsiveness = 1.5f;
         [UnityEngine.Tooltip("Spowolnienie na podjeździe jako ułamek prawdziwej grawitacji (0 = brak).")]

@@ -1,8 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–6 ukończone. Następny: **Etap 7 — Góra końcowa i ucieczka**
-> (albo najpierw Etap 5c — hologramy dasha).
+> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–6b ukończone. Następny: **Etap 7 — Góra końcowa i ucieczka**.
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -153,6 +152,24 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
    (z uwzględnieniem krawędzi toru i ruchu do przodu w czasie dasha); przygaszone / ukryte, gdy dash się ładuje. → **Etap 5c**.
 6. Wniosek techniczny: presety trzymają stare wartości przy zmianie domyślnych — rozważyć **wersjonowanie presetów** (pole `version` w `GameTuning`
    + migracja w `OnValidate`) albo przycisk „Zresetuj do domyślnych” w Inspectorze.
+
+### 4.7 Rozgrywka jest „miałka” — więcej decyzji (po Etapie 6)
+Diagnoza: jedno zagrożenie (skały) i jedna odpowiedź (skręt / dash); latanie jest zawsze bezpieczne, skok niczego nie kosztuje.
+Każdy nowy przeciwnik ma wymuszać **inną** odpowiedź.
+
+**Wybrane (uwagi gracza):**
+1. **Mniej skał, ale szerszych** — wydłużone skały i **ściany skalne z przerwą** → dash / skręt przez przerwę (przerwa zawsze przejezdna).
+2. **Latające drony** na wysokości skoku nad grzbietami wydm → latanie przestaje być bezpieczne, **nurkowanie** (Spacja) ma sens.
+3. **Crawler** — ruchomy przeciwnik na ziemi patrolujący prawo–lewo → wyczucie czasu.
+
+**Wybrane z propozycji:**
+- (2) **Złom w ryzykownych miejscach** — nad grzbietami między dronami, w przerwach ścian skalnych, na trasie crawlera (gracz sam decyduje o ryzyku).
+- (5) **Sekcje tematyczne** — każda sekcja toru ma dominujący typ zagrożenia (pole skał / strefa dronów / kanion crawlerów / spokojny odcinek),
+  im dalej, tym ciaśniejsze mieszanki → tempo i poczucie progresji.
+- (6) **Czytelne ostrzeżenia** — cień drona na piasku przed nim, migające światła dronów i crawlerów, ściany widoczne z daleka;
+  przy 70 m/s gracz musi zdążyć zareagować (gra ma być trudna, ale uczciwa).
+
+**Odrzucone na razie:** bonus za przelot „o włos”, bonus za lądowanie zgodne ze zboczem, bariery przelatywane dashem.
 
 ---
 
@@ -474,6 +491,74 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - `ObstacleHitRule` (w tym przeskok nad skałą) → `EndGame`.
 - Low poly skały (proceduralne lub istniejące prefaby z nowym materiałem); zastępuje `RockMovement`/`RockSpawner`.
 
+### Etap 6b — Sekcje tematyczne i nowe przeszkody (TDD) (sekcja 4.7) ✅
+**Zrobione:**
+- [x] `IObstacle` + `ShipSweep` (odcinek ruchu, spód i wysokość kadłuba, promień, **czas symulacji**); `ObstacleField` dla wszystkich typów
+      (indeks po z; kolejność: skały, drony, crawlery). `PlayerController.SimulationTime` = wspólny zegar; zdarzenie `Crashed(IObstacle)`.
+- [x] `SectionPlanner` + `SectionSettings`: sekcje 250–450 m (`Calm`, `RockField`, `DroneZone`, `CrawlerCanyon`, `Mixed`), pierwsza spokojna,
+      bez powtórzeń pod rząd, wagi od postępu (mieszanki dalej), `SectionMix` = zawartość każdego typu (skały / ściany / drony / crawlery).
+- [x] **Skały mniej, ale szersze**: `RockSpec` eliptyczne (półszerokość 2.5–6 m, półdługość × 0.4–0.75, wysokość 2.2–4.5 m), gęstość 1.5 → 6.5 / 10 000 m²;
+      zderzenie elipsa–okrąg; obrót modelu tylko 0/180° (zgodny z elipsą).
+- [x] **Ściany skalne**: rząd stykających się skał z jedną przerwą (12 m), tylko na łagodnym terenie, z pasem bez innych przeszkód (±25 m),
+      **nigdy tuż za grzbietem nieomijalnej wydmy** (≥ 45 m — inaczej niewidoczne do ostatniej chwili); fragmenty wizualnie poszerzone ×1.4,
+      wszystkie skały wizualnie +15% (model nigdy mniejszy niż strefa zderzenia).
+- [x] **Drony** (`DroneSpec`): kula r = 1.3 m dryfująca w x (±3 m) i y; wysokość liczona od najwyższego terenu pod całym zasięgiem dryfu
+      (statek jadący po ziemi nigdy nie trafi), stawiane głównie tuż za grzbietami (tam statek jest w powietrzu) → trzeba nurkować.
+- [x] **Crawlery** (`CrawlerSpec`): patrol prawo–lewo (amplituda 8–20 m, okres 2.5–5 s), tylko na płaskim, jeden w danym miejscu, z dala od skał
+      → przejazd w każdej chwili; można przeskoczyć.
+- [x] `ObstacleLayoutGenerator`: ściany → skały → crawlery → drony wg sekcji i postępu; `ObstacleLayout` (sekcje, skały, ściany, drony, crawlery).
+- [x] **Ostrzeżenia**: cień drona na piasku (krąg dopasowany do terenu), migające światła (`BlinkingLight`) — czerwone na dronach, pomarańczowe na crawlerach.
+- [x] Modele low poly (`LowPolyBuilder`, `EnemyMeshBuilder`) wypiekane: **Tools → To The Stars → Bake Enemy Models** → `Assets/Models/Enemies`
+      (`Drone`, `Crawler`, `DroneShadow` + materiały `EnemyBody`, `EnemyAccent`, `EnemyLightRed/Orange`, `DroneShadow` (przezroczysty)).
+- [x] `ObstacleSpawner`: streaming + pule dla wszystkich typów (wspólna klasa `Streamed<T>`), ruch dronów i crawlerów wg czasu gracza.
+- [x] `GameTuning`: sekcja „Sekcje i przeciwnicy” (`EncounterSettings`: sekcje, ściany, drony, crawlery) + walidacja; presety zaktualizowane (Fast — gęściej).
+- Testy: 218 EditMode (+`SectionPlannerTests`, `EncounterHitTests`, `ObstacleLayoutGeneratorTests` — m.in. przejazd po ziemi w każdym miejscu
+  i chwili, drony nie trafiają statku na ziemi, ściany tylko z przerwą, ściany widoczne, `EnemyMeshBuilderTests`) + 32 PlayMode.
+- Do strojenia: liczba dronów (~13–21 na trasę) i widoczność crawlerów (ciemny korpus) — ewentualnie jaśniejsze kolory / większe światła.
+
+**Poprawki po teście (gra za prosta):**
+- [x] **Dużo trudniej, zwłaszcza na początku**: pierwsza sekcja spokojna tylko 150 m (`firstSectionLength`), sekcje spokojne rzadkie (< 15%),
+      wagi od startu z dronami, crawlerami i mieszankami; gęstości: skały 4 → 10 / 10 000 m², drony 2.2 → 3.5 / 100 m, crawlery 1.8 → 3 / 100 m
+      (odstęp 22 m), pas bez przeszkód na starcie 50 m; prędkość docelowa 30 → 75 m/s. Przykład: ~182 skał, 8 ścian, 69 dronów, 37 crawlerów.
+      Rampa „dalej trudniej” łagodniejsza (≥ 1.4× zamiast 2×), bo start jest już trudny.
+- [x] **Szybszy skręt przy większej prędkości**: mnożnik przyspieszenia i maks. prędkości bocznej = prędkość / `lateralReferenceSpeed` (25 m/s),
+      od 1 do `lateralMaxMultiplier` (2.2).
+- [x] **Większe drony i crawlery, strefy zderzenia mniejsze niż model**: dron r = 1.6 m (model ×1.5 → ~2.4 m), crawler r = 2 m, wys. 1.8 m
+      (model ×1.5 → ~3 m); skały: model ×1.35 w poziomie (×1.2 w pionie) względem elipsy zderzenia — `visualScale` / `rockVisualScale` w presecie.
+      Model skały normalizowany do dokładnie [−1, 1] w x i z (wyśrodkowany) — wcześniej po „ociosaniu” jedna strona bywała węższa niż strefa zderzenia.
+      Fragmenty ścian nie są już dodatkowo poszerzane (globalna skala wystarcza; przerwa w ścianie pozostaje wyraźnie widoczna — test).
+- Testy: 224 EditMode (+skręt od prędkości, krótka rozgrzewka, wyzwanie od startu, widoczna przerwa w ścianie, modele większe od stref zderzenia)
+  + 33 PlayMode (+`Models_AreBiggerThanTheirColliders`).
+
+**Pierwotny plan:**
+
+**Fundament:**
+- `Core/Obstacles/IObstacle` — wspólny interfejs: `Bounds(t)` (zakres w z dla indeksu), `IsHit(odcinek ruchu statku, wysokość spodu, czas)`;
+  przeszkody ruchome są **deterministyczną funkcją czasu symulacji** (powtarzalne, testowalne).
+- `ObstacleField` uogólniony na `IObstacle` (indeks po z jak teraz); czas symulacji przekazywany z `PlayerController`.
+- `SectionPlanner` (seed): dzieli trasę na sekcje typów `Calm`, `RockField`, `DroneZone`, `CrawlerCanyon`, `Mixed`;
+  wagi typów zależą od postępu (na początku spokojniej, `Mixed` dopiero dalej), brak dwóch takich samych sekcji pod rząd, pierwsza zawsze `Calm`.
+  Testy: deterministyczność, reguły kolejności, rozkład zależny od postępu, działa dla każdej długości toru.
+
+**Przeszkody:**
+- **Szerokie skały i ściany skalne**: `RockSpec` z osobnym promieniem w x i z (elipsa); `RockWallSpec` = rząd skał z jedną przerwą
+  (szerokość ≥ `minPassGap`, położenie przerwy losowe); w `RockField` mniej, ale większych przeszkód. Testy: przerwa zawsze przejezdna,
+  zderzenie elipsy z okręgiem statku, ściana widoczna z odległości (wysokość).
+- **Drony**: unoszą się w paśmie wysokości nad terenem (powyżej statku jadącego po ziemi, w zasięgu skoku z grzbietu), lekko dryfują
+  (sinus w x/y od czasu); stawiane nad grzbietami wydm. Testy: statek na ziemi nigdy nie trafia drona, statek w locie nad grzbietem — tak,
+  nurkowanie pozwala uniknąć; dryf ograniczony do pasa toru.
+- **Crawlery**: jeżdżą prawo–lewo w zadanym zakresie x (wahadło od czasu), na ziemi; w jednym z nigdy więcej niż tyle, by przejazd ≥ `minPassGap`
+  istniał w każdej chwili. Testy: przejazd zawsze istnieje, przeskok nad crawlerem nie jest zderzeniem, ruch deterministyczny.
+- Modele low poly (wypiekane jak statek/skały): `Drone.prefab`, `Crawler.prefab`; streaming i pula jak skały.
+
+**Ostrzeżenia (czytelność):**
+- Cień drona rzutowany na teren pod nim (proste półprzezroczyste koło dopasowane do wysokości terenu) + migające światło.
+- Crawler: migające światło ostrzegawcze, wyraźny kolor.
+- Testy PlayMode: cień zawsze pod dronem na wysokości terenu; ostrzeżenie widoczne z odległości ≥ X m (na wejściu do okna streamingu).
+
+**Strojenie:** sekcja `GameTuning` „Sekcje i przeciwnicy” (długość sekcji, wagi typów od postępu, gęstości, rozmiary, zasięg patrolu, pasmo wysokości dronów).
+- ✅ Kamień milowy: każda sekcja wymaga innego ruchu (dash przez przerwę / nurkowanie pod dronami / wyczucie czasu przy crawlerach).
+
 ### Etap 7 — Góra końcowa i ucieczka (TDD)
 - Góra na całą szerokość toru, boost na jej stoku.
 - `EscapeEvaluator`, `GameStateMachine` (Playing → Launching → Won / Lost).
@@ -490,8 +575,9 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - `ScoreCalculator` + najlepszy wynik.
 
 ### Etap 8b — Złom do zbierania (uwaga 4.4/4, TDD)
-- `ScrapPlacer` (seed): złom na trasie — chętnie na grzbietach wydm i w powietrzu nad nimi (nagroda za skoki) i na trudniejszych liniach;
-  testy: deterministyczność, brak złomu w skałach, rozkład wzdłuż trasy.
+- `ScrapPlacer` (seed): złom **w ryzykownych miejscach** (uwaga 4.7/2) — nad grzbietami między dronami, w przerwach ścian skalnych,
+  na trasie crawlerów; trochę „bezpiecznego” złomu w spokojnych sekcjach. Testy: deterministyczność, brak złomu wewnątrz przeszkód,
+  większość złomu w pobliżu zagrożeń, rozkład wzdłuż trasy.
 - `PickupRule` (zebranie w promieniu, także w locie) + `Wallet` (suma złomu).
 - `SaveData` / `ISaveStore` (JSON w `Application.persistentDataPath`, interfejs do mockowania w testach): złom, kupione ulepszenia, najlepszy wynik.
 

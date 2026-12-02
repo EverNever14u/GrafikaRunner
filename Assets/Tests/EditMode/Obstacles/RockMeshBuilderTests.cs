@@ -28,11 +28,21 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         [Test]
         public void Rock_FitsUnitVolume_AndSitsOnGround()
         {
-            var v = RockMeshBuilder.Build(seed: 2).vertices;
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var v = RockMeshBuilder.Build(seed).vertices;
 
-            Assert.LessOrEqual(v.Max(p => Mathf.Sqrt(p.x * p.x + p.z * p.z)), 1f + 1e-4f, "horizontal radius ≤ 1");
-            Assert.AreEqual(1f, v.Max(p => p.y), 1e-4f, "height = 1");
-            Assert.AreEqual(0f, v.Min(p => p.y), 1e-4f, "flat bottom at y = 0");
+                // model sięga dokładnie od −1 do +1 w osi x i z (po obu stronach!) — skala modelu odpowiada półosiom
+                // elipsy zderzenia, więc model nigdzie wzdłuż osi nie jest węższy niż strefa zderzenia
+                Assert.AreEqual(1f, v.Max(p => p.x), 1e-4f, $"seed={seed} +x");
+                Assert.AreEqual(-1f, v.Min(p => p.x), 1e-4f, $"seed={seed} -x");
+                Assert.AreEqual(1f, v.Max(p => p.z), 1e-4f, $"seed={seed} +z");
+                Assert.AreEqual(-1f, v.Min(p => p.z), 1e-4f, $"seed={seed} -z");
+            }
+
+            var v2 = RockMeshBuilder.Build(seed: 2).vertices;
+            Assert.AreEqual(1f, v2.Max(p => p.y), 1e-4f, "height = 1");
+            Assert.AreEqual(0f, v2.Min(p => p.y), 1e-4f, "flat bottom at y = 0");
         }
 
         [Test]

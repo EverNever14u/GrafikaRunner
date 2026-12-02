@@ -135,7 +135,8 @@ namespace ToTheStars.Core.Player
             Direction(ground.DhDz, out float cos, out _);
             float speed = ClampSpeed(tz / cos, cos);
             float landedVz = speed * cos;
-            float landedVx = Math.Min(Math.Max(tx, -settings.maxLateralSpeed), settings.maxLateralSpeed);
+            float maxLateral = settings.maxLateralSpeed * LateralSpeedFactor(landedVz);
+            float landedVx = Math.Min(Math.Max(tx, -maxLateral), maxLateral);
             float landedVy = landedVz * ground.DhDz + landedVx * ground.DhDx;
             // lądowanie kończy nurkowanie
             return s.WithMotion(x, ground.Height, z, landedVz, landedVy, false, landedVx).WithDiving(false);
@@ -148,7 +149,8 @@ namespace ToTheStars.Core.Player
 
             float vx = s.VX;
             float steer = Math.Min(Math.Max(input.Horizontal, -1f), 1f);
-            float acceleration = steer * settings.lateralAcceleration * (airborne ? settings.airControl : 1f);
+            float speedFactor = LateralSpeedFactor(s.VZ);
+            float acceleration = steer * settings.lateralAcceleration * speedFactor * (airborne ? settings.airControl : 1f);
             if (!airborne)
             {
                 float sinX = slopeX / (float)Math.Sqrt(1f + slopeX * slopeX);
@@ -156,7 +158,16 @@ namespace ToTheStars.Core.Player
             }
 
             vx += (acceleration - settings.lateralDamping * vx) * dt;
-            return Math.Min(Math.Max(vx, -settings.maxLateralSpeed), settings.maxLateralSpeed);
+            float maxLateral = settings.maxLateralSpeed * speedFactor;
+            return Math.Min(Math.Max(vx, -maxLateral), maxLateral);
+        }
+
+        /// <summary>Szybciej lecisz → szybciej skręcasz: mnożnik ≥ 1 powyżej prędkości odniesienia, z limitem.</summary>
+        float LateralSpeedFactor(float forwardSpeed)
+        {
+            if (settings.lateralReferenceSpeed <= 0f) return 1f;
+            float factor = forwardSpeed / settings.lateralReferenceSpeed;
+            return Math.Min(Math.Max(factor, 1f), Math.Max(1f, settings.lateralMaxMultiplier));
         }
 
         float ClampToTrack(float x, ref float vx)
