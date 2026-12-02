@@ -192,7 +192,8 @@ namespace ToTheStars.Runtime.Game
             if (hud != null) hud.Hide();
             var s = player.State;
             launch = new LaunchSequence(player.transform.position, new Vector3(s.VX, s.VY, s.VZ), FinaleOptions);
-            if (cameraFollow != null) cameraFollow.Watch(player.transform);
+            launchStartY = player.transform.position.y;
+            cameraReleased = false; // kamera jeszcze chwilę jedzie za statkiem (ApplyFinale)
             PrepareSky();
             CreateStars();
             ApplyFinale(0f);
@@ -207,9 +208,23 @@ namespace ToTheStars.Runtime.Game
 
         // ---------- wygląd finału ----------
 
+        float launchStartY;
+        bool cameraReleased;
+
+        /// <summary>Czy kamera przestała już jechać za statkiem i tylko patrzy, jak odlatuje.</summary>
+        public bool CameraReleased => cameraReleased;
+
         void ApplyFinale(float t)
         {
-            player.transform.SetPositionAndRotation(launch.PositionAt(t), Quaternion.Euler(-launch.PitchAt(t), 0f, 0f));
+            Vector3 position = launch.PositionAt(t);
+            player.transform.SetPositionAndRotation(position, Quaternion.Euler(-launch.PitchAt(t), 0f, 0f));
+
+            // kamera jedzie za statkiem, aż oddali się od powierzchni — potem zostaje i patrzy, jak znika w gwiazdach
+            if (!cameraReleased && FinaleOptions.ShouldReleaseCamera(t, position.y - launchStartY))
+            {
+                cameraReleased = true;
+                if (cameraFollow != null) cameraFollow.Watch(player.transform);
+            }
 
             float sky = launch.SkyBlend(t);
             if (skyInstance != null)

@@ -27,6 +27,13 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] Toggle cheatToggle;
         [SerializeField] TMP_Text cheatLabel;
 
+        [Header("Jak grać (UI → StartMenu → HelpPanel)")]
+        [SerializeField] Button helpButton;
+        [SerializeField] GameObject helpPanel;
+        [SerializeField] Button helpBackButton;
+        [SerializeField] TMP_Text helpGoalText;
+        [SerializeField] TMP_Text helpKeysText; // sterowanie: klawisze + czynności
+
         [Header("Teksty opcji")]
         [SerializeField] string cheatOnText = "Kody testowe: P — nieśmiertelność + skok przed górę, O — sama nieśmiertelność";
         [SerializeField] string cheatOffText = "Kody testowe (P, O): wyłączone w tej wersji gry";
@@ -41,6 +48,11 @@ namespace ToTheStars.Runtime.Game
         public string ResultText => resultText != null ? resultText.text : "";
         public bool OptionsOpen => optionsPanel != null && optionsPanel.activeSelf;
         public Toggle CheatToggle => cheatToggle;
+        public bool HasHelpUi => helpPanel != null;
+        public bool HelpOpen => helpPanel != null && helpPanel.activeSelf;
+        /// <summary>Cała treść panelu „Jak grać” (cel + sterowanie).</summary>
+        public string HelpText =>
+            string.Join("\n", helpGoalText != null ? helpGoalText.text : "", helpKeysText != null ? helpKeysText.text : "");
 
         void Awake() => Wire();
 
@@ -52,6 +64,8 @@ namespace ToTheStars.Runtime.Game
             optionsButton.onClick.AddListener(OpenOptions);
             backButton.onClick.AddListener(CloseOptions);
             cheatToggle.onValueChanged.AddListener(v => { if (options != null) options.CheatEnabled = v; });
+            if (helpButton != null) helpButton.onClick.AddListener(OpenHelp);
+            if (helpBackButton != null) helpBackButton.onClick.AddListener(CloseHelp);
         }
 
         public void Show(ScoreKeeper scores, GameOptions gameOptions, bool cheatAllowed)
@@ -64,6 +78,7 @@ namespace ToTheStars.Runtime.Game
             root.SetActive(true);
             mainPanel.SetActive(true);
             optionsPanel.SetActive(false);
+            if (helpPanel != null) helpPanel.SetActive(false);
 
             var last = scores.LastResult;
             resultText.text = last.HasValue ? GameTexts.Result(last.Value, scores.LastWasRecord) : "";
@@ -80,8 +95,21 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Start przejazdu (przycisk lub Enter).</summary>
         public void PressStart()
         {
-            if (!IsVisible || OptionsOpen) return;
+            if (!IsVisible || OptionsOpen || HelpOpen) return;
             StartPressed?.Invoke();
+        }
+
+        public void OpenHelp()
+        {
+            if (helpPanel == null) return;
+            mainPanel.SetActive(false);
+            helpPanel.SetActive(true);
+        }
+
+        public void CloseHelp()
+        {
+            if (helpPanel != null) helpPanel.SetActive(false);
+            mainPanel.SetActive(true);
         }
 
         public void OpenOptions()
@@ -118,11 +146,11 @@ namespace ToTheStars.Runtime.Game
             Ui.Label(main, "Wordmark", "To the Stars", 16f, topLeft, new Vector2(m, -56f), new Vector2(600f, 30f),
                 TextAlignmentOptions.Left);
 
-            // prawa kolumna: start, podpowiedź klawisza, opcje
+            // prawa kolumna: start (główny), podpowiedź klawisza, a pod spodem drugorzędne: sterowanie, opcje
             startButton = Ui.TextButton(main, "StartButton", "Ucieknij do gwiazd", 50f, UiWeight.Light, right, new Vector2(-m, 40f),
                 new Vector2(900f, 90f), TextAlignmentOptions.Right, 320f);
             Ui.Label(main, "StartHint", "Enter", 14f, right, new Vector2(-m, -26f), new Vector2(300f, 26f), TextAlignmentOptions.Right);
-            optionsButton = Ui.TextButton(main, "OptionsButton", "Opcje", 17f, UiWeight.Medium, right, new Vector2(-m, -118f),
+            optionsButton = Ui.TextButton(main, "OptionsButton", "Opcje", 17f, UiWeight.Medium, right, OptionsButtonPosition,
                 new Vector2(300f, 50f), TextAlignmentOptions.Right, 90f);
 
             // lewy dół: ostatni wynik i rekord (etykieta + wartość), z cienką linią z boku
@@ -163,7 +191,80 @@ namespace ToTheStars.Runtime.Game
             backButton = Ui.TextButton(opt, "BackButton", "Wróć", 17f, UiWeight.Medium, center, new Vector2(0f, -170f),
                 new Vector2(300f, 50f), TextAlignmentOptions.Center, 90f);
             optionsPanel.SetActive(false);
+
+            AddHelpUi();
             root.SetActive(false);
+        }
+
+        static Vector2 OptionsButtonPosition => new Vector2(-Ui.Margin, -168f);
+        static readonly Vector2 OldOptionsButtonPosition = new Vector2(-Ui.Margin, -118f);
+
+        /// <summary>
+        /// Dokłada do istniejącego ekranu startowego przycisk „Sterowanie” i panel „Jak grać” (cel gry + klawisze) jako zwykłe
+        /// obiekty w scenie — nic innego nie rusza (poza zrobieniem miejsca: „Opcje” zjeżdżają niżej, jeśli stoją w domyślnym
+        /// miejscu). Używane przez <see cref="BuildDefaultUi"/> i Tools → To The Stars → Create Game UI.
+        /// </summary>
+        public void AddHelpUi()
+        {
+            if (root == null || mainPanel == null || helpPanel != null) return;
+            const float m = Ui.Margin;
+            var right = new Vector2(1f, 0.5f);
+            var center = new Vector2(0.5f, 0.5f);
+            var main = mainPanel.transform;
+
+            if (optionsButton != null && optionsButton.transform is RectTransform optRect &&
+                Vector2.Distance(optRect.anchoredPosition, OldOptionsButtonPosition) < 0.5f)
+                optRect.anchoredPosition = OptionsButtonPosition;
+
+            helpButton = Ui.TextButton(main, "HelpButton", "Sterowanie", 17f, UiWeight.Medium, right, new Vector2(-m, -118f),
+                new Vector2(300f, 50f), TextAlignmentOptions.Right, 90f);
+
+            // panel na całym ekranie, jak opcje
+            var scrim = Ui.Panel(root.transform, "HelpPanel", center, Vector2.zero, Vector2.zero, Ui.Scrim);
+            scrim.rectTransform.anchorMin = Vector2.zero;
+            scrim.rectTransform.anchorMax = Vector2.one;
+            scrim.rectTransform.sizeDelta = Vector2.zero;
+            scrim.raycastTarget = true;
+            helpPanel = scrim.gameObject;
+            var help = helpPanel.transform;
+
+            var header = Ui.Text(help, "Header", "Jak grać", 60f, center, new Vector2(0f, 300f), new Vector2(1200f, 90f));
+            header.fontStyle = FontStyles.UpperCase;
+            header.characterSpacing = 16f;
+            Ui.Hairline(help, "HeaderLine", center, new Vector2(0f, 242f), new Vector2(56f, 2f), Ui.Accent);
+
+            // lewa kolumna: cel gry
+            Ui.Label(help, "GoalCaption", "Cel", 14f, center, new Vector2(-300f, 195f), new Vector2(600f, 26f), TextAlignmentOptions.Left);
+            helpGoalText = Ui.Text(help, "Goal",
+                "Uciekasz z pustynnej planety. Pędź przez wydmy aż do góry na końcu trasy — z jej szczytu wystrzelisz w gwiazdy.\n\n" +
+                "Podjazdy rozpędzają statek, a nurkowanie w locie dociska go do zbocza i daje dłuższy rozpęd. " +
+                "Omijaj skały, ściany, drony i crawlery — zderzenie kończy przejazd.\n\nLiczy się czas: pobij swój rekord.",
+                24f, center, new Vector2(-300f, 5f), new Vector2(600f, 280f), TextAlignmentOptions.TopLeft);
+            helpGoalText.lineSpacing = 8f;
+
+            // prawa kolumna: sterowanie — klawisze i czynności w dwóch kolumnach (ta sama liczba linii)
+            Ui.Label(help, "ControlsCaption", "Sterowanie", 14f, center, new Vector2(310f, 195f), new Vector2(580f, 26f),
+                TextAlignmentOptions.Left);
+            // jeden tekst: klawisz (mały, rozstrzelony) + czynność od stałej pozycji (<pos>) — wiersze zawsze równo
+            const string key = "<size=16><cspace=0.3em><alpha=#FF>";
+            const string act = "</cspace></size><pos=230><alpha=#CC>";
+            helpKeysText = Ui.Text(help, "Controls",
+                key + "A / D  ·  ← →" + act + "skręt\n" +
+                key + "SHIFT + A / D" + act + "teleport w bok\n" +
+                key + "SHIFT" + act + "podgląd teleportu (trzymaj)\n" +
+                key + "SPACJA" + act + "nurkowanie w locie\n" +
+                key + "ENTER" + act + "start",
+                22f, center, new Vector2(310f, 5f), new Vector2(580f, 280f), TextAlignmentOptions.TopLeft);
+            helpKeysText.lineSpacing = 40f;
+
+            helpBackButton = Ui.TextButton(help, "BackButton", "Wróć", 17f, UiWeight.Medium, center, new Vector2(0f, -300f),
+                new Vector2(300f, 50f), TextAlignmentOptions.Center, 90f);
+            helpPanel.SetActive(false);
+            if (wired) // UI dołożone już po podpięciu przycisków
+            {
+                helpButton.onClick.AddListener(OpenHelp);
+                helpBackButton.onClick.AddListener(CloseHelp);
+            }
         }
     }
 }

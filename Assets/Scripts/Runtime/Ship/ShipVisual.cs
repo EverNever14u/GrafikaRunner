@@ -92,21 +92,46 @@ namespace ToTheStars.Runtime.Ship
             return m;
         }
 
+        /// <summary>Jak szybko model po wybiciu obraca się w kierunek lotu (≈ 0,5 s do prawie pełnego wyrównania).</summary>
+        const float FlightSettleSharpness = 4f;
+        bool wasFrozen;
+        Quaternion lastWorldRotation = Quaternion.identity;
+
         void LateUpdate()
         {
             var s = Settings;
             PlayerState state = player != null && player.IsReady ? player.State : default;
 
-            // przechył — wygładzony wykładniczo (niezależnie od FPS)
-            float targetRoll = ShipPose.TargetRoll(state.VX, MaxLateralSpeed, s);
-            roll = Mathf.Lerp(roll, targetRoll, 1f - Mathf.Exp(-s.bankSharpness * Time.deltaTime));
+            bool frozen = player != null && player.IsFrozen;
+            if (frozen)
+            {
+                // finał: kąt lotu niesie cały obiekt gracza (ustawiany w jednej klatce). Model w tej chwili zachowuje swój kąt
+                // w świecie, a potem płynnie obraca się w kierunek lotu — bez skoku przy wybiciu.
+                if (!wasFrozen && transform.parent != null)
+                {
+                    Vector3 e = (Quaternion.Inverse(transform.parent.rotation) * lastWorldRotation).eulerAngles;
+                    pitch = Mathf.DeltaAngle(0f, e.x);
+                    roll = Mathf.DeltaAngle(0f, e.z);
+                }
+                float k = 1f - Mathf.Exp(-FlightSettleSharpness * Time.deltaTime);
+                pitch = Mathf.Lerp(pitch, 0f, k);
+                roll = Mathf.Lerp(roll, 0f, k);
+            }
+            else
+            {
+                // przechył — wygładzony wykładniczo (niezależnie od FPS)
+                float targetRoll = ShipPose.TargetRoll(state.VX, MaxLateralSpeed, s);
+                roll = Mathf.Lerp(roll, targetRoll, 1f - Mathf.Exp(-s.bankSharpness * Time.deltaTime));
 
-            // pochylenie dziobu wg toru lotu, z limitem (nurkowanie nie przewraca statku dziobem w dół)
-            float targetPitch = ShipPose.TargetPitch(state.VY, state.VZ, s);
-            pitch = Mathf.Lerp(pitch, targetPitch, 1f - Mathf.Exp(-s.pitchSharpness * Time.deltaTime));
+                // pochylenie dziobu wg toru lotu, z limitem (nurkowanie nie przewraca statku dziobem w dół)
+                float targetPitch = ShipPose.TargetPitch(state.VY, state.VZ, s);
+                pitch = Mathf.Lerp(pitch, targetPitch, 1f - Mathf.Exp(-s.pitchSharpness * Time.deltaTime));
+            }
+            wasFrozen = frozen;
 
             transform.localPosition = new Vector3(0f, ShipPose.HoverOffset(Time.time, state.Airborne, s), 0f);
             transform.localRotation = Quaternion.Euler(pitch, 0f, roll);
+            lastWorldRotation = transform.rotation;
 
             float intensity = ShipPose.EngineIntensity(state.Speed, s);
             engineBlock.SetColor(EmissionColorId, s.engineColor * intensity);

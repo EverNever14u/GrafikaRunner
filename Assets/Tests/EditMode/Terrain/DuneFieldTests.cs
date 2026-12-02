@@ -68,8 +68,26 @@ namespace ToTheStars.Tests.EditMode.Terrain
                     previous = h;
                 }
                 Assert.AreEqual(S.peakHeight, f.Height(x, f.TrackEnd), 1e-3f);
-                Assert.AreEqual(S.peakHeight, f.Height(x, f.TrackEnd + 200f), 1e-3f);
                 Assert.Greater(f.Sample(x, f.TrackEnd - 0.01f).DhDz, 0.5f);
+            }
+        }
+
+        [Test]
+        public void BeyondThePeak_TheMountainFallsBackToTheDesert()
+        {
+            // za szczytem nie ma płaskowyżu — góra opada do poziomu pustyni (tam stoją wydmy w tle)
+            var f = new DuneField(S, 4);
+            foreach (float x in new[] { -30f, 0f, 30f })
+            {
+                float previous = f.Height(x, f.TrackEnd);
+                for (float z = f.TrackEnd + 1f; z <= f.TrackEnd + S.mountainBackLength; z += 1f)
+                {
+                    float h = f.Height(x, z);
+                    Assert.LessOrEqual(h, previous + 1e-4f, $"x={x} z={z}: only down");
+                    previous = h;
+                }
+                Assert.Less(f.Height(x, f.TrackEnd + S.mountainBackLength + 50f), 0.15f * S.peakHeight);
+                Assert.AreEqual(f.Height(x, f.TrackEnd), f.Height(x, f.TrackEnd + 0.05f), 0.05f, "no step at the peak");
             }
         }
 

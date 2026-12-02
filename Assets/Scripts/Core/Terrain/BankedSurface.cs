@@ -15,34 +15,46 @@ namespace ToTheStars.Core.Terrain
         public ITerrainField Field => field;
         public float TrackHalfWidth => field.TrackHalfWidth;
 
-        public BankedSurface(ITerrainField field, BankSettings banks, int seed)
+        readonly float farDunesFromZ;
+
+        /// <param name="farDunesFromZ">Od tej odległości wzdłuż trasy dalekie wydmy rosną na całej szerokości (za końcem świata — za rampą).</param>
+        public BankedSurface(ITerrainField field, BankSettings banks, int seed, float farDunesFromZ = float.PositiveInfinity)
         {
             this.field = field ?? throw new ArgumentNullException(nameof(field));
             this.banks = banks ?? throw new ArgumentNullException(nameof(banks));
             if (banks.bankWidth <= 0) throw new ArgumentException("bankWidth must be > 0");
             this.seed = seed;
+            this.farDunesFromZ = farDunesFromZ;
         }
 
         public bool IsOnTrack(float x) => Math.Abs(x) <= field.TrackHalfWidth;
 
         public float Height(float x, float z)
         {
-            float terrain = field.Height(x, z);
+            double height = field.Height(x, z);
             double distanceFromTrack = Math.Abs(x) - field.TrackHalfWidth;
-            if (distanceFromTrack <= 0) return terrain;
-
-            double w = Smooth.Step(distanceFromTrack / banks.bankWidth);
-            double noise = ValueNoise(x * banks.noiseScale, z * banks.noiseScale, 0);
-            double height = terrain + w * (banks.bankHeight + noise * banks.noiseAmplitude);
-
-            // dalekie wydmy: wyrastają płynnie dopiero za skarpą (tor i skarpa bez zmian)
-            double beyondBank = distanceFromTrack - banks.bankWidth;
-            if (beyondBank > 0 && banks.farDuneHeight > 0)
+            double beyondEnd = FarWeight(z - farDunesFromZ); // 0 przed końcem świata, 1 daleko za rampą
+            if (distanceFromTrack > 0 && beyondEnd < 1)
             {
-                double farWeight = banks.farDuneBlend > 0 ? Smooth.Step(beyondBank / banks.farDuneBlend) : 1.0;
-                height += farWeight * FarDunes(x, z);
+                // skarpy wzdłuż toru; za końcem świata wygasają (otwarta pustynia, bez korytarza za rampą)
+                double w = Smooth.Step(distanceFromTrack / banks.bankWidth) * (1 - beyondEnd);
+                double noise = ValueNoise(x * banks.noiseScale, z * banks.noiseScale, 0);
+                height += w * (banks.bankHeight + noise * banks.noiseAmplitude);
+            }
+
+            // dalekie wydmy: wyrastają płynnie za skarpą (w bok) i za końcem świata (za rampą) — tor i skarpa bez zmian
+            if (banks.farDuneHeight > 0)
+            {
+                double farWeight = Math.Max(FarWeight(distanceFromTrack - banks.bankWidth), beyondEnd);
+                if (farWeight > 0) height += farWeight * FarDunes(x, z);
             }
             return (float)height;
+        }
+
+        double FarWeight(double beyond)
+        {
+            if (!(beyond > 0)) return 0; // także NaN/−∞ (brak końca świata)
+            return banks.farDuneBlend > 0 ? Smooth.Step(beyond / banks.farDuneBlend) : 1.0;
         }
 
         /// <summary>Duże wydmy [0, farDuneHeight]: grzbiety (szum „ridged”) + łagodne pofałdowanie.</summary>

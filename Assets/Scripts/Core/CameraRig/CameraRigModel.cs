@@ -33,6 +33,45 @@ namespace ToTheStars.Core.CameraRig
 
         [Header("Teren")]
         public float minClearance = 1.5f;
+
+        [Header("Ekran startowy: ujęcie z boku i od dołu")]
+        [Tooltip("Jak daleko w bok od statku stoi kamera [m].")]
+        public float menuSide = 8f;
+        [Tooltip("O ile przed statkiem [m] (widać dziób).")]
+        public float menuForward = 3f;
+        [Tooltip("Wysokość kamery nad piaskiem [m] — nisko, patrzy na statek od dołu.")]
+        public float menuHeightAboveGround = 0.2f;
+        [Tooltip("Punkt patrzenia: tyle metrów nad środkiem statku.")]
+        public float menuLookHeight = 0.9f;
+        [Tooltip("...i tyle metrów przed dziobem — statek ląduje w lewej części kadru, dziobem w stronę przycisków menu.")]
+        public float menuLookAhead = 3f;
+        public float menuFov = 45f;
+        [Tooltip("Ile sekund po starcie kamera przelatuje z ujęcia menu za statek.")]
+        public float menuTransitionTime = 1.8f;
+    }
+
+    /// <summary>
+    /// Ujęcie ekranu startowego: kamera nisko przy piasku, z boku i lekko przed statkiem, patrzy na niego od dołu.
+    /// Po starcie płynne przejście (smootherstep) do zwykłej kamery zza pleców.
+    /// </summary>
+    public static class MenuCameraShot
+    {
+        public static Vector3 Position(Vector3 ship, float groundHeight, CameraRigSettings s)
+        {
+            float y = groundHeight + Mathf.Max(0.05f, s.menuHeightAboveGround);
+            return new Vector3(ship.x + s.menuSide, y, ship.z + s.menuForward);
+        }
+
+        public static Vector3 LookPoint(Vector3 ship, CameraRigSettings s) =>
+            ship + Vector3.up * s.menuLookHeight + Vector3.forward * s.menuLookAhead;
+
+        /// <summary>0 = ujęcie menu, 1 = kamera zza pleców; <paramref name="elapsed"/> — sekundy od startu.</summary>
+        public static float Blend(float elapsed, CameraRigSettings s)
+        {
+            if (s.menuTransitionTime <= 0f) return 1f;
+            float t = Mathf.Clamp01(elapsed / s.menuTransitionTime);
+            return t * t * t * (t * (6f * t - 15f) + 10f);
+        }
     }
 
     /// <summary>

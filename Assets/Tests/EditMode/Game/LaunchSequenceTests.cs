@@ -8,26 +8,49 @@ namespace ToTheStars.Tests.EditMode.Game
     {
         static readonly FinaleSettings S = new FinaleSettings
         {
-            launchAccelerationUp = 30f, launchAccelerationForward = 10f, maxPitch = 75f, skyDelay = 1f, skyDuration = 4f
+            launchAcceleration = 40f, minLaunchPitch = 15f, maxPitch = 75f, skyDelay = 1f, skyDuration = 4f
         };
 
-        static LaunchSequence Launch() => new LaunchSequence(new Vector3(2f, 60f, 5000f), new Vector3(3f, 40f, 50f), S);
+        static readonly Vector3 Start = new Vector3(2f, 60f, 5000f);
+
+        // zjazd z rampy: 40 m/s w górę, 50 m/s do przodu, 3 m/s w bok
+        static LaunchSequence Launch() => new LaunchSequence(Start, new Vector3(3f, 40f, 50f), S);
+
+        static float LaunchAngle => Mathf.Atan2(40f, 50f) * Mathf.Rad2Deg; // ≈ 38.7°
 
         [Test]
         public void StartsWhereTheShipIs()
         {
-            Assert.AreEqual(new Vector3(2f, 60f, 5000f), Launch().PositionAt(0f));
+            Assert.AreEqual(Start, Launch().PositionAt(0f));
         }
 
         [Test]
-        public void ShipRisesFaster_AndFaster_IntoTheSky()
+        public void FliesStraight_InTheDirectionItWasLaunched()
         {
             var l = Launch();
-            float y1 = l.PositionAt(1f).y, y2 = l.PositionAt(2f).y, y3 = l.PositionAt(3f).y;
-            Assert.Greater(y2 - y1, y1 - 60f);
-            Assert.Greater(y3 - y2, y2 - y1);
-            Assert.Greater(l.PositionAt(6f).y, 60f + 500f, "far up after a few seconds - it disappears in the stars");
-            Assert.Greater(l.PositionAt(3f).z, 5000f, "keeps going forward");
+            Vector3 dir = new Vector3(0f, 40f, 50f).normalized;
+            foreach (float t in new[] { 0.5f, 2f, 5f, 10f })
+            {
+                Vector3 travelled = l.PositionAt(t) - Start;
+                Assert.Greater(Vector3.Dot(travelled.normalized, dir), 0.99999f, $"t={t}: no curve, a straight line");
+            }
+        }
+
+        [Test]
+        public void Pitch_StaysAtTheLaunchAngle()
+        {
+            var l = Launch();
+            foreach (float t in new[] { 0f, 1f, 4f, 20f })
+                Assert.AreEqual(LaunchAngle, l.PitchAt(t), 1e-3f, $"t={t}: the nose does not turn");
+        }
+
+        [Test]
+        public void ShipSpeedsUp_AndDisappearsIntoTheSky()
+        {
+            var l = Launch();
+            float d1 = (l.PositionAt(1f) - Start).magnitude, d2 = (l.PositionAt(2f) - Start).magnitude;
+            Assert.Greater(d2 - d1, d1, "accelerates along the line");
+            Assert.Greater(l.PositionAt(6f).y, Start.y + 500f, "far up after a few seconds");
         }
 
         [Test]
@@ -37,12 +60,18 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void Pitch_TurnsTheNoseUp_ButNotPastTheLimit()
+        public void FlatTakeOff_StillClimbs_AtTheMinimumAngle()
         {
-            var l = Launch();
-            Assert.Greater(l.PitchAt(0f), 30f, "already climbing off the ramp");
-            Assert.Greater(l.PitchAt(3f), l.PitchAt(0f));
-            Assert.LessOrEqual(l.PitchAt(30f), 75f + 1e-3f);
+            var flat = new LaunchSequence(Start, new Vector3(0f, 0f, 60f), S);
+            Assert.AreEqual(15f, flat.PitchAt(0f), 1e-3f);
+            Assert.Greater(flat.PositionAt(3f).y, Start.y + 10f);
+        }
+
+        [Test]
+        public void SteepTakeOff_IsLimited()
+        {
+            var steep = new LaunchSequence(Start, new Vector3(0f, 100f, 5f), S);
+            Assert.AreEqual(75f, steep.PitchAt(0f), 1e-3f);
         }
 
         [Test]
@@ -62,6 +91,31 @@ namespace ToTheStars.Tests.EditMode.Game
             Assert.AreEqual(0f, l.StarsAlpha(1f), 1e-5f);
             Assert.LessOrEqual(l.StarsAlpha(2.5f), l.SkyBlend(2.5f), "stars appear once the sky is dark enough");
             Assert.AreEqual(1f, l.StarsAlpha(6f), 1e-5f);
+        }
+
+        // ---------- kamera w finale ----------
+
+        [Test]
+        public void Camera_FollowsTheShip_RightAfterTheLaunch()
+        {
+            Assert.IsFalse(S.ShouldReleaseCamera(0f, 0f));
+            Assert.IsFalse(S.ShouldReleaseCamera(0.5f, 10f));
+        }
+
+        [Test]
+        public void Camera_StopsFollowing_OnceTheShipIsHighAboveTheGround()
+        {
+            var s = new FinaleSettings { cameraFollowTime = 2f, cameraReleaseHeight = 40f };
+            Assert.IsTrue(s.ShouldReleaseCamera(1f, 41f), "high enough");
+            Assert.IsTrue(s.ShouldReleaseCamera(2.01f, 5f), "or after the follow time, whatever comes first");
+            Assert.IsFalse(s.ShouldReleaseCamera(1f, 20f));
+        }
+
+        [Test]
+        public void Credits_ComeAfterTheCameraLetsGo()
+        {
+            var s = new FinaleSettings();
+            Assert.Greater(s.creditsDelay, s.cameraFollowTime, "credits roll once the camera stands still");
         }
     }
 }

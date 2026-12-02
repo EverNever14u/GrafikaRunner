@@ -28,6 +28,42 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator StartScreen_ShowsTheShipFromBelowAndTheSide_ThenTheCameraFliesBehindIt()
+        {
+            terrainGo = new GameObject("Terrain");
+            var terrain = terrainGo.AddComponent<TerrainGenerator>();
+            terrain.Generate(8);
+
+            playerGo = new GameObject("Player");
+            var player = playerGo.AddComponent<PlayerController>();
+            player.SetInputSource(new FakeInput());
+            player.Initialize(terrain);
+            player.SetHeld(true); // ekran startowy
+
+            cameraGo = new GameObject("Camera");
+            cameraGo.AddComponent<Camera>();
+            var follow = cameraGo.AddComponent<CameraFollow>();
+            follow.SetTarget(playerGo.transform);
+            for (int i = 0; i < 5; i++) yield return null;
+
+            Vector3 cam = cameraGo.transform.position, p = playerGo.transform.position;
+            Assert.Greater(Mathf.Abs(cam.x - p.x), 3f, "from the side");
+            Assert.Less(cam.y, p.y + 0.5f, "from below the hovering hull");
+            Assert.Greater(Vector3.Dot(cameraGo.transform.forward, (p - cam).normalized), 0.85f, "the ship is in the shot (left of centre)");
+
+            player.SetHeld(false); // start
+            yield return null;
+            Vector3 justAfter = cameraGo.transform.position;
+            Assert.Less(Vector3.Distance(justAfter, cam), 1.5f, "no cut — the camera starts moving smoothly");
+
+            yield return new WaitForSeconds(follow.Settings.menuTransitionTime + 0.5f);
+            cam = cameraGo.transform.position;
+            p = playerGo.transform.position;
+            Assert.Less(cam.z, p.z, "now behind the ship");
+            Assert.Greater(cam.y, p.y, "and above it, as during the run");
+        }
+
+        [UnityTest]
         public IEnumerator Camera_StaysBehindAndAbovePlayer_WhileSteering()
         {
             terrainGo = new GameObject("Terrain");

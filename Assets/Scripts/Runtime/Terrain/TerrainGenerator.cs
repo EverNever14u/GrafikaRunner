@@ -30,6 +30,7 @@ namespace ToTheStars.Runtime.Terrain
         [Tooltip("Dodatkowy teren za skarpami, żeby nie było widać krawędzi świata.")]
         [SerializeField] float extraSideWidth = 20f;
         [SerializeField] float lengthBeforeStart = 40f;
+        [Tooltip("Minimalna długość terenu za szczytem góry [m]; i tak sięga co najmniej do zasięgu widoczności (wydmy za rampą).")]
         [SerializeField] float lengthAfterPeak = 60f;
         [SerializeField] Material material;
 
@@ -127,7 +128,8 @@ namespace ToTheStars.Runtime.Terrain
         {
             var banks = BankSettings;
             Field = new DuneField(FieldSettings, seed);
-            Surface = new BankedSurface(Field, banks, seed);
+            // za rampą (gdy góra opadnie) dalekie wydmy na całej szerokości — tło dla startu w gwiazdy
+            Surface = new BankedSurface(Field, banks, seed, Field.TrackEnd + FieldSettings.mountainBackLength);
             generatedSnapshot = TerrainSnapshot();
 
             DestroyChunks();
@@ -138,7 +140,7 @@ namespace ToTheStars.Runtime.Terrain
             columns = Mathf.Max(1, Mathf.CeilToInt(2f * halfExtent / chunkWidth));
             xStart = -0.5f * columns * chunkWidth;
             zStart = -lengthBeforeStart;
-            rows = Mathf.Max(1, Mathf.CeilToInt((Field.TrackEnd + lengthAfterPeak - zStart) / chunkLength));
+            rows = Mathf.Max(1, Mathf.CeilToInt((WorldEndZ - zStart) / chunkLength));
             segmentsPerChunkX = Mathf.Max(1, Mathf.CeilToInt(chunkWidth / segmentSize));
             segmentsPerChunkZ = Mathf.Max(1, Mathf.CeilToInt(chunkLength / segmentSize));
 
@@ -153,6 +155,9 @@ namespace ToTheStars.Runtime.Terrain
             UpdateChunks(maxChunksPerFrame);
             UpdateFarChunks(maxFarChunksPerFrame);
         }
+
+        /// <summary>Koniec budowanego świata: za szczytem co najmniej do zasięgu widoczności (z rampy widać wydmy w tle).</summary>
+        float WorldEndZ => Field.TrackEnd + Mathf.Max(lengthAfterPeak, ViewDistanceAhead);
 
         public int ActiveFarChunkCount => farChunks.Count;
         /// <summary>Rodzic dalekich chunków (wydmy po bokach świata).</summary>
@@ -178,7 +183,7 @@ namespace ToTheStars.Runtime.Terrain
             }
 
             Vector3 p = streamTarget.position;
-            int farRows = Mathf.Max(1, Mathf.CeilToInt((Field.TrackEnd + lengthAfterPeak - zStart) / farChunkSize));
+            int farRows = Mathf.Max(1, Mathf.CeilToInt((WorldEndZ - zStart) / farChunkSize));
             int first = Mathf.Clamp(Mathf.FloorToInt((p.z - keepBehind - zStart) / farChunkSize), 0, farRows - 1);
             int last = Mathf.Clamp(Mathf.FloorToInt((p.z + outer - zStart) / farChunkSize), 0, farRows - 1);
 

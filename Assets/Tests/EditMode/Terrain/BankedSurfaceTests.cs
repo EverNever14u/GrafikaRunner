@@ -140,6 +140,39 @@ namespace ToTheStars.Tests.EditMode.Terrain
         }
 
         [Test]
+        public void FarDunes_AlsoGrowBeyondTheEndOfTheWorld_AcrossTheWholeWidth()
+        {
+            const float end = 300f;
+            var with = new BankedSurface(new SlopedField(), FarBanks(25f), 5, farDunesFromZ: end);
+            var without = new BankedSurface(new SlopedField(), FarBanks(0f), 5, farDunesFromZ: end);
+
+            for (float x = -30f; x <= 30f; x += 6f)
+                Assert.AreEqual(without.Height(x, end - 1f), with.Height(x, end - 1f), 1e-5f, "the track before is unchanged");
+
+            float min = float.MaxValue, max = float.MinValue;
+            for (float x = -30f; x <= 30f; x += 3f)
+            for (float z = end + 150f; z < end + 600f; z += 11f)
+            {
+                float extra = with.Height(x, z) - without.Height(x, z);
+                Assert.GreaterOrEqual(extra, -1e-4f);
+                min = Mathf.Min(min, extra);
+                max = Mathf.Max(max, extra);
+            }
+            Assert.Greater(max - min, 0.4f * 25f, "dunes in the background behind the ramp");
+        }
+
+        [Test]
+        public void Banks_FadeOut_BeyondTheEndOfTheWorld_NoCorridorBehindTheRamp()
+        {
+            const float end = 300f;
+            var s = new BankedSurface(new SlopedField(), FarBanks(0f), 5, farDunesFromZ: end); // same skarpy, bez wydm
+            Assert.Greater(s.Height(70f, end - 10f) - Field(70f, end - 10f), 7.9f, "banks along the track as before");
+            float far = end + 80f + 10f; // za strefą przejścia (farDuneBlend = 80)
+            Assert.AreEqual(Field(70f, far), s.Height(70f, far), 1e-3f, "open desert behind the ramp, no bank walls");
+            Assert.AreEqual(Field(-50f, far), s.Height(-50f, far), 1e-3f);
+        }
+
+        [Test]
         public void FarDunes_ZeroHeight_LeavesTheBankPlateau()
         {
             var flat = new BankedSurface(new SlopedField(), FarBanks(0f), 5);

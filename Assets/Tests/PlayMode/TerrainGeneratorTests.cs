@@ -127,6 +127,16 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Terrain_ContinuesBeyondThePeak_AsFarAsTheFog()
+        {
+            generator.SetFogDistance(320f);
+            generator.Generate(13);
+            yield return null;
+            Bounds(root, out _, out float maxZ);
+            Assert.GreaterOrEqual(maxZ, generator.Field.TrackEnd + 320f, "dunes behind the ramp, not the edge of the world");
+        }
+
+        [UnityTest]
         public IEnumerator WithoutStreamTarget_NoFarDunes()
         {
             generator.Generate(12);

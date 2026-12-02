@@ -22,6 +22,8 @@ namespace ToTheStars.Core.Terrain
         [Header("Góra końcowa")]
         public float mountainLength = 150f;
         public float peakHeight = 60f;
+        [UnityEngine.Tooltip("Za szczytem góra opada z powrotem do poziomu pustyni na tej długości [m] (dalej wydmy w tle).")]
+        public float mountainBackLength = 90f;
         [Tooltip("Pas bez wydm tuż przed górą.")]
         public float mountainClearance = 40f;
 

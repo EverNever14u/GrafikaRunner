@@ -49,6 +49,23 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Launch_ModelKeepsItsAngle_ThenTurnsSmoothlyIntoTheFlight()
+        {
+            for (int i = 0; i < 10; i++) yield return null;
+            Quaternion before = ship.transform.rotation;
+
+            // finał: statek zamrożony, a cały obiekt gracza dostaje kąt lotu w jednej klatce (jak w FinaleDirector)
+            player.Freeze();
+            playerGo.transform.rotation = Quaternion.Euler(-39f, 0f, 0f);
+            yield return null;
+            Assert.Less(Quaternion.Angle(before, ship.transform.rotation), 4f, "no sudden jump of the model at take-off");
+
+            yield return new WaitForSeconds(1.5f);
+            Assert.Less(Quaternion.Angle(ship.transform.localRotation, Quaternion.identity), 2f,
+                "after a moment the model points exactly along the flight");
+        }
+
+        [UnityTest]
         public IEnumerator ShipVisual_BuildsMeshWithOneSubmeshPerPart()
         {
             yield return null;

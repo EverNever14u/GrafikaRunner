@@ -5,39 +5,41 @@ using UnityEngine;
 namespace ToTheStars.Core.Game
 {
     /// <summary>
-    /// Start w gwiazdy jako funkcja czasu: statek odpala silniki i leci coraz szybciej w górę (ruch jednostajnie przyspieszony
-    /// od prędkości, z jaką zjechał z rampy), dziób zadziera się w stronę lotu, niebo ciemnieje do kosmosu, pojawiają się gwiazdy.
+    /// Start w gwiazdy jako funkcja czasu: statek leci <b>po prostej</b> w kierunku, w jakim wybił się z rampy (kąt bez zmian,
+    /// w granicach min–max), coraz szybciej — ruch jednostajnie przyspieszony od prędkości zjazdu z rampy. Niebo ciemnieje
+    /// do kosmosu, pojawiają się gwiazdy.
     /// </summary>
     public readonly struct LaunchSequence
     {
         readonly Vector3 start;
-        readonly Vector3 velocity;
-        readonly Vector3 acceleration;
+        readonly Vector3 direction;
+        readonly float startSpeed;
+        readonly float pitch;
         readonly FinaleSettings s;
 
         public LaunchSequence(Vector3 startPosition, Vector3 startVelocity, FinaleSettings settings)
         {
             s = settings ?? throw new ArgumentNullException(nameof(settings));
             start = startPosition;
-            velocity = new Vector3(0f, Math.Max(0f, startVelocity.y), Math.Max(0f, startVelocity.z)); // bez dryfu w bok
-            acceleration = new Vector3(0f, s.launchAccelerationUp, s.launchAccelerationForward);
+
+            // kąt wybicia z rampy (bez dryfu w bok), w granicach
+            float vy = startVelocity.y, vz = Math.Max(0f, startVelocity.z);
+            float angle = vy <= 0f && vz <= 0f ? s.minLaunchPitch : (float)(Math.Atan2(vy, vz) * 180.0 / Math.PI);
+            pitch = Math.Min(Math.Max(angle, s.minLaunchPitch), Math.Max(s.minLaunchPitch, s.maxPitch));
+
+            float rad = pitch * Mathf.Deg2Rad;
+            direction = new Vector3(0f, (float)Math.Sin(rad), (float)Math.Cos(rad));
+            startSpeed = Math.Max(0f, Vector3.Dot(new Vector3(0f, vy, vz), direction));
         }
 
-        public Vector3 PositionAt(float t)
-        {
-            t = Math.Max(0f, t);
-            return start + velocity * t + 0.5f * t * t * acceleration;
-        }
+        float Distance(float t) => startSpeed * t + 0.5f * Math.Max(0f, s.launchAcceleration) * t * t;
 
-        public Vector3 VelocityAt(float t) => velocity + acceleration * Math.Max(0f, t);
+        public Vector3 PositionAt(float t) => start + direction * Distance(Math.Max(0f, t));
 
-        /// <summary>Zadarcie dziobu [°] w stronę lotu, z limitem.</summary>
-        public float PitchAt(float t)
-        {
-            var v = VelocityAt(t);
-            float pitch = (float)(Math.Atan2(v.y, Math.Max(1e-3f, v.z)) * 180.0 / Math.PI);
-            return Math.Min(pitch, s.maxPitch);
-        }
+        public Vector3 VelocityAt(float t) => direction * (startSpeed + Math.Max(0f, s.launchAcceleration) * Math.Max(0f, t));
+
+        /// <summary>Kąt lotu [°] — stały: statek leci prosto, tak jak wystrzelił.</summary>
+        public float PitchAt(float t) => pitch;
 
         /// <summary>0 = zwykłe niebo, 1 = kosmos.</summary>
         public float SkyBlend(float t)

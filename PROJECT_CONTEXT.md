@@ -100,7 +100,7 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
 | Model statku (v2) | **Proceduralna siatka w kodzie** (`ShipMeshBuilder`, testowalna jak teren). |
 | Sekcje toru | **Zostają** — rytm odcinków o różnej gęstości wydm się podoba. |
 | Skalowalność | Zmiana szerokości toru (np. **10×**) ma być **zmianą parametru**, nie przebudową (patrz 4.3/3). |
-| **UI w scenie** | **Całe UI to obiekty w scenie** (Canvas `UI` → panele `Hud`, `StartMenu`, `Credits`), które przesuwa się i edytuje w edytorze — **nie jest generowane z kodu w grze**. Skrypty UI trzymają tylko referencje i logikę (teksty wartości, paski, przyciski). Nowe elementy UI dodaje się jako obiekty w scenie i podpina w inspektorze. Kodowy `BuildDefaultUi` służy wyłącznie testom i jednorazowemu utworzeniu brakującej sekcji (**Create Game UI**, nie nadpisuje istniejących); **żadne narzędzie nie może kasować ani przebudowywać UI w scenie**, bo zniszczyłoby ręczne zmiany. Patrz Etap 9b. |
+| **UI w scenie** | **Całe UI to obiekty w scenie** (Canvas `UI` → panele `Hud`, `StartMenu`, `Credits`), które przesuwa się i edytuje w edytorze — **nie jest generowane z kodu w grze**. Skrypty UI trzymają tylko referencje i logikę (teksty wartości, paski, przyciski). Nowe elementy UI dodaje się jako obiekty w scenie i podpina w inspektorze. Kodowy `BuildDefaultUi` służy wyłącznie testom i jednorazowemu utworzeniu brakującej sekcji (**Create Game UI**, nie nadpisuje istniejących); **nowe elementy do istniejącej sekcji** (np. panel „Jak grać”) Create Game UI dokłada metodą typu `AddHelpUi` — tworzy tylko brakujące obiekty i nie rusza reszty (wyjątek: zrobienie miejsca przez przesunięcie elementu, który stoi w domyślnym miejscu); **żadne narzędzie nie może kasować ani przebudowywać UI w scenie**, bo zniszczyłoby ręczne zmiany. Patrz Etap 9b. |
 
 ### 4.3 Uwagi z testu gry po Etapie 3
 
@@ -791,6 +791,55 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    emisja wokół gracza, przyklejanie do terenu, kolor oświetlonego piasku) — po testach w grze (najpierw za gęste, potem rzadsze
    i szybsze) autor uznał, że nie pasują. Nie były commitowane; kod, testy, ustawienia presetu i obiekt w scenie usunięte.
    Wniosek na przyszłość: smuga w dokładnie tym samym kolorze co piasek jest na nim niewidoczna — trzeba ją rozjaśnić.
+
+### Etap 9d — Zakończenie: dłuższa rampa, lot po prostej, kamera (TDD) ✅
+> **Decyzje (2026-12-02):** rampa dłuższa; statek po wystrzale leci **prosto, pod kątem wybicia** (bez zadzierania dziobu);
+> kamera **jeszcze chwilę jedzie za statkiem**, a gdy ten oddali się od powierzchni — zatrzymuje się i patrzy; potem napisy.
+
+**Zrobione:**
+- [x] Rampa (presety Default i Fast): `mountainLength` 150 → **300 m**, `peakHeight` 60 → **80 m** (profil t³: wybicie
+      3·80/300 ≈ 0,8 → ~39°, zamiast ~50°; podjazd dwa razy dłuższy i łagodniejszy).
+- [x] `LaunchSequence`: lot po prostej w kierunku wybicia (bez dryfu w bok), kąt stały w granicach `minLaunchPitch` (15°) –
+      `maxPitch` (75°), ruch jednostajnie przyspieszony wzdłuż kierunku (`launchAcceleration` 40 m/s² — zastępuje
+      `launchAccelerationUp/Forward`). Testy przepisane świadomie: zamiast „nos się zadziera” — „leci po prostej”, „kąt stały”,
+      płaskie / strome wybicie w granicach.
+- [x] Kamera: `FinaleSettings.ShouldReleaseCamera` — kamera jedzie za statkiem do `cameraFollowTime` (2 s) albo aż statek
+      wzniesie się o `cameraReleaseHeight` (40 m), potem `CameraFollow.Watch` (stoi i patrzy). Napisy po `creditsDelay` (5,5 s),
+      czyli po puszczeniu kamery (test pilnuje kolejności).
+- [x] **Bez skoku kąta modelu przy wybiciu** (poprawka po teście): model (`ShipVisual`) w jeździe ma własne pochylenie dziobu
+      (na rampie do limitu 30°), a finał w jednej klatce obraca cały obiekt gracza o kąt lotu → przez chwilę ~69°. Teraz
+      w chwili zamrożenia model zachowuje swój kąt w świecie i płynnie (~0,5 s) obraca się w kierunek lotu.
+- [x] **Wydmy za rampą** (poprawka po teście): za szczytem był płaskowyż 80 m na 60 m, a dalej pustka. Teraz góra opada
+      do poziomu pustyni na `mountainBackLength` (90 m, smootherstep), `BankedSurface` za końcem świata (`farDunesFromZ` =
+      szczyt + opadanie) dokłada dalekie wydmy na całej szerokości i wygasza skarpy (otwarta pustynia, bez korytarza),
+      a `TerrainGenerator` buduje teren za szczytem co najmniej do zasięgu widoczności (`WorldEndZ`). Test `DuneFieldTests`
+      „za szczytem wysokość = szczyt” zastąpiony przez „za szczytem góra opada do pustyni”.
+- Obserwacja: w dzień słońce stoi na 38° prosto przed trasą, a wybicie to ~39° → statek leci dokładnie w tarczę słońca
+  i znika w blasku (do decyzji: zostawić jako „lot w światło” albo przesunąć słońce / kąt).
+- Testy: 334 EditMode (`LaunchSequenceTests` przepisane; +opadanie za szczytem, +wydmy i brak skarp za końcem świata)
+  + 70 PlayMode (+`Finale_ShipFliesStraight_CameraFollowsFirst_ThenLetsGo`, +model bez skoku przy wybiciu,
+  +teren za szczytem do zasięgu mgły).
+
+### Etap 9e — Menu: kamera od dołu i z boku, „Jak grać” (TDD) ✅
+> **Decyzje (2026-12-02):** na ekranie startowym patrzymy na statek **od dołu i z boku**, a po starcie kamera **płynnie
+> przelatuje** za statek; przyciski ułożone sensownie; przycisk ze **sterowaniem i celem gry**. Zasada „UI w scenie” obowiązuje.
+
+**Zrobione:**
+- [x] `Core/CameraRig/MenuCameraShot` + `CameraRigSettings` (preset, sekcja kamery — „Ekran startowy”): kamera nisko przy piasku
+      (`menuHeightAboveGround` 0,2 m), `menuSide` 8 m w bok, `menuForward` 3 m przed, patrzy na statek od dołu
+      (`menuLookHeight` 0,9 m) i `menuLookAhead` 3 m przed dziób → statek w lewej części kadru, dziobem w stronę przycisków;
+      `menuFov` 45°. Po starcie `Blend` (smootherstep, `menuTransitionTime` 1,8 s) z ujęcia menu do kamery zza pleców.
+      `CameraFollow`: menu = `player.IsHeld`; ujęcie zapamiętane w chwili startu, potem Lerp/Slerp pozycji, obrotu i FOV.
+- [x] Menu (prawa kolumna): **UCIEKNIJ DO GWIAZD** (główny) + ENTER, pod spodem drugorzędne **STEROWANIE** i **OPCJE**.
+- [x] Panel **„Jak grać”** (`HelpPanel`, na całym ekranie jak opcje): po lewej **cel gry**, po prawej **sterowanie** (jeden tekst
+      TMP z tabulatorem `<pos>` — klawisz + czynność, wiersze zawsze równo; zgodne z `DevicePlayerInput`: A/D i strzałki — skręt,
+      Shift + A/D — teleport, Shift — podgląd teleportu, Spacja — nurkowanie, Enter — start), „WRÓĆ”. Start zablokowany, gdy
+      panel otwarty. Do istniejącej sceny dołożone przez **Create Game UI** (`StartMenu.AddHelpUi` — tylko brakujące obiekty;
+      „Opcje” zjechały niżej, bo stały w domyślnym miejscu).
+- Sprzątanie: ręczne testy finału kodem P zapisały w PlayerPrefs „rekord” 0:01.1 — przywrócony poprzedni 0:53.2.
+  Do decyzji: nie zapisywać wyników przejazdów z kodem P (warp robi z rekordu fikcję).
+- Testy: 339 EditMode (+6 `MenuCameraShotTests`) + 73 PlayMode (+1 kamera menu → przelot za statek, +2 „Jak grać”).
+  Ustabilizowany `Credits_RollIn_AndEndWithThanks` (czeka do 5 s czasu zamiast 200 klatek).
 
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.

@@ -124,7 +124,15 @@ namespace ToTheStars.Core.Terrain
         {
             double start = s.MountainStart, length = s.mountainLength, peak = s.peakHeight;
             if (z <= start) { m = 0; m1 = 0; return; }
-            if (z > s.trackLength) { m = peak; m1 = 0; return; }
+            if (z > s.trackLength)
+            {
+                // za szczytem (krawędź skoczni) góra łagodnie opada do poziomu pustyni
+                double back = Math.Max(1.0, s.mountainBackLength);
+                double u = (z - s.trackLength) / back;
+                m = peak * (1.0 - Smooth.Step(u));
+                m1 = -peak * Smooth.StepD1(u) / back;
+                return;
+            }
             double t = (z - start) / length;
             m = peak * t * t * t;
             m1 = 3 * peak * t * t / length;

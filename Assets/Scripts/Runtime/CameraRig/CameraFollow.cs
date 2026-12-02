@@ -23,7 +23,14 @@ namespace ToTheStars.Runtime.CameraRig
         CameraRigSettings rigSettings;
         CameraRigModel rig;
 
-        CameraRigSettings Settings => tuning?.Current != null ? tuning.Current.Camera : fallbackSettings;
+        public CameraRigSettings Settings => tuning?.Current != null ? tuning.Current.Camera : fallbackSettings;
+
+        // ekran startowy → jazda: ujęcie menu zapamiętane w chwili startu i płynne przejście do kamery zza pleców
+        bool inMenuShot;
+        float sinceStart = float.MaxValue;
+        Vector3 menuPosition;
+        Quaternion menuRotation;
+        float menuFovAtStart;
         Camera cam;
         PlayerController player;
         Vector3 lastTargetPosition;
@@ -103,8 +110,29 @@ namespace ToTheStars.Runtime.CameraRig
             if (player == null || player.transform != target) player = target.GetComponent<PlayerController>();
 
             float dt = Time.deltaTime;
-            float speed = TargetSpeed(dt);
+            var s = Settings;
 
+            // ekran startowy: ujęcie z boku i od dołu (statek stoi)
+            if (player != null && player.IsHeld)
+            {
+                float groundY = ground != null ? ground(target.position.x, target.position.z) : target.position.y;
+                menuPosition = MenuCameraShot.Position(target.position, groundY, s);
+                menuRotation = Quaternion.LookRotation(MenuCameraShot.LookPoint(target.position, s) - menuPosition, Vector3.up);
+                menuFovAtStart = s.menuFov;
+                transform.SetPositionAndRotation(menuPosition, menuRotation);
+                cam.fieldOfView = s.menuFov;
+                inMenuShot = true;
+                initialized = false; // po starcie kamera zza pleców ustawi się od razu na swoim miejscu
+                lastTargetPosition = target.position;
+                return;
+            }
+            if (inMenuShot)
+            {
+                inMenuShot = false;
+                sinceStart = 0f;
+            }
+
+            float speed = TargetSpeed(dt);
             if (!initialized)
             {
                 rig.Reset(target.position, speed, ground);
@@ -115,8 +143,24 @@ namespace ToTheStars.Runtime.CameraRig
                 rig.Step(target.position, speed, dt, ground);
             }
 
-            transform.SetPositionAndRotation(rig.Position, rig.Rotation);
-            cam.fieldOfView = rig.Fov;
+            // tuż po starcie: płynny przelot z ujęcia menu za statek
+            float blend = 1f;
+            if (sinceStart < float.MaxValue)
+            {
+                blend = MenuCameraShot.Blend(sinceStart, s);
+                sinceStart = blend >= 1f ? float.MaxValue : sinceStart + dt;
+            }
+            if (blend < 1f)
+            {
+                transform.SetPositionAndRotation(Vector3.Lerp(menuPosition, rig.Position, blend),
+                    Quaternion.Slerp(menuRotation, rig.Rotation, blend));
+                cam.fieldOfView = Mathf.Lerp(menuFovAtStart, rig.Fov, blend);
+            }
+            else
+            {
+                transform.SetPositionAndRotation(rig.Position, rig.Rotation);
+                cam.fieldOfView = rig.Fov;
+            }
             lastTargetPosition = target.position;
         }
 

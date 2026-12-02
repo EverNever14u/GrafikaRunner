@@ -80,6 +80,19 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Finale_ShipFliesStraight_CameraFollowsFirst_ThenLetsGo()
+        {
+            yield return null;
+            director.BeginFinale();
+            Assert.IsFalse(director.CameraReleased, "right after the launch the camera still follows the ship");
+            float pitch0 = playerGo.transform.eulerAngles.x;
+
+            yield return new WaitForSeconds(director.FinaleOptions.cameraFollowTime + 0.3f);
+            Assert.IsTrue(director.CameraReleased, "once away from the ground the camera stands still");
+            Assert.AreEqual(pitch0, playerGo.transform.eulerAngles.x, 1e-3f, "the nose does not turn — straight flight");
+        }
+
+        [UnityTest]
         public IEnumerator Finale_AlwaysWins_EvenWhenSlow()
         {
             yield return null;
@@ -97,7 +110,9 @@ namespace ToTheStars.Tests.PlayMode
             yield return null;
             director.BeginFinale();
 
-            for (int i = 0; i < 200 && director.State != GameState.Finished; i++) yield return null;
+            // czekamy czas (do 5 s), a nie liczbę klatek — tempo klatek w testach bywa różne (wcześniej test bywał czerwony)
+            float until = Time.time + 5f;
+            while (director.State != GameState.Finished && Time.time < until) yield return null;
 
             Assert.AreEqual(GameState.Finished, director.State);
             Assert.IsTrue(director.Credits.IsRunning);

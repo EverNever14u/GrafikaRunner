@@ -137,6 +137,35 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator HelpButton_ShowsTheGoalAndControls_AndBackReturnsToTheMenu()
+        {
+            Create(menu: true);
+            yield return null;
+
+            Assert.IsTrue(director.Menu.HasHelpUi, "how-to-play panel exists");
+            director.Menu.OpenHelp();
+            Assert.IsTrue(director.Menu.HelpOpen);
+            StringAssert.Contains("gwiazdy", director.Menu.HelpText, "goal of the game");
+            StringAssert.Contains("SHIFT", director.Menu.HelpText, "controls: teleport");
+            StringAssert.Contains("SPACJA", director.Menu.HelpText, "controls: dive");
+
+            director.Menu.CloseHelp();
+            Assert.IsFalse(director.Menu.HelpOpen);
+            Assert.IsTrue(director.Menu.IsVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator StartButton_IsIgnored_WhileHelpIsOpen()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenHelp();
+            director.Menu.PressStart();
+            yield return null;
+            Assert.AreEqual(GameState.Menu, director.State, "reading the controls does not start the run");
+        }
+
+        [UnityTest]
         public IEnumerator StartButton_IsIgnored_WhileOptionsAreOpen()
         {
             Create(menu: true);
