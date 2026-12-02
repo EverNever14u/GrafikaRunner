@@ -21,10 +21,20 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] Camera targetCamera;
         [Tooltip("Materiał gwiazd (shader ToTheStars/Unfogged). Puste = tworzony w locie.")]
         [SerializeField] Material starsMaterial;
+        [Tooltip("Materiał nieba (shader ToTheStars/Sky). Puste = tworzony w locie.")]
+        [SerializeField] Material skyMaterial;
+
+        public const string SkyShaderName = "ToTheStars/Sky";
 
         [NonSerialized] readonly VisualSettings fallback = new VisualSettings();
         static readonly int ExposureId = Shader.PropertyToID("_Exposure");
-        static readonly int AtmosphereId = Shader.PropertyToID("_AtmosphereThickness");
+        static readonly int ZenithId = Shader.PropertyToID("_ZenithColor");
+        static readonly int HorizonId = Shader.PropertyToID("_HorizonColor");
+        static readonly int SunColorId = Shader.PropertyToID("_SunColor");
+        static readonly int SunDirectionId = Shader.PropertyToID("_SunDirection");
+        static readonly int SunSizeId = Shader.PropertyToID("_SunSize");
+        static readonly int HaloSizeId = Shader.PropertyToID("_HaloSize");
+        static readonly int HaloStrengthId = Shader.PropertyToID("_HaloStrength");
 
         TuningBinding tuning;
         Material skyInstance;
@@ -33,6 +43,8 @@ namespace ToTheStars.Runtime.Game
 
         public VisualSettings Settings => tuning?.Current != null ? tuning.Current.Visuals : fallback;
         public StarDome Stars => stars;
+        /// <summary>Materiał nieba w użyciu (kopia — asset zostaje nietknięty).</summary>
+        public Material Sky => skyInstance;
         /// <summary>Czas cyklu (czas przejazdu); można nadpisać w testach.</summary>
         public float? TimeOverride { get; set; }
 
@@ -47,11 +59,8 @@ namespace ToTheStars.Runtime.Game
                 foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
                     if (l.type == LightType.Directional) { sun = l; break; }
 
-            if (RenderSettings.skybox != null)
-            {
-                skyInstance = new Material(RenderSettings.skybox);
-                RenderSettings.skybox = skyInstance;
-            }
+            skyInstance = CreateSky();
+            if (skyInstance != null) RenderSettings.skybox = skyInstance;
             if (moon == null)
             {
                 moon = new GameObject("Moon").AddComponent<Light>();
@@ -71,6 +80,14 @@ namespace ToTheStars.Runtime.Game
             tuning?.Dispose();
             if (skyInstance != null) Destroy(skyInstance);
             if (createdMoon && moon != null) Destroy(moon.gameObject);
+        }
+
+        Material CreateSky()
+        {
+            if (skyMaterial != null) return new Material(skyMaterial);
+            var shader = Shader.Find(SkyShaderName);
+            if (shader != null) return new Material(shader) { name = "Sky (runtime)" };
+            return RenderSettings.skybox != null ? new Material(RenderSettings.skybox) : null;
         }
 
         float CurrentTime => TimeOverride ?? (player != null ? player.SimulationTime : 0f);
@@ -104,8 +121,15 @@ namespace ToTheStars.Runtime.Game
             RenderSettings.fogEndDistance = s.fogEnd;
             if (skyInstance != null)
             {
-                if (skyInstance.HasProperty(ExposureId)) skyInstance.SetFloat(ExposureId, day.SkyExposure(t));
-                if (skyInstance.HasProperty(AtmosphereId)) skyInstance.SetFloat(AtmosphereId, day.Atmosphere(t));
+                skyInstance.SetColor(ZenithId, day.SkyZenith(t));
+                skyInstance.SetColor(HorizonId, day.SkyHorizon(t));
+                skyInstance.SetColor(SunColorId, day.SunDiscColor(t));
+                Vector3 towardsSun = -(day.SunRotation(t) * Vector3.forward);
+                skyInstance.SetVector(SunDirectionId, towardsSun);
+                skyInstance.SetFloat(SunSizeId, s.sunDiscSize);
+                skyInstance.SetFloat(HaloSizeId, s.sunHaloSize);
+                skyInstance.SetFloat(HaloStrengthId, s.sunHaloStrength);
+                skyInstance.SetFloat(ExposureId, 1f);
             }
             if (stars != null) stars.SetAlpha(day.StarsAlpha(t));
         }

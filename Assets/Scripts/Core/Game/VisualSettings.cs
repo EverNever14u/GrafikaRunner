@@ -33,15 +33,30 @@ namespace ToTheStars.Core.Game
         public Color sunColorDay = new Color(1f, 0.96f, 0.88f);
         public Color ambientNight = new Color(0.16f, 0.18f, 0.3f);
         public Color ambientDay = new Color(0.62f, 0.56f, 0.5f);
-        public Color fogNight = new Color(0.08f, 0.09f, 0.18f);
-        public Color fogSunrise = new Color(0.85f, 0.52f, 0.38f);
-        public Color fogDay = new Color(0.86f, 0.76f, 0.62f);
 
-        [Header("Niebo i mgła")]
-        public float skyExposureNight = 0.12f;
-        public float skyExposureDay = 1.3f;
-        public float atmosphereNight = 0.5f;
-        public float atmosphereDay = 1f;
+        [Header("Niebo (shader ToTheStars/Sky) — horyzont = kolor mgły")]
+        [Tooltip("Kolor nieba w zenicie w nocy.")]
+        public Color skyZenithNight = new Color(0.012f, 0.016f, 0.05f);
+        [Tooltip("Kolor horyzontu w nocy (i mgły).")]
+        public Color skyHorizonNight = new Color(0.05f, 0.06f, 0.13f);
+        [Tooltip("Zenit o wschodzie — chłodny fiolet.")]
+        public Color skyZenithSunrise = new Color(0.2f, 0.17f, 0.4f);
+        [Tooltip("Horyzont o wschodzie — brzoskwiniowy róż (nie żółty).")]
+        public Color skyHorizonSunrise = new Color(0.95f, 0.58f, 0.52f);
+        [Tooltip("Zenit w dzień — turkusowy błękit.")]
+        public Color skyZenithDay = new Color(0.3f, 0.6f, 0.78f);
+        [Tooltip("Horyzont w dzień — blady, chłodny, prawie biały.")]
+        public Color skyHorizonDay = new Color(0.82f, 0.9f, 0.92f);
+        [Tooltip("Promień tarczy słońca [°] (prawdziwe słońce ma 0.27°).")]
+        public float sunDiscSize = 3.5f;
+        [Tooltip("Promień poświaty wokół słońca [°].")]
+        public float sunHaloSize = 28f;
+        [Tooltip("Jasność tarczy słońca (HDR, > 1 = bloom).")]
+        public float sunDiscIntensity = 6f;
+        [Tooltip("Siła poświaty wokół słońca (0–1).")]
+        [Range(0f, 1f)] public float sunHaloStrength = 0.6f;
+
+        [Header("Mgła")]
         [Tooltip("Mgła (liniowa) od tej odległości [m]...")]
         public float fogStart = 220f;
         [Tooltip("...do tej — ukrywa krawędź świata.")]

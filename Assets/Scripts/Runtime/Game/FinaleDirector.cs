@@ -46,7 +46,6 @@ namespace ToTheStars.Runtime.Game
         [NonSerialized] readonly DebugSettings fallbackDebug = new DebugSettings();
 
         static readonly int ExposureId = Shader.PropertyToID("_Exposure");
-        static readonly int AtmosphereId = Shader.PropertyToID("_AtmosphereThickness");
 
         TuningBinding tuning;
         GameStateMachine machine;
@@ -55,7 +54,7 @@ namespace ToTheStars.Runtime.Game
         float stars0, fogStart0, fogEnd0;
         Material skyInstance;
         Camera cam;
-        float exposure0 = 1f, atmosphere0 = 1f, sunIntensity0 = 1f, ambientIntensity0 = 1f;
+        float exposure0 = 1f, sunIntensity0 = 1f, ambientIntensity0 = 1f;
         Color ambient0, fog0, background0;
 
         public FinaleSettings FinaleOptions => tuning?.Current != null ? tuning.Current.Finale : fallbackFinale;
@@ -216,7 +215,6 @@ namespace ToTheStars.Runtime.Game
             if (skyInstance != null)
             {
                 if (skyInstance.HasProperty(ExposureId)) skyInstance.SetFloat(ExposureId, Mathf.Lerp(exposure0, 0.03f, sky));
-                if (skyInstance.HasProperty(AtmosphereId)) skyInstance.SetFloat(AtmosphereId, Mathf.Lerp(atmosphere0, 0f, sky));
             }
             if (sun != null) sun.intensity = Mathf.Lerp(sunIntensity0, sunIntensity0 * 0.3f, sky);
             RenderSettings.ambientLight = Color.Lerp(ambient0, spaceColor * 4f, sky);
@@ -248,7 +246,6 @@ namespace ToTheStars.Runtime.Game
             {
                 skyInstance = new Material(RenderSettings.skybox);
                 if (skyInstance.HasProperty(ExposureId)) exposure0 = skyInstance.GetFloat(ExposureId);
-                if (skyInstance.HasProperty(AtmosphereId)) atmosphere0 = skyInstance.GetFloat(AtmosphereId);
                 RenderSettings.skybox = skyInstance;
             }
         }

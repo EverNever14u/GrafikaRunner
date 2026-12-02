@@ -63,12 +63,81 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void Ambient_And_Fog_GoFromNightToDay()
+        public void Ambient_GoesFromNightToDay()
         {
             Assert.AreEqual(S.ambientNight, Day.Ambient(0f));
             Assert.AreEqual(S.ambientDay, Day.Ambient(100f));
-            Assert.AreEqual(S.fogNight, Day.FogColor(0f));
-            Assert.AreEqual(S.fogDay, Day.FogColor(100f));
+        }
+
+        // ---------- niebo (Etap 9c) ----------
+
+        static float Luminance(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+
+        [Test]
+        public void Sky_GoesFromNightToDay()
+        {
+            Assert.AreEqual(S.skyZenithNight, Day.SkyZenith(0f));
+            Assert.AreEqual(S.skyHorizonNight, Day.SkyHorizon(0f));
+            Assert.AreEqual(S.skyZenithDay, Day.SkyZenith(100f));
+            Assert.AreEqual(S.skyHorizonDay, Day.SkyHorizon(100f));
+        }
+
+        [Test]
+        public void Sky_IsDarkAtNight_AndBrightByDay()
+        {
+            Assert.Less(Luminance(Day.SkyHorizon(0f)), 0.15f);
+            Assert.Less(Luminance(Day.SkyZenith(0f)), 0.1f);
+            Assert.Greater(Luminance(Day.SkyHorizon(100f)), 0.7f);
+            Assert.Greater(Luminance(Day.SkyZenith(100f)), 0.35f);
+        }
+
+        [Test]
+        public void DaySky_IsCool_NotYellow()
+        {
+            Color zenith = Day.SkyZenith(100f), horizon = Day.SkyHorizon(100f);
+            Assert.Greater(zenith.b, zenith.r + 0.2f, "blue-turquoise zenith");
+            Assert.GreaterOrEqual(horizon.b, horizon.r, "pale, cool horizon — contrasts with the warm sand");
+            Assert.GreaterOrEqual(horizon.g, horizon.r);
+        }
+
+        [Test]
+        public void SunriseSky_HasVioletZenith_AndWarmHorizon()
+        {
+            float sunrise = S.nightDuration + S.sunriseDuration * 0.3f;
+            Color zenith = Day.SkyZenith(sunrise), horizon = Day.SkyHorizon(sunrise);
+            Assert.Greater(zenith.b, zenith.r, "cool, violet zenith");
+            Assert.Greater(horizon.r, horizon.b + 0.2f, "peach glow at the horizon");
+            Assert.Greater(horizon.r, horizon.g, "peach/pink, not yellow");
+        }
+
+        [Test]
+        public void SkyHorizon_IsBrighterThanZenith_ByDay()
+        {
+            Assert.Greater(Luminance(Day.SkyHorizon(100f)), Luminance(Day.SkyZenith(100f)));
+        }
+
+        [Test]
+        public void FogColor_MatchesTheSkyHorizon_AtAnyTime()
+        {
+            for (float t = 0f; t <= 40f; t += 0.5f)
+                Assert.AreEqual(Day.SkyHorizon(t), Day.FogColor(t), $"t={t}: fog must melt into the sky");
+        }
+
+        [Test]
+        public void SunDisc_IsHdr_ForBloom()
+        {
+            Color day = Day.SunDiscColor(100f);
+            Assert.Greater(day.maxColorComponent, 1.5f, "brighter than white → bloom");
+            Color sunrise = Day.SunDiscColor(S.nightDuration + S.sunriseDuration * 0.3f);
+            Assert.Greater(sunrise.r, sunrise.b, "warm disc at sunrise");
+        }
+
+        [Test]
+        public void SunDisc_IsLarge_AndHaloIsWider()
+        {
+            var s = new VisualSettings();
+            Assert.GreaterOrEqual(s.sunDiscSize, 2f, "big, dramatic sun [deg]");
+            Assert.Greater(s.sunHaloSize, s.sunDiscSize * 3f);
         }
 
         [Test]

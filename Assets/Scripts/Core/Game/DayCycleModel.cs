@@ -41,17 +41,32 @@ namespace ToTheStars.Core.Game
 
         public Color Ambient(float t) => Color.Lerp(s.ambientNight, s.ambientDay, Phase(t));
 
-        public Color FogColor(float t)
+        /// <summary>Faza, w której wschód jest najbardziej kolorowy (ta sama co pomarańczowe słońce).</summary>
+        const float SunrisePeak = 0.15f;
+
+        /// <summary>Noc → wschód (szczyt barw) → dzień.</summary>
+        Color ThreeKey(float t, Color night, Color sunrise, Color day)
         {
             float p = Phase(t);
-            return p <= 0.3f
-                ? Color.Lerp(s.fogNight, s.fogSunrise, p / 0.3f)
-                : Color.Lerp(s.fogSunrise, s.fogDay, (p - 0.3f) / 0.7f);
+            return p <= SunrisePeak
+                ? Color.Lerp(night, sunrise, p / SunrisePeak)
+                : Color.Lerp(sunrise, day, (p - SunrisePeak) / (1f - SunrisePeak));
         }
 
-        public float SkyExposure(float t) => Mathf.Lerp(s.skyExposureNight, s.skyExposureDay, Phase(t));
+        public Color SkyZenith(float t) => ThreeKey(t, s.skyZenithNight, s.skyZenithSunrise, s.skyZenithDay);
 
-        public float Atmosphere(float t) => Mathf.Lerp(s.atmosphereNight, s.atmosphereDay, Phase(t));
+        public Color SkyHorizon(float t) => ThreeKey(t, s.skyHorizonNight, s.skyHorizonSunrise, s.skyHorizonDay);
+
+        /// <summary>Mgła ma kolor horyzontu — dalekie obiekty rozpływają się w niebie zamiast odcinać się od niego.</summary>
+        public Color FogColor(float t) => SkyHorizon(t);
+
+        /// <summary>Kolor tarczy słońca na niebie (HDR — jaśniejszy niż biel, łapie bloom).</summary>
+        public Color SunDiscColor(float t)
+        {
+            Color c = SunColor(t) * s.sunDiscIntensity;
+            c.a = 1f;
+            return c;
+        }
 
         /// <summary>Jasność księżyca: pełna w nocy, gaśnie w pierwszej połowie wschodu.</summary>
         public float MoonIntensity(float t) => s.moonIntensity * StarsAlpha(t);

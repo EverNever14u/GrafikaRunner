@@ -32,6 +32,7 @@ namespace ToTheStars.EditorTools
             }
 
             var stars = Material("Stars", "ToTheStars/Unfogged", m => m.SetColor("_BaseColor", Color.white), forceShader: true);
+            var skyMat = Material("Sky", DayCycleDirector.SkyShaderName, null, forceShader: true);
             var planet = Material("PlanetBody", "ToTheStars/Planet", null);
             var ring = Material("PlanetRing", "ToTheStars/Unfogged", m => m.SetColor("_BaseColor", new Color(0.85f, 0.75f, 0.6f, 0.55f)));
             var dot = SoftDotTexture();
@@ -53,6 +54,8 @@ namespace ToTheStars.EditorTools
             var day = Ensure<DayCycleDirector>(flow);
             Set(day, "player", player);
             Set(day, "starsMaterial", stars);
+            Set(day, "skyMaterial", skyMat);
+            RenderSettings.skybox = skyMat; // podgląd w edytorze; w grze DayCycleDirector ustawia kopię
             Set(day, "targetCamera", Camera.main);
             Set(day, "sun", RenderSettings.sun != null ? RenderSettings.sun : FindDirectional());
             var sky = Ensure<SkyPlanet>(flow);

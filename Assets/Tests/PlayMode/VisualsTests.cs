@@ -28,10 +28,12 @@ namespace ToTheStars.Tests.PlayMode
         PlayerController player;
         ScriptedInput input;
         Light sun;
+        Material originalSkybox;
 
         [SetUp]
         public void SetUp()
         {
+            originalSkybox = RenderSettings.skybox;
             terrainGo = new GameObject("Terrain");
             terrain = terrainGo.AddComponent<TerrainGenerator>();
             terrain.Generate(9);
@@ -52,6 +54,7 @@ namespace ToTheStars.Tests.PlayMode
         {
             foreach (var go in new[] { flowGo, playerGo, terrainGo, sunGo, GameObject.Find("Stars"), GameObject.Find("Moon") })
                 if (go != null) Object.Destroy(go);
+            RenderSettings.skybox = originalSkybox;
         }
 
         DayCycleDirector CreateDayCycle()
@@ -105,6 +108,29 @@ namespace ToTheStars.Tests.PlayMode
 
             Assert.AreEqual(heldAt, player.SimulationTime, 1e-5f, "run time stands still on the start screen");
             Assert.IsTrue(day.Stars.IsVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator Sky_UsesTheCustomShader_AndMeltsIntoTheFog()
+        {
+            var day = CreateDayCycle();
+            foreach (float t in new[] { 0f, 12f, 200f })
+            {
+                day.TimeOverride = t;
+                yield return null;
+
+                var sky = RenderSettings.skybox;
+                Assert.IsNotNull(sky);
+                Assert.AreEqual("ToTheStars/Sky", sky.shader.name);
+                Assert.AreSame(day.Sky, sky);
+                Color horizon = sky.GetColor("_HorizonColor");
+                Assert.AreEqual(RenderSettings.fogColor.r, horizon.r, 1e-3f, $"t={t}: horizon = fog");
+                Assert.AreEqual(RenderSettings.fogColor.g, horizon.g, 1e-3f);
+                Assert.AreEqual(RenderSettings.fogColor.b, horizon.b, 1e-3f);
+                Vector3 sunDir = sky.GetVector("_SunDirection");
+                Assert.Greater(Vector3.Dot(sunDir.normalized, -sun.transform.forward), 0.999f, "sun disc where the light comes from");
+            }
+            Assert.Greater(day.Sky.GetColor("_SunColor").maxColorComponent, 1.5f, "HDR sun by day → bloom");
         }
 
         ShipEffects CreateEffects()

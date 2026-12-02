@@ -237,6 +237,12 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 
 ## 6. Podejście TDD
 
+> **Zasada projektu: pracujemy w TDD (test driven development).** Każda nowa funkcja i każda zmiana zachowania zaczyna się od testu:
+> najpierw test (czerwony), potem minimalna implementacja (zielony), potem porządki. Dotyczy także oprawy graficznej — logika
+> (kolory, krzywe, odległości, rozmieszczenie) siedzi w testowalnych modelach w `Core/`, a komponenty Unity i shadery tylko ją wykonują
+> (Humble Object); integrację sprawdzają testy PlayMode. Nie zostawiamy czerwonych testów — test, który przestał mieć sens, zmieniamy
+> świadomie (z opisem w tym pliku), a nie wyłączamy.
+
 - Cykl **Red → Green → Refactor** dla każdej klasy z `Core/`.
 - **Zmiana zachowania = najpierw zmiana testu.** Np. `Step_OnUphill_DecreasesSpeed` (v1) zostaje zastąpiony
   przez `Step_OnUphill_IncreasesSpeed` (boost) — test czerwony → zmiana modelu → zielony.
@@ -701,6 +707,40 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
       przeszkód na trasie. Te same warunki co P (tylko w trakcie jazdy, preset `cheatsEnabled` i opcja w menu).
 - Testy: 289 EditMode + 61 PlayMode (+2: kod O daje nieśmiertelność bez przeniesienia, kod O wyłączony w opcjach;
   usunięte 2 testy zależne od starego HUD-a i pozycji hologramu).
+
+### Etap 9c — Oprawa v2: minimalizm inspirowany Journey (TDD)
+> **Decyzje (2026-12-02):** minimalistyczny look inspirowany Journey, ale **zostaje low poly** (płaskie cieniowanie, **bez brokatu**
+> piasku). Paleta: **chłodne niebo (blady turkus za dnia, fiolet + brzoskwiniowy horyzont o wschodzie, granat w nocy) kontra ciepły
+> piasek**. Mgła: **opcja C** — ekranowa, z wysokością i poświatą od słońca, kolor brany z nieba; gwiazdy i planeta bez mgły.
+> **Długie cienie** wydm przy niskim słońcu. Diagnoza wyjściowa: żółte niebo = `atmosphereDay` 2 w Default-Skybox + beżowa mgła;
+> „wyskakujące” obiekty = mgła w innym kolorze niż niebo za nimi; słońce „spod ziemi” = skończony świat, a pod horyzontem skyboxa pustka;
+> świat po bokach kończy się ~81 m od osi toru; pył spod statku ma stały kolor (świeci w nocy); bloom nie ma czego łapać (słońce nie HDR).
+
+**Plan (kolejność):**
+1. ✅ **Niebo** — własny shader `ToTheStars/Sky` zamiast Default-Skybox: gradient zenit → horyzont, pod horyzontem kolor mgły,
+   **duża tarcza słońca** (HDR → bloom) z poświatą, **przycięta do horyzontu**. Kolory nieba i słońca w `DayCycleModel` + preset;
+   **kolor mgły = kolor horyzontu** (obiekty rozpływają się w niebie). Finał dalej przyciemnia niebo przez `_Exposure`.
+   Testy: noc ciemna / dzień jasny, dzień chłodny (nie żółty), wschód: fioletowy zenit + ciepły horyzont, mgła = horyzont w każdej
+   chwili, tarcza słońca jasna (HDR > 1); PlayMode: shader nieba w scenie, horyzont nieba = kolor mgły, kierunek słońca = światło.
+   **Zrobione:** `Assets/Shaders/Sky.shader`, `Assets/Materials/Sky.mat` (Setup Visuals podpina go do `DayCycleDirector.skyMaterial`
+   i `RenderSettings.skybox`). W presecie (Oprawa → Niebo) kolory zenitu/horyzontu dla nocy, wschodu i dnia, `sunDiscSize` 3.5°,
+   `sunHaloSize` 28°, `sunDiscIntensity` 6, `sunHaloStrength`. **Usunięte** ustawienia `fogNight/Sunrise/Day`, `skyExposure*`,
+   `atmosphere*` (mgła = horyzont nieba; Default-Skybox nieużywany). Szczyt barw wschodu w fazie 0.15 (jak pomarańczowe słońce).
+   Poświata pojawia się, gdy słońce zbliża się do horyzontu (w nocy jej nie ma). Test `Ambient_And_Fog_GoFromNightToDay` zastąpiony
+   przez `Ambient_GoesFromNightToDay` + `FogColor_MatchesTheSkyHorizon_AtAnyTime`. Testy: 297 EditMode (+8) + 62 PlayMode (+1).
+2. **Mgła C** — Full Screen Pass (URP Renderer Feature) liczony z głębi: odległość + wysokość (gęsta przy ziemi), kolor z nieba
+   w danym kierunku, rozjaśnienie w stronę słońca; rysowana przed przezroczystymi, więc gwiazdy i planeta zostają niezamglone.
+   Streaming terenu i przeszkód skrócony do końca mgły + zapas (teraz 1050 m przy mgle do ~200 m). Testy: model gęstości
+   (rośnie z odległością, maleje z wysokością, 1 za końcem mgły), dystans streamingu z ustawień mgły.
+3. **Długie cienie** — zasięg i kaskady cieni URP dobrane do niskiego słońca o wschodzie (bez urwanych cieni wydm).
+4. **Pył w kolorze piasku** — kolor z modelu: kolor piasku × (otoczenie + słońce × jasność), co klatkę; mgła na pyle.
+   Testy: ciemny w nocy, ciepły o wschodzie, zawsze w odcieniu piasku.
+5. **Bloom i kolory** — próg ~0,8, ACES zamiast Neutral, korekcja w HDR, lekki split toning (chłodne cienie, ciepłe światła).
+6. **Wydmy po bokach** — dalekie pasmo terenu (81 m → 500–800 m) w niskiej rozdzielczości (oczko 8–16 m), duże łagodne wydmy
+   z szumu, płynne łączenie ze skarpami, bez kolizji, streamowane jak chunki. Testy: ciągłość na styku ze skarpą, nie wchodzi na tor,
+   deterministyczne dla seeda.
+7. **Wiatr** — system cząsteczek jadący z graczem: niskie, płaskie smugi piasku sunące przy ziemi w kierunku wiatru (preset),
+   na wysokości terenu, kolor jak pył. Później (opcjonalnie): piasek zwiewany z grzbietów wydm (`DuneField` zna grzbiety).
 
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
