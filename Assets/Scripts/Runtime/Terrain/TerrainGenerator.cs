@@ -43,7 +43,21 @@ namespace ToTheStars.Runtime.Terrain
         [SerializeField] float viewDistanceSide = 250f;
         [SerializeField] int maxChunksPerFrame = 4;
 
+        [Header("Dalekie wydmy po bokach (tylko przy streamingu)")]
+        [Tooltip("Rozmiar dalekiego chunka [m].")]
+        [SerializeField] float farChunkSize = 100f;
+        [Tooltip("Oczko siatki dalekich wydm [m] — dużo rzadsze niż przy torze (tam i tak się nie dojeżdża).")]
+        [SerializeField] float farSegmentSize = 10f;
+        [SerializeField] int maxFarChunksPerFrame = 2;
+        const float FarOverlap = 4f;
+
         readonly Dictionary<Vector2Int, GameObject> chunks = new Dictionary<Vector2Int, GameObject>();
+        // daleki chunk: x = indeks kolumny w farSpans, y = wiersz (z)
+        readonly Dictionary<Vector2Int, GameObject> farChunks = new Dictionary<Vector2Int, GameObject>();
+        readonly List<Vector2Int> farWanted = new List<Vector2Int>();
+        List<FarTerrainLayout.Span> farSpans = new List<FarTerrainLayout.Span>();
+        float farSpansOuter = -1f;
+        Transform farRoot;
         readonly List<Vector2Int> toRemove = new List<Vector2Int>();
         readonly List<Vector2Int> wanted = new List<Vector2Int>();
         Transform chunkRoot;
@@ -135,7 +149,94 @@ namespace ToTheStars.Runtime.Terrain
 
         void Update()
         {
-            if (Field != null && streamTarget != null) UpdateChunks(maxChunksPerFrame);
+            if (Field == null || streamTarget == null) return;
+            UpdateChunks(maxChunksPerFrame);
+            UpdateFarChunks(maxFarChunksPerFrame);
+        }
+
+        public int ActiveFarChunkCount => farChunks.Count;
+        /// <summary>Rodzic dalekich chunków (wydmy po bokach świata).</summary>
+        public Transform FarChunksRoot => farRoot;
+
+        /// <summary>
+        /// Dalekie wydmy po bokach: kolumny od krawędzi szczegółowych chunków do zasięgu widoczności (mgła + dodatek),
+        /// wiersze jak przy torze (przed graczem do zasięgu, za nim <see cref="keepBehind"/>). Tylko przy streamingu.
+        /// </summary>
+        void UpdateFarChunks(int budget)
+        {
+            if (farRoot == null)
+            {
+                farRoot = new GameObject("FarDunes").transform;
+                farRoot.SetParent(transform, false);
+            }
+            float outer = ViewDistanceAhead;
+            if (!Mathf.Approximately(outer, farSpansOuter))
+            {
+                DestroyFarChunks();
+                farSpans = FarTerrainLayout.Columns(-xStart, outer, farChunkSize, FarOverlap);
+                farSpansOuter = outer;
+            }
+
+            Vector3 p = streamTarget.position;
+            int farRows = Mathf.Max(1, Mathf.CeilToInt((Field.TrackEnd + lengthAfterPeak - zStart) / farChunkSize));
+            int first = Mathf.Clamp(Mathf.FloorToInt((p.z - keepBehind - zStart) / farChunkSize), 0, farRows - 1);
+            int last = Mathf.Clamp(Mathf.FloorToInt((p.z + outer - zStart) / farChunkSize), 0, farRows - 1);
+
+            toRemove.Clear();
+            foreach (var key in farChunks.Keys)
+                if (key.y < first || key.y > last) toRemove.Add(key);
+            foreach (var key in toRemove) DestroyFarChunk(key);
+
+            farWanted.Clear();
+            for (int r = first; r <= last; r++)
+            for (int c = 0; c < farSpans.Count; c++)
+                farWanted.Add(new Vector2Int(c, r));
+            farWanted.Sort((a, b) => FarDistanceSq(a, p).CompareTo(FarDistanceSq(b, p)));
+
+            foreach (var key in farWanted)
+            {
+                if (budget <= 0) break;
+                if (farChunks.ContainsKey(key)) continue;
+                farChunks[key] = CreateFarChunk(key);
+                budget--;
+            }
+        }
+
+        float FarDistanceSq(Vector2Int key, Vector3 p)
+        {
+            var span = farSpans[key.x];
+            float cx = 0.5f * (span.Min + span.Max) - p.x;
+            float cz = zStart + (key.y + 0.5f) * farChunkSize - p.z;
+            return cx * cx + cz * cz;
+        }
+
+        GameObject CreateFarChunk(Vector2Int key)
+        {
+            var span = farSpans[key.x];
+            float inner = -xStart - FarOverlap; // wewnętrzna krawędź dalekich chunków (pod szczegółowymi)
+            float z0 = zStart + key.y * farChunkSize;
+            int segX = Mathf.Max(1, Mathf.CeilToInt((span.Max - span.Min) / farSegmentSize));
+            int segZ = Mathf.Max(1, Mathf.CeilToInt(farChunkSize / farSegmentSize));
+            var data = TerrainMeshBuilder.Build(
+                (x, z) => Surface.Height(x, z) + FarTerrainLayout.SkirtOffset(Mathf.Abs(x) - inner),
+                span.Min, span.Max, z0, z0 + farChunkSize, segX, segZ);
+            return CreateMeshObject($"FarDunes_{key.x}_{key.y}", data, farRoot);
+        }
+
+        void DestroyFarChunk(Vector2Int key)
+        {
+            var go = farChunks[key];
+            farChunks.Remove(key);
+            if (go == null) return;
+            Destroy(go.GetComponent<MeshFilter>().sharedMesh);
+            Destroy(go);
+        }
+
+        void DestroyFarChunks()
+        {
+            toRemove.Clear();
+            toRemove.AddRange(farChunks.Keys);
+            foreach (var key in toRemove) DestroyFarChunk(key);
         }
 
         void UpdateChunks(int budget)
@@ -203,8 +304,12 @@ namespace ToTheStars.Runtime.Terrain
             float z0 = zStart + key.y * chunkLength;
             var data = TerrainMeshBuilder.Build(Surface.Height, x0, x0 + chunkWidth,
                 z0, z0 + chunkLength, segmentsPerChunkX, segmentsPerChunkZ);
+            return CreateMeshObject($"DuneChunk_{key.x}_{key.y}", data, chunkRoot);
+        }
 
-            var mesh = new Mesh { name = $"DuneChunk_{key.x}_{key.y}" };
+        GameObject CreateMeshObject(string name, MeshData data, Transform parent)
+        {
+            var mesh = new Mesh { name = name };
             if (data.vertices.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(data.vertices);
             mesh.SetNormals(data.normals);
@@ -212,7 +317,7 @@ namespace ToTheStars.Runtime.Terrain
             mesh.RecalculateBounds();
 
             var go = new GameObject(mesh.name);
-            go.transform.SetParent(chunkRoot, false);
+            go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();
             if (material != null) renderer.sharedMaterial = material;
@@ -242,6 +347,11 @@ namespace ToTheStars.Runtime.Terrain
             foreach (var key in toRemove) DestroyChunk(key);
             if (chunkRoot != null) Destroy(chunkRoot.gameObject);
             chunkRoot = null;
+
+            DestroyFarChunks();
+            if (farRoot != null) Destroy(farRoot.gameObject);
+            farRoot = null;
+            farSpansOuter = -1f;
         }
     }
 }

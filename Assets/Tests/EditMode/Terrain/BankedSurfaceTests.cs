@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using ToTheStars.Core.Terrain;
+using UnityEngine;
 
 namespace ToTheStars.Tests.EditMode.Terrain
 {
@@ -86,6 +87,67 @@ namespace ToTheStars.Tests.EditMode.Terrain
             Assert.IsTrue(s.IsOnTrack(0f));
             Assert.IsTrue(s.IsOnTrack(-36f));
             Assert.IsFalse(s.IsOnTrack(36.5f));
+        }
+
+        // ---------- dalekie wydmy za skarpami (Etap 9c, krok 6) ----------
+
+        static BankSettings FarBanks(float height) => new BankSettings
+        {
+            bankWidth = 25f, bankHeight = 8f, noiseAmplitude = 3f, noiseScale = 0.08f,
+            farDuneHeight = height, farDuneWavelength = 150f, farDuneBlend = 80f
+        };
+
+        [Test]
+        public void FarDunes_DoNotChangeTheTrackOrTheBank()
+        {
+            var with = new BankedSurface(new SlopedField(), FarBanks(25f), 5);
+            var without = new BankedSurface(new SlopedField(), FarBanks(0f), 5);
+            for (float x = -61f; x <= 61f; x += 1.7f)
+            for (float z = 0f; z < 300f; z += 7f)
+                Assert.AreEqual(without.Height(x, z), with.Height(x, z), 1e-5f, $"x={x} z={z}");
+        }
+
+        [Test]
+        public void FarDunes_RiseBeyondTheBank_OnBothSides()
+        {
+            var with = new BankedSurface(new SlopedField(), FarBanks(25f), 5);
+            var without = new BankedSurface(new SlopedField(), FarBanks(0f), 5);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float min = float.MaxValue, max = float.MinValue;
+                for (float x = 250f; x <= 400f; x += 10f)
+                for (float z = 0f; z < 1500f; z += 13f)
+                {
+                    float extra = with.Height(side * x, z) - without.Height(side * x, z);
+                    Assert.GreaterOrEqual(extra, -1e-4f, "dunes are added on top, never dig holes");
+                    min = Mathf.Min(min, extra);
+                    max = Mathf.Max(max, extra);
+                }
+                Assert.Greater(max - min, 0.4f * 25f, $"side {side}: real dunes, not a flat plateau");
+                Assert.LessOrEqual(max, 25f + 1e-3f);
+            }
+        }
+
+        [Test]
+        public void FarDunes_BlendInSmoothly_AfterTheBank()
+        {
+            var s = new BankedSurface(new SlopedField(), FarBanks(25f), 5);
+            for (float x = 61f; x <= 150f; x += 0.5f)
+            {
+                float step = Mathf.Abs(s.Height(x + 0.05f, 120f) - s.Height(x, 120f));
+                Assert.Less(step, 0.1f, $"x={x}: no cliffs or seams");
+            }
+        }
+
+        [Test]
+        public void FarDunes_ZeroHeight_LeavesTheBankPlateau()
+        {
+            var flat = new BankedSurface(new SlopedField(), FarBanks(0f), 5);
+            for (float x = 100f; x <= 300f; x += 23f)
+            {
+                float aboveField = flat.Height(x, 40f) - Field(x, 40f);
+                Assert.That(aboveField, Is.InRange(8f - 1e-4f, 8f + 3f + 1e-4f), $"x={x}: bank height + noise only");
+            }
         }
     }
 }

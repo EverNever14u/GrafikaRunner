@@ -100,6 +100,41 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Streaming_BuildsLowDetailFarDunes_OnBothSides_UpToTheFog()
+        {
+            target = new GameObject("StreamTarget");
+            generator.SetStreamTarget(target.transform);
+            generator.SetFogDistance(320f);
+            generator.Generate(11);
+            for (int i = 0; i < 30; i++) yield return null;
+
+            Assert.Greater(generator.ActiveFarChunkCount, 0, "dunes beside the track");
+            float minX = float.MaxValue, maxX = float.MinValue, nearestToTrack = float.MaxValue;
+            foreach (var f in generator.FarChunksRoot.GetComponentsInChildren<MeshFilter>())
+            {
+                var r = f.GetComponent<MeshRenderer>();
+                minX = Mathf.Min(minX, r.bounds.min.x);
+                maxX = Mathf.Max(maxX, r.bounds.max.x);
+                foreach (var v in f.sharedMesh.vertices)
+                    nearestToTrack = Mathf.Min(nearestToTrack, Mathf.Abs(f.transform.TransformPoint(v).x));
+                Assert.Less(f.sharedMesh.vertexCount, 4000, "low detail far away");
+                Assert.IsNull(f.GetComponent<Collider>(), "decoration only");
+            }
+            Assert.LessOrEqual(minX, -320f, "left side reaches the fog");
+            Assert.GreaterOrEqual(maxX, 320f, "right side reaches the fog");
+            float trackAndBank = generator.Field.TrackHalfWidth + generator.BankSettings.bankWidth;
+            Assert.Greater(nearestToTrack, trackAndBank, "far dunes never cover the track or the bank");
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutStreamTarget_NoFarDunes()
+        {
+            generator.Generate(12);
+            yield return null;
+            Assert.AreEqual(0, generator.ActiveFarChunkCount, "whole-track mode (tests, editor) stays as it was");
+        }
+
+        [UnityTest]
         public IEnumerator Streaming_WideTrack_KeepsChunkCountBounded()
         {
             target = new GameObject("StreamTarget");

@@ -774,9 +774,19 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    przy 0–200 m); streaming idzie za nią, cienie do limitu 300 m. Noc była prawie czarna (ACES + `moonIntensity` 0,01) —
    `moonIntensity` = **0,3**.
    Niestabilne testy zależne od czasu (przechodzą osobno): `Holograms_TurnRed_WhileDashIsUsed`, `Credits_RollIn_AndEndWithThanks`.
-6. **Wydmy po bokach** — dalekie pasmo terenu (81 m → 500–800 m) w niskiej rozdzielczości (oczko 8–16 m), duże łagodne wydmy
+6. ✅ **Wydmy po bokach** — dalekie pasmo terenu (81 m → 500–800 m) w niskiej rozdzielczości (oczko 8–16 m), duże łagodne wydmy
    z szumu, płynne łączenie ze skarpami, bez kolizji, streamowane jak chunki. Testy: ciągłość na styku ze skarpą, nie wchodzi na tor,
    deterministyczne dla seeda.
+   **Zrobione:** `BankedSurface` za skarpą dokłada **duże wydmy** (`BankSettings`: `farDuneHeight` 25 m, `farDuneWavelength`
+   150 m, `farDuneBlend` 80 m — waga smootherstep od końca skarpy, więc tor i skarpa bez zmian; kształt: szum „ridged” = grzbiety
+   + łagodne pofałdowanie, zawsze dodawane na wierzch). `Core/Terrain/FarTerrainLayout`: kolumny dalekich chunków po obu stronach
+   od krawędzi szczegółowych chunków (±100 m, z 4 m zakładki) do zasięgu widoczności (`ViewDistanceAhead` = mgła + dodatek),
+   „spódniczka” obniżająca wewnętrzną krawędź o 0,8 m na 12 m (różna gęstość siatek bez szczelin). `TerrainGenerator`: dalekie
+   chunki 100×100 m, oczko 10 m (~600 wierzchołków, 25× rzadziej niż przy torze), bez kolizji, obiekt `FarDunes`, max 2 na klatkę;
+   **tylko przy streamingu** (tryb „cała trasa” w testach i edytorze bez zmian). Z wysokości 90 m po bokach są wydmy po horyzont
+   zamiast wąskiego pasa na „morzu mgły”. Uwaga: w scenie `Extra Distance Beyond Fog` = 600 → zasięg 920 m (~200 dalekich chunków).
+   Testy: 325 EditMode (+4 dalekie wydmy w `BankedSurfaceTests`, +4 `FarTerrainLayoutTests`) + 67 PlayMode (+2: wydmy po obu
+   stronach do mgły, nie wchodzą na tor, rzadka siatka, bez kolizji; bez celu streamingu — brak dalekich wydm).
 7. **Wiatr** — system cząsteczek jadący z graczem: niskie, płaskie smugi piasku sunące przy ziemi w kierunku wiatru (preset),
    na wysokości terenu, kolor jak pył. Później (opcjonalnie): piasek zwiewany z grzbietów wydm (`DuneField` zna grzbiety).
 

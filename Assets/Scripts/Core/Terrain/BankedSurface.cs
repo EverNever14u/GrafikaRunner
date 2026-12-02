@@ -32,29 +32,47 @@ namespace ToTheStars.Core.Terrain
             if (distanceFromTrack <= 0) return terrain;
 
             double w = Smooth.Step(distanceFromTrack / banks.bankWidth);
-            double noise = ValueNoise(x * banks.noiseScale, z * banks.noiseScale);
-            return (float)(terrain + w * (banks.bankHeight + noise * banks.noiseAmplitude));
+            double noise = ValueNoise(x * banks.noiseScale, z * banks.noiseScale, 0);
+            double height = terrain + w * (banks.bankHeight + noise * banks.noiseAmplitude);
+
+            // dalekie wydmy: wyrastają płynnie dopiero za skarpą (tor i skarpa bez zmian)
+            double beyondBank = distanceFromTrack - banks.bankWidth;
+            if (beyondBank > 0 && banks.farDuneHeight > 0)
+            {
+                double farWeight = banks.farDuneBlend > 0 ? Smooth.Step(beyondBank / banks.farDuneBlend) : 1.0;
+                height += farWeight * FarDunes(x, z);
+            }
+            return (float)height;
         }
 
-        /// <summary>Gładki szum wartości w zakresie [0, 1].</summary>
-        double ValueNoise(double x, double z)
+        /// <summary>Duże wydmy [0, farDuneHeight]: grzbiety (szum „ridged”) + łagodne pofałdowanie.</summary>
+        double FarDunes(double x, double z)
+        {
+            double wave = Math.Max(1.0, banks.farDuneWavelength);
+            double crest = 1.0 - Math.Abs(2.0 * ValueNoise(x / wave, z / (wave * 0.7), 1) - 1.0);
+            double roll = ValueNoise(x / (wave * 0.4), z / (wave * 0.4), 2);
+            return banks.farDuneHeight * (0.7 * crest + 0.3 * roll);
+        }
+
+        /// <summary>Gładki szum wartości w zakresie [0, 1] (<paramref name="channel"/> — niezależne warstwy).</summary>
+        double ValueNoise(double x, double z, int channel)
         {
             int x0 = (int)Math.Floor(x), z0 = (int)Math.Floor(z);
             double tx = Smooth.Step(x - x0), tz = Smooth.Step(z - z0);
 
-            double a = Hash(x0, z0), b = Hash(x0 + 1, z0);
-            double c = Hash(x0, z0 + 1), d = Hash(x0 + 1, z0 + 1);
+            double a = Hash(x0, z0, channel), b = Hash(x0 + 1, z0, channel);
+            double c = Hash(x0, z0 + 1, channel), d = Hash(x0 + 1, z0 + 1, channel);
 
             double ab = a + (b - a) * tx;
             double cd = c + (d - c) * tx;
             return ab + (cd - ab) * tz;
         }
 
-        double Hash(int x, int z)
+        double Hash(int x, int z, int channel)
         {
             unchecked
             {
-                uint h = (uint)(x * 374761393 + z * 668265263 + seed * 1442695041);
+                uint h = (uint)(x * 374761393 + z * 668265263 + seed * 1442695041 + channel * 951274213);
                 h = (h ^ (h >> 13)) * 1274126177u;
                 h ^= h >> 16;
                 return (h & 0xFFFFFF) / (double)0xFFFFFF;
