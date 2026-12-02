@@ -133,7 +133,6 @@ GameObject:
   - component: {fileID: 21291524}
   - component: {fileID: 21291523}
   - component: {fileID: 21291526}
-  - component: {fileID: 21291525}
   m_Layer: 0
   m_Name: GameFlow
   m_TagString: Untagged
@@ -249,21 +248,6 @@ MonoBehaviour:
   cheatOnText: "Kody testowe: P \u2014 nie\u015Bmiertelno\u015B\u0107 + skok przed
     g\xF3r\u0119, O \u2014 sama nie\u015Bmiertelno\u015B\u0107"
   cheatOffText: "Kody testowe (P, O): wy\u0142\u0105czone w tej wersji gry"
---- !u!114 &21291525
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 21291518}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 54bb6eb5ae1754e448d15efde76fcbc3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Game.SkyPlanet
-  targetCamera: {fileID: 963275791}
-  planetMaterial: {fileID: 2100000, guid: a07a6335fe7451845bb141fd021a89cf, type: 2}
-  ringMaterial: {fileID: 2100000, guid: 129dacc8734ccc64eb094b18a374b8c1, type: 2}
 --- !u!114 &21291526
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -61,6 +61,14 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
+        public void PcShadows_HaveAHighResolutionShadowMap()
+        {
+            var pc = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            Assert.IsNotNull(pc);
+            Assert.GreaterOrEqual(pc.mainLightShadowmapResolution, 4096, "sharper cascades, less visible switching");
+        }
+
+        [Test]
         public void ColorGrading_IsHdr_InEveryPipelineAsset()
         {
             foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }))

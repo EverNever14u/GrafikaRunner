@@ -92,48 +92,4 @@ namespace ToTheStars.Core.Game
         public static bool IsTeleport(float previousX, float x, float dt, float maxLateralSpeed) =>
             Math.Abs(x - previousX) > Math.Max(1f, 2f * maxLateralSpeed * dt);
     }
-
-    /// <summary>Planeta low poly (sfera z płaskimi ścianami) i płaski pierścień.</summary>
-    public static class PlanetMeshBuilder
-    {
-        public static MeshData Build(float radius, int rings, int segments)
-        {
-            var b = new LowPolyBuilder();
-            rings = Math.Max(2, rings);
-            segments = Math.Max(3, segments);
-            for (int r = 0; r < rings; r++)
-            {
-                float v0 = Mathf.PI * r / rings, v1 = Mathf.PI * (r + 1) / rings;
-                for (int sIdx = 0; sIdx < segments; sIdx++)
-                {
-                    float u0 = 2f * Mathf.PI * sIdx / segments, u1 = 2f * Mathf.PI * (sIdx + 1) / segments;
-                    Vector3 a = Point(radius, v0, u0), bb = Point(radius, v0, u1), c = Point(radius, v1, u1), d = Point(radius, v1, u0);
-                    if (r == 0) b.FaceAwayFrom(Vector3.zero, a, c, d);
-                    else if (r == rings - 1) b.FaceAwayFrom(Vector3.zero, a, bb, c);
-                    else b.FaceAwayFrom(Vector3.zero, a, bb, c, d);
-                }
-            }
-            return b.ToMeshData();
-        }
-
-        static Vector3 Point(float radius, float v, float u) =>
-            new Vector3(Mathf.Sin(v) * Mathf.Cos(u), Mathf.Cos(v), Mathf.Sin(v) * Mathf.Sin(u)) * radius;
-
-        /// <summary>Pierścień w płaszczyźnie XZ, widoczny z obu stron.</summary>
-        public static MeshData Ring(float innerRadius, float outerRadius, int segments)
-        {
-            var b = new LowPolyBuilder();
-            for (int i = 0; i < segments; i++)
-            {
-                float a0 = 2f * Mathf.PI * i / segments, a1 = 2f * Mathf.PI * (i + 1) / segments;
-                var i0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * innerRadius;
-                var i1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * innerRadius;
-                var o0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * outerRadius;
-                var o1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * outerRadius;
-                b.Face(Vector3.up, i0, i1, o1, o0);
-                b.Face(Vector3.down, i0, i1, o1, o0);
-            }
-            return b.ToMeshData();
-        }
-    }
 }

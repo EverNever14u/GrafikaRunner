@@ -45,7 +45,7 @@ namespace ToTheStars.Runtime.Config
         [Header("Statek (wygląd)")]
         [SerializeField] ShipVisualSettings shipVisual = new ShipVisualSettings();
 
-        [Header("Oprawa (noc → wschód słońca, mgła, pył, planeta)")]
+        [Header("Oprawa (noc → wschód słońca, niebo, mgła, cienie, pył)")]
         [SerializeField] VisualSettings visuals = new VisualSettings();
 
         [Header("Finał (góra → gwiazdy → napisy)")]

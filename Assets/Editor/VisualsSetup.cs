@@ -11,8 +11,8 @@ using UnityEngine.Rendering.Universal;
 namespace ToTheStars.EditorTools
 {
     /// <summary>
-    /// Oprawa (Etap 9) w otwartej scenie gry: materiały (gwiazdy, planeta, pył, smugi), postprocessing URP (Volume + profil),
-    /// komponenty DayCycleDirector / SkyPlanet na GameFlow i efekty statku (Dust, EngineTrail_L/R) jako zwykłe obiekty.
+    /// Oprawa (Etap 9) w otwartej scenie gry: materiały (niebo, gwiazdy, pył, smugi), postprocessing URP (Volume + profil),
+    /// komponent DayCycleDirector na GameFlow i efekty statku (Dust, EngineTrail_L/R) jako zwykłe obiekty.
     /// Istniejące elementy nie są nadpisywane — można je potem stroić w edytorze.
     /// </summary>
     public static class VisualsSetup
@@ -33,8 +33,6 @@ namespace ToTheStars.EditorTools
 
             var stars = Material("Stars", "ToTheStars/Unfogged", m => m.SetColor("_BaseColor", Color.white), forceShader: true);
             var skyMat = Material("Sky", DayCycleDirector.SkyShaderName, null, forceShader: true);
-            var planet = Material("PlanetBody", "ToTheStars/Planet", null);
-            var ring = Material("PlanetRing", "ToTheStars/Unfogged", m => m.SetColor("_BaseColor", new Color(0.85f, 0.75f, 0.6f, 0.55f)));
             var dot = SoftDotTexture();
             var dust = Material("SandDust", "Universal Render Pipeline/Particles/Unlit", m =>
             {
@@ -49,7 +47,7 @@ namespace ToTheStars.EditorTools
                 m.SetColor("_BaseColor", new Color(2.5f, 2.5f, 2.5f, 1f)); // HDR → bloom
             });
 
-            // GameFlow: cykl dnia i planeta
+            // GameFlow: cykl dnia, niebo, gwiazdy
             var flow = director.gameObject;
             var day = Ensure<DayCycleDirector>(flow);
             Set(day, "player", player);
@@ -58,10 +56,6 @@ namespace ToTheStars.EditorTools
             RenderSettings.skybox = skyMat; // podgląd w edytorze; w grze DayCycleDirector ustawia kopię
             Set(day, "targetCamera", Camera.main);
             Set(day, "sun", RenderSettings.sun != null ? RenderSettings.sun : FindDirectional());
-            var sky = Ensure<SkyPlanet>(flow);
-            Set(sky, "targetCamera", Camera.main);
-            Set(sky, "planetMaterial", planet);
-            Set(sky, "ringMaterial", ring);
             Set(director, "starsMaterial", stars);
 
             // statek: pył i smugi
@@ -79,7 +73,7 @@ namespace ToTheStars.EditorTools
 
             EditorSceneManager.MarkSceneDirty(flow.scene);
             AssetDatabase.SaveAssets();
-            Debug.Log("Visuals set up: day cycle, sky planet, ship effects, post-processing.");
+            Debug.Log("Visuals set up: day cycle, sky, ship effects, post-processing.");
         }
 
         static void SetupPostProcessing()
@@ -173,6 +167,14 @@ namespace ToTheStars.EditorTools
             graphics.ApplyModifiedProperties();
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
+
+            // ostrzejsze cienie na PC (zmiana ostrości między kaskadami mniej widoczna)
+            var pc = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            if (pc != null && pc.mainLightShadowmapResolution < 4096)
+            {
+                pc.mainLightShadowmapResolution = 4096;
+                EditorUtility.SetDirty(pc);
+            }
 
             // korekcja kolorów w HDR (z ACES) — we wszystkich zasobach URP projektu
             foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }))

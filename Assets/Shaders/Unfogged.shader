@@ -1,4 +1,4 @@
-// Przezroczysty, nieoświetlony, BEZ mgły — gwiazdy i pierścień planety (leżą dalej niż koniec mgły, a mają być widoczne).
+// Przezroczysty, nieoświetlony, BEZ mgły — gwiazdy (leżą dalej niż koniec mgły, a mają być widoczne).
 Shader "ToTheStars/Unfogged"
 {
     Properties

@@ -1,4 +1,3 @@
-using System.Linq;
 using NUnit.Framework;
 using ToTheStars.Core.Game;
 using UnityEngine;
@@ -30,29 +29,6 @@ namespace ToTheStars.Tests.EditMode.Game
         {
             Assert.IsTrue(ShipEffectsModel.IsTeleport(previousX: 0f, x: 6.6f, dt: 0.02f, maxLateralSpeed: 40f));
             Assert.IsFalse(ShipEffectsModel.IsTeleport(0f, 0.5f, 0.02f, 40f), "normal steering");
-        }
-    }
-
-    public class PlanetMeshBuilderTests
-    {
-        [Test]
-        public void Planet_IsALowPolySphere()
-        {
-            var m = PlanetMeshBuilder.Build(radius: 100f, rings: 8, segments: 12);
-            Assert.Greater(m.vertices.Length, 0);
-            Assert.AreEqual(m.vertices.Length, m.triangles.Length);
-            foreach (var v in m.vertices) Assert.AreEqual(100f, v.magnitude, 0.5f);
-            for (int i = 0; i < m.vertices.Length; i++)
-                Assert.Greater(Vector3.Dot(m.normals[i], m.vertices[i].normalized), 0.5f, "normals face outwards");
-        }
-
-        [Test]
-        public void Ring_IsFlatDisc_AroundThePlanet()
-        {
-            var m = PlanetMeshBuilder.Ring(innerRadius: 140f, outerRadius: 220f, segments: 32);
-            Assert.That(m.vertices.All(v => Mathf.Abs(v.y) < 1e-4f));
-            Assert.That(m.vertices.All(v => new Vector2(v.x, v.z).magnitude >= 140f - 1e-3f &&
-                                            new Vector2(v.x, v.z).magnitude <= 220f + 1e-3f));
         }
     }
 }

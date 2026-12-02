@@ -270,13 +270,6 @@ MonoBehaviour:
     dustPerSecondAtFullSpeed: 120
     dustFullSpeed: 60
     dustMaxHeight: 1.5
-    planetEnabled: 1
-    planetDistance: 1250
-    planetRadius: 110
-    planetElevation: 9
-    planetAzimuth: -38
-    planetColor: {r: 0.55, g: 0.42, b: 0.75, a: 1}
-    planetRingColor: {r: 0.85, g: 0.75, b: 0.6, a: 0.55}
   finale:
     triggerBeforePeak: 5
     launchAcceleration: 40

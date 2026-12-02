@@ -845,7 +845,10 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - [x] **Mgła w buildzie** (błąd: w edytorze była, w buildzie nie): Graphics → **Fog Modes = Custom** z mgłą liniową
       (przy „Automatic” Unity wycinał warianty shaderów z mgłą, bo w scenie mgła była wyłączona — włączamy ją z kodu);
       mgła liniowa włączona też w scenie. Setup Visuals ustawia oba; test `Build_KeepsTheLinearFogShaders`.
-      Po naprawie mgły zniknął też problem z widocznym „doładowywaniem” cieni (zmiany cieni wycofane).
+      Cienie: przy 15 m widać było „doładowywanie” ostrości tuż za statkiem → pierwsza kaskada **40 m** (`shadowNearCascade`
+      w presecie, max 40% zasięgu cieni) i mapa cieni na PC **4096** (test `PcShadows_HaveAHighResolutionShadowMap`).
+- [x] **Planeta usunięta** (decyzja autora 2026-12-03): `SkyPlanet`, `PlanetMeshBuilder` (+ testy), shader `ToTheStars/Planet`,
+      materiały `PlanetBody` / `PlanetRing`, ustawienia `planet*` w presecie, komponent na GameFlow.
 - [x] **Sprzątanie** (analiza zależności sceny `Game` + `Resources` + potoków URP): usunięte stare sceny (Menu, Instruction,
       EndGame, GameWon, ExitConfirm, `notUsed/*`), stare skrypty v1 (`Gracz`, `RockMovement`, `RockSpawner`, `ScoreManager`,
       `SManager`, `TheEnd`) i nieużywany `CrashHandler`, wyłączone obiekty v1 w scenie (Plane, Rock, RockSpawnerManager, Player,

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ToTheStars.Core.Game
 {
-    /// <summary>Oprawa: noc → wschód słońca, mgła, pył spod statku, planeta na niebie.</summary>
+    /// <summary>Oprawa: noc → wschód słońca, niebo, mgła, cienie, pył spod statku.</summary>
     [Serializable]
     public class VisualSettings
     {
@@ -65,6 +65,8 @@ namespace ToTheStars.Core.Game
         [Header("Cienie")]
         [Tooltip("Cienie sięgają tak daleko jak mgła (długie cienie wydm o wschodzie), ale nie dalej niż ta wartość [m] — wydajność.")]
         public float shadowMaxDistance = 300f;
+        [Tooltip("Zasięg najostrzejszej kaskady cieni [m] — daleko, żeby zmiana ostrości nie była widoczna tuż za statkiem.")]
+        public float shadowNearCascade = 40f;
 
         [Header("Pył spod statku")]
         public float dustPerSecondAtFullSpeed = 120f;
@@ -72,16 +74,5 @@ namespace ToTheStars.Core.Game
         public float dustFullSpeed = 60f;
         [Tooltip("Powyżej tej wysokości nad terenem pył znika [m].")]
         public float dustMaxHeight = 1.5f;
-
-        [Header("Planeta na niebie")]
-        public bool planetEnabled = true;
-        public float planetDistance = 1250f;
-        public float planetRadius = 110f;
-        [Tooltip("Wysokość planety nad horyzontem [°].")]
-        public float planetElevation = 9f;
-        [Tooltip("Kierunek planety względem kierunku jazdy [°] (ujemny = w lewo).")]
-        public float planetAzimuth = -38f;
-        public Color planetColor = new Color(0.55f, 0.42f, 0.75f);
-        public Color planetRingColor = new Color(0.85f, 0.75f, 0.6f, 0.55f);
     }
 }

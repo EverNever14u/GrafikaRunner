@@ -95,7 +95,7 @@ namespace ToTheStars.Tests.PlayMode
             float expected = ToTheStars.Core.Game.ShadowModel.Distance(day.Settings);
             Assert.AreEqual(expected, urp.shadowDistance, 1e-3f, "dune shadows don't end before the fog does");
             Assert.AreEqual(4, urp.shadowCascadeCount);
-            Vector3 split = ToTheStars.Core.Game.ShadowModel.CascadeSplits(expected);
+            Vector3 split = ToTheStars.Core.Game.ShadowModel.CascadeSplits(expected, day.Settings.shadowNearCascade);
             Assert.AreEqual(split.x, urp.cascade4Split.x, 1e-4f);
 
             Object.Destroy(flowGo);

@@ -41,14 +41,24 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void FirstCascade_CoversTheShipSurroundings_AtAnyDistance()
+        public void FirstCascade_ReachesFarEnough_ThatTheSharpnessChangeIsNotRightBehindTheShip()
         {
-            // najostrzejsza kaskada zawsze obejmuje okolicę statku (cień statku i bliskich skał), niezależnie od zasięgu cieni
+            // najostrzejsza kaskada sięga daleko (domyślnie 40 m) — przy 15 m zmiana ostrości była widoczna tuż za statkiem
+            var s = new VisualSettings();
+            Assert.GreaterOrEqual(s.shadowNearCascade, 35f);
             foreach (float d in new[] { 120f, 200f, 300f })
             {
-                float firstMetres = ShadowModel.CascadeSplits(d).x * d;
-                Assert.That(firstMetres, Is.InRange(10f, 25f), $"d={d}");
+                float firstMetres = ShadowModel.CascadeSplits(d, s.shadowNearCascade).x * d;
+                Assert.AreEqual(s.shadowNearCascade, firstMetres, 0.5f, $"d={d}");
             }
+        }
+
+        [Test]
+        public void FirstCascade_NeverTakesMostOfAShortShadowRange()
+        {
+            Vector3 split = ShadowModel.CascadeSplits(60f, 40f);
+            Assert.LessOrEqual(split.x, 0.4f + 1e-4f, "the other cascades still have room");
+            Assert.Greater(split.y, split.x);
         }
     }
 }

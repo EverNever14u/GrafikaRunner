@@ -13,8 +13,11 @@ namespace ToTheStars.Core.Game
         /// <summary>Najmniejszy zasięg cieni [m].</summary>
         public const float MinDistance = 40f;
 
-        /// <summary>Zasięg pierwszej (najostrzejszej) kaskady [m].</summary>
-        public const float FirstCascadeMetres = 15f;
+        /// <summary>Domyślny zasięg pierwszej (najostrzejszej) kaskady [m].</summary>
+        public const float FirstCascadeMetres = 40f;
+
+        /// <summary>Pierwsza kaskada nie zabiera więcej niż tyle zasięgu cieni (reszta kaskad musi mieć miejsce).</summary>
+        const float MaxFirstShare = 0.4f;
 
         public static float Distance(VisualSettings s)
         {
@@ -23,10 +26,10 @@ namespace ToTheStars.Core.Game
         }
 
         /// <summary>Granice 4 kaskad jako ułamki zasięgu cieni (rosnące, &lt; 1).</summary>
-        public static Vector3 CascadeSplits(float distance)
+        public static Vector3 CascadeSplits(float distance, float firstMetres = FirstCascadeMetres)
         {
             float d = Math.Max(1f, distance);
-            float first = Math.Min(FirstCascadeMetres / d, 0.3f);
+            float first = Math.Min(Math.Max(1f, firstMetres) / d, MaxFirstShare);
             return new Vector3(first, first + (1f - first) * 0.25f, first + (1f - first) * 0.55f);
         }
     }

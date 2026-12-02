@@ -116,7 +116,7 @@ namespace ToTheStars.Runtime.Game
             float distance = ShadowModel.Distance(Settings);
             urp.shadowDistance = distance;
             urp.shadowCascadeCount = 4;
-            urp.cascade4Split = ShadowModel.CascadeSplits(distance);
+            urp.cascade4Split = ShadowModel.CascadeSplits(distance, Settings.shadowNearCascade);
         }
 
         void RestoreShadows()
