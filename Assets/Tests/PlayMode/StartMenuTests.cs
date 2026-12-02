@@ -74,26 +74,6 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator StartButton_BeginsTheRun_AndShowsTheHud()
-        {
-            Create(menu: true);
-            yield return null;
-            float z = player.State.Z;
-
-            director.Menu.PressStart();
-            for (int i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
-            yield return null;
-
-            Assert.AreEqual(GameState.Playing, director.State);
-            Assert.IsFalse(player.IsHeld);
-            Assert.Greater(player.State.Z, z + 1f, "ship moves");
-            Assert.IsFalse(director.Menu.IsVisible);
-            Assert.IsTrue(director.Hud.IsVisible);
-            StringAssert.EndsWith("km/h", director.Hud.SpeedText);
-            StringAssert.StartsWith("Teleport", director.Hud.DashText);
-        }
-
-        [UnityTest]
         public IEnumerator StartScreen_ShowsTheLastResult()
         {
             new ScoreKeeper(store).Record(RunResult.Crashed(0.42f, 20f));

@@ -214,11 +214,11 @@ MonoBehaviour:
     speedSmoothTime: 0.5
     minClearance: 1.5
   shipVisual:
-    hoverHeight: 0.6
-    bobAmplitude: 0.08
+    hoverHeight: 0.5
+    bobAmplitude: 0.03
     bobFrequency: 1.5
     maxBankAngle: 28
-    bankSharpness: 6
+    bankSharpness: 3
     maxPitchDown: 22
     maxPitchUp: 30
     pitchSharpness: 8
@@ -226,14 +226,14 @@ MonoBehaviour:
     engineFullSpeed: 80
     engineColor: {r: 0.8, g: 3.6, b: 4, a: 4}
   visuals:
-    nightDuration: 6
-    sunriseDuration: 14
+    nightDuration: 5
+    sunriseDuration: 100
     sunPitchNight: -10
     sunPitchDay: 38
     sunYaw: 180
     sunIntensityNight: 0.45
     sunIntensityDay: 1.2
-    moonIntensity: 0.55
+    moonIntensity: 0.01
     moonPitch: 35
     moonYaw: -40
     moonColor: {r: 0.55, g: 0.65, b: 1, a: 1}
@@ -241,24 +241,24 @@ MonoBehaviour:
     sunColorSunrise: {r: 1, g: 0.5, b: 0.25, a: 1}
     sunColorGolden: {r: 1, g: 0.78, b: 0.55, a: 1}
     sunColorDay: {r: 1, g: 0.96, b: 0.88, a: 1}
-    ambientNight: {r: 0.16, g: 0.18, b: 0.3, a: 1}
+    ambientNight: {r: 0.11974901, g: 0.1336393, b: 0.21698111, a: 1}
     ambientDay: {r: 0.62, g: 0.56, b: 0.5, a: 1}
-    fogNight: {r: 0.08, g: 0.09, b: 0.18, a: 1}
+    fogNight: {r: 0.053800277, g: 0.061743494, b: 0.122641504, a: 1}
     fogSunrise: {r: 0.85, g: 0.52, b: 0.38, a: 1}
     fogDay: {r: 0.86, g: 0.76, b: 0.62, a: 1}
     skyExposureNight: 0.12
     skyExposureDay: 1.3
-    atmosphereNight: 0.5
-    atmosphereDay: 1
-    fogStart: 220
-    fogEnd: 650
-    dustPerSecondAtFullSpeed: 120
+    atmosphereNight: 1
+    atmosphereDay: 2
+    fogStart: 0
+    fogEnd: 200
+    dustPerSecondAtFullSpeed: 500
     dustFullSpeed: 60
     dustMaxHeight: 1.5
     planetEnabled: 1
-    planetDistance: 1250
+    planetDistance: 2250
     planetRadius: 110
-    planetElevation: 9
+    planetElevation: 70
     planetAzimuth: -38
     planetColor: {r: 0.55, g: 0.42, b: 0.75, a: 1}
     planetRingColor: {r: 0.85, g: 0.75, b: 0.6, a: 0.55}

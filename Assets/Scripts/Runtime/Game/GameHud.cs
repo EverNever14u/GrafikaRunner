@@ -58,7 +58,7 @@ namespace ToTheStars.Runtime.Game
         {
             if (player == null || !player.IsReady) return;
             var s = player.State;
-            speedText.text = GameTexts.Speed(s.Speed);
+            
 
             float progress = HudModel.Progress(s.Z, trackLength);
             Ui.SetFill(progressFill, progress);
@@ -69,8 +69,6 @@ namespace ToTheStars.Runtime.Game
             }
 
             Ui.SetFill(dashFill, HudModel.DashCharge(s.DashCooldownLeft, player.DashCooldown));
-            dashText.text = HudModel.DashLabel(s.DashCooldownLeft);
-            dashText.color = s.DashCooldownLeft <= 0f ? dashReadyColor : dashChargingColor;
 
             if (cheatText != null) cheatText.gameObject.SetActive(player.Invincible);
         }
@@ -86,13 +84,12 @@ namespace ToTheStars.Runtime.Game
             var rootRect = Ui.FullScreen(canvas, "Hud");
             root = rootRect.gameObject;
 
-            speedText = Ui.Text(rootRect, "Speed", "0 km/h", 54f, topLeft, new Vector2(40f, -30f), new Vector2(420f, 70f),
+            speedText = Ui.Text(rootRect, "Speed", "0", 54f, topLeft, new Vector2(40f, -30f), new Vector2(420f, 70f),
                 TextAlignmentOptions.Left);
             speedText.fontStyle = FontStyles.Bold;
             Outline(speedText);
 
-            Ui.Text(rootRect, "StartLabel", "Start", 26f, top, new Vector2(-progressWidth / 2f - 70f, -38f), new Vector2(120f, 40f));
-            Ui.Text(rootRect, "MountainLabel", "Góra", 26f, top, new Vector2(progressWidth / 2f + 70f, -38f), new Vector2(120f, 40f));
+
             progressFill = Ui.Bar(rootRect, "Progress", top, new Vector2(0f, -40f), new Vector2(progressWidth, 18f), Ui.Accent);
             progressMarker = Ui.Rect(progressFill.parent, "Marker", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10f, 34f));
             progressMarker.pivot = new Vector2(0.5f, 0.5f);

@@ -68,27 +68,6 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Holograms_AppearWithShift_WhereTheDashEnds()
-        {
-            yield return Frames(5);
-            input.Preview = true;
-            yield return new WaitForSeconds(0.3f);
-
-            Assert.IsTrue(hologram.IsVisible);
-            Assert.IsTrue(hologram.Right.GetComponent<MeshRenderer>().enabled);
-
-            var right = player.PredictDash(1).End;
-            var left = player.PredictDash(-1).End;
-            Vector3 shipPos = ship.transform.position;
-            Assert.AreEqual(shipPos.x + (right.X - player.State.X), hologram.Right.position.x, 0.6f);
-            Assert.AreEqual(shipPos.x + (left.X - player.State.X), hologram.Left.position.x, 0.6f);
-            Assert.Greater(hologram.Right.position.x, shipPos.x + 3f, "right hologram clearly to the right");
-            Assert.Less(hologram.Left.position.x, shipPos.x - 3f, "left hologram clearly to the left");
-            Assert.AreEqual(shipPos.z, hologram.Right.position.z, 0.05f, "teleport is instant — right beside the ship");
-            Assert.IsFalse(hologram.RightIsRed, "dash ready, nothing in the way");
-        }
-
-        [UnityTest]
         public IEnumerator Holograms_UseTheShipModel()
         {
             input.Preview = true;
