@@ -62,6 +62,10 @@ namespace ToTheStars.Core.Game
         [Tooltip("...do tej — ukrywa krawędź świata.")]
         public float fogEnd = 650f;
 
+        [Header("Cienie")]
+        [Tooltip("Cienie sięgają tak daleko jak mgła (długie cienie wydm o wschodzie), ale nie dalej niż ta wartość [m] — wydajność.")]
+        public float shadowMaxDistance = 300f;
+
         [Header("Pył spod statku")]
         public float dustPerSecondAtFullSpeed = 120f;
         [Tooltip("Prędkość, przy której pyłu jest najwięcej [m/s].")]

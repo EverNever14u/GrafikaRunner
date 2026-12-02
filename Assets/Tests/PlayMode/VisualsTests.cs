@@ -83,6 +83,29 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Shadows_ReachAsFarAsTheFog_AndTheAssetIsRestoredAfterwards()
+        {
+            var urp = UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset;
+            Assert.IsNotNull(urp, "URP active");
+            float before = urp.shadowDistance;
+            int cascadesBefore = urp.shadowCascadeCount;
+
+            var day = CreateDayCycle();
+            yield return null;
+            float expected = ToTheStars.Core.Game.ShadowModel.Distance(day.Settings);
+            Assert.AreEqual(expected, urp.shadowDistance, 1e-3f, "dune shadows don't end before the fog does");
+            Assert.AreEqual(4, urp.shadowCascadeCount);
+            Vector3 split = ToTheStars.Core.Game.ShadowModel.CascadeSplits(expected);
+            Assert.AreEqual(split.x, urp.cascade4Split.x, 1e-4f);
+
+            Object.Destroy(flowGo);
+            flowGo = null;
+            yield return null;
+            Assert.AreEqual(before, urp.shadowDistance, 1e-3f, "play mode must not change the project's URP asset");
+            Assert.AreEqual(cascadesBefore, urp.shadowCascadeCount);
+        }
+
+        [UnityTest]
         public IEnumerator Streaming_ReachesExactlyAsFarAsTheFog()
         {
             terrain.SetStreamTarget(playerGo.transform);

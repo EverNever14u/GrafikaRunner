@@ -3,6 +3,8 @@
     "rootNamespace": "ToTheStars.Runtime",
     "references": [
         "ToTheStars.Core",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
         "Unity.InputSystem",
         "Unity.TextMeshPro",
         "UnityEngine.UI"

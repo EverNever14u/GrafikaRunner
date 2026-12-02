@@ -48,7 +48,7 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Czas cyklu (czas przejazdu); można nadpisać w testach.</summary>
         public float? TimeOverride { get; set; }
 
-        void Awake() => tuning = new TuningBinding(ApplyStreaming);
+        void Awake() => tuning = new TuningBinding(ApplyDistances);
 
         void Start()
         {
@@ -74,7 +74,14 @@ namespace ToTheStars.Runtime.Game
             RenderSettings.fogMode = FogMode.Linear;
             stars = StarDome.Ensure(targetCamera, starsMaterial);
             Apply(CurrentTime);
+            ApplyDistances();
+        }
+
+        /// <summary>Odległości zależne od mgły: streaming terenu i przeszkód oraz zasięg cieni.</summary>
+        void ApplyDistances()
+        {
             ApplyStreaming();
+            ApplyShadows();
         }
 
         /// <summary>Zasięg mgły dla terenu i przeszkód — budują się do niego + własny dodatek z inspektora (Extra Distance Beyond Fog).</summary>
@@ -87,8 +94,43 @@ namespace ToTheStars.Runtime.Game
             if (obstacles != null) obstacles.SetFogDistance(distance);
         }
 
+        // ustawienia cieni zasobu URP sprzed gry — przywracane przy wyjściu, żeby Play Mode nie zmieniał projektu
+        UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset shadowAsset;
+        float savedShadowDistance;
+        int savedCascadeCount;
+        Vector3 savedCascadeSplit;
+
+        /// <summary>Cienie słońca do końca mgły (<see cref="ShadowModel"/>) — długie cienie wydm o wschodzie nie urywają się.</summary>
+        void ApplyShadows()
+        {
+            var urp = UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset;
+            if (urp == null) return;
+            if (shadowAsset != urp)
+            {
+                RestoreShadows();
+                shadowAsset = urp;
+                savedShadowDistance = urp.shadowDistance;
+                savedCascadeCount = urp.shadowCascadeCount;
+                savedCascadeSplit = urp.cascade4Split;
+            }
+            float distance = ShadowModel.Distance(Settings);
+            urp.shadowDistance = distance;
+            urp.shadowCascadeCount = 4;
+            urp.cascade4Split = ShadowModel.CascadeSplits(distance);
+        }
+
+        void RestoreShadows()
+        {
+            if (shadowAsset == null) return;
+            shadowAsset.shadowDistance = savedShadowDistance;
+            shadowAsset.shadowCascadeCount = savedCascadeCount;
+            shadowAsset.cascade4Split = savedCascadeSplit;
+            shadowAsset = null;
+        }
+
         void OnDestroy()
         {
+            RestoreShadows();
             tuning?.Dispose();
             if (skyInstance != null) Destroy(skyInstance);
             if (createdMoon && moon != null) Destroy(moon.gameObject);

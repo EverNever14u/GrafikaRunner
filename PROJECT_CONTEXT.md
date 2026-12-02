@@ -744,7 +744,16 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    wyłanianie się przeszkód (dithering) albo ręczne dobranie gradientu nieba przy horyzoncie do koloru mgły.
    Testy: 302 EditMode (`FogModelTests`: liniowa gęstość, zasięg widoczności, dodatek 0 / 200 / ujemny) + 63 PlayMode
    (streaming = zasięg mgły, a z dodatkiem 200 m — o 200 m dalej).
-3. **Długie cienie** — zasięg i kaskady cieni URP dobrane do niskiego słońca o wschodzie (bez urwanych cieni wydm).
+3. ✅ **Długie cienie** — zasięg i kaskady cieni URP dobrane do niskiego słońca o wschodzie (bez urwanych cieni wydm).
+   **Zrobione:** przyczyna — zasięg cieni w `PC_RPAsset` = **50 m** przy mgle do 200 m (długie cienie dronów i wydm urywały się).
+   `Core/Game/ShadowModel`: zasięg cieni = zasięg mgły (min 40 m, max `shadowMaxDistance` z presetu — Oprawa → Cienie, 300 m);
+   4 kaskady liczone w metrach — pierwsza (najostrzejsza) zawsze ~15 m wokół statku. `DayCycleDirector` ustawia to w aktywnym
+   zasobie URP (także po zmianie presetu) i **przywraca poprzednie wartości przy wyjściu**, żeby Play Mode nie zmieniał projektu.
+   Poziome pasy na piasku przy niskim słońcu to **nie** artefakt cieni (są też bez cieni) — płaskie ścianki terenu low poly
+   oświetlone pod ostrym kątem (cecha stylu). Słońce zawsze wschodzi przed statkiem (`sunYaw` 180), więc cienie biegną w stronę
+   kamery; cienie z boku = zmiana `sunYaw` (decyzja artystyczna). Testy: 307 EditMode (+5 `ShadowModelTests`) + 64 PlayMode
+   (+1: cienie do końca mgły, zasób URP przywrócony po wyjściu). Niestabilny test (istniejący wcześniej):
+   `DashHologramTests.Holograms_TurnRed_WhileDashIsUsed` mierzy przezroczystość po 0,3 s, gdy hologram może się jeszcze pojawiać.
 4. **Pył w kolorze piasku** — kolor z modelu: kolor piasku × (otoczenie + słońce × jasność), co klatkę; mgła na pyle.
    Testy: ciemny w nocy, ciepły o wschodzie, zawsze w odcieniu piasku.
 5. **Bloom i kolory** — próg ~0,8, ACES zamiast Neutral, korekcja w HDR, lekki split toning (chłodne cienie, ciepłe światła).
