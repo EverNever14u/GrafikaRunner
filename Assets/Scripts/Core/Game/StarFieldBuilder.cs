@@ -14,8 +14,9 @@ namespace ToTheStars.Core.Game
             var builder = new LowPolyBuilder();
             for (int i = 0; i < count; i++)
             {
-                // równomiernie na sferze, z wysokością (y / r) od −0.15 do 1
-                float y = -0.15f + 1.15f * (float)rng.NextDouble();
+                // równomiernie na górnej półsferze — cała gwiazda nad horyzontem (pod nim jest mgła w kolorze nieba)
+                float minY = radius > 0f ? Math.Min(0.5f, 1.5f * starSize / radius) : 0f;
+                float y = minY + (1f - minY) * (float)rng.NextDouble();
                 float angle = (float)(rng.NextDouble() * Math.PI * 2.0);
                 float ring = (float)Math.Sqrt(Math.Max(0f, 1f - y * y));
                 var dir = new Vector3(ring * (float)Math.Cos(angle), y, ring * (float)Math.Sin(angle));

@@ -26,10 +26,11 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void Stars_AreMostlyAboveTheHorizon()
+        public void Stars_AreAllAboveTheHorizon()
         {
+            // pod horyzontem jest mgła w kolorze nieba (nie ziemia) — gwiazdy nie mogą tam świecić
             var m = StarFieldBuilder.Build(500, 800f, 2f, 7);
-            Assert.GreaterOrEqual(m.vertices.Min(v => v.y), -0.15f * 800f - 4f);
+            Assert.GreaterOrEqual(m.vertices.Min(v => v.y), 0f);
         }
 
         [Test]

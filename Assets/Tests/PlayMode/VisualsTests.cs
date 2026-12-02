@@ -78,7 +78,21 @@ namespace ToTheStars.Tests.PlayMode
             Assert.Less(Vector3.Dot(sun.transform.forward, Vector3.down), 0f, "sun below the horizon (shines upwards)");
             Assert.IsTrue(day.Stars.IsVisible, "stars at night");
             Assert.IsTrue(RenderSettings.fog, "fog hides the edge of the world");
+            Assert.AreEqual(FogMode.Linear, RenderSettings.fogMode);
             Assert.Greater(RenderSettings.fogEndDistance, RenderSettings.fogStartDistance);
+        }
+
+        [UnityTest]
+        public IEnumerator Streaming_ReachesExactlyAsFarAsTheFog()
+        {
+            terrain.SetStreamTarget(playerGo.transform);
+            var day = CreateDayCycle();
+            yield return null;
+            float fog = ToTheStars.Core.Game.FogModel.VisibleDistance(day.Settings);
+            Assert.AreEqual(fog, terrain.ViewDistanceAhead, 1e-3f, "extra 0 = exactly as far as the fog lets you see");
+
+            terrain.ExtraDistanceBeyondFog = 200f;
+            Assert.AreEqual(fog + 200f, terrain.ViewDistanceAhead, 1e-3f, "the inspector value adds distance beyond the fog");
         }
 
         [UnityTest]

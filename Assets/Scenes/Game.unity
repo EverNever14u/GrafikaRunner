@@ -4505,7 +4505,7 @@ MonoBehaviour:
   shadowPrefab: {fileID: 7444195315795422448, guid: a0d0159305c9dcf4e9eebc85c663346c, type: 3}
   fallbackMaterial: {fileID: 2100000, guid: 1e9776deb0ea9be429297ec024557a36, type: 2}
   streamTarget: {fileID: 599265057}
-  viewDistanceAhead: 1050
+  extraDistanceBeyondFog: 600
   keepBehind: 40
 --- !u!4 &1403031053
 Transform:
@@ -10355,7 +10355,7 @@ MonoBehaviour:
   lengthAfterPeak: 60
   material: {fileID: 2100000, guid: 46a734babd45189468b6e27c8fd33cb0, type: 2}
   streamTarget: {fileID: 599265057}
-  viewDistanceAhead: 1050
+  extraDistanceBeyondFog: 600
   keepBehind: 60
   viewDistanceSide: 850
   maxChunksPerFrame: 2

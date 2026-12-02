@@ -711,7 +711,7 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 ### Etap 9c — Oprawa v2: minimalizm inspirowany Journey (TDD)
 > **Decyzje (2026-12-02):** minimalistyczny look inspirowany Journey, ale **zostaje low poly** (płaskie cieniowanie, **bez brokatu**
 > piasku). Paleta: **chłodne niebo (blady turkus za dnia, fiolet + brzoskwiniowy horyzont o wschodzie, granat w nocy) kontra ciepły
-> piasek**. Mgła: **opcja C** — ekranowa, z wysokością i poświatą od słońca, kolor brany z nieba; gwiazdy i planeta bez mgły.
+> piasek**. Mgła: **liniowa Unity w kolorze horyzontu nieba** (opcja C — ekranowa — zrobiona i wycofana, patrz krok 2); gwiazdy i planeta bez mgły.
 > **Długie cienie** wydm przy niskim słońcu. Diagnoza wyjściowa: żółte niebo = `atmosphereDay` 2 w Default-Skybox + beżowa mgła;
 > „wyskakujące” obiekty = mgła w innym kolorze niż niebo za nimi; słońce „spod ziemi” = skończony świat, a pod horyzontem skyboxa pustka;
 > świat po bokach kończy się ~81 m od osi toru; pył spod statku ma stały kolor (świeci w nocy); bloom nie ma czego łapać (słońce nie HDR).
@@ -728,10 +728,22 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    `atmosphere*` (mgła = horyzont nieba; Default-Skybox nieużywany). Szczyt barw wschodu w fazie 0.15 (jak pomarańczowe słońce).
    Poświata pojawia się, gdy słońce zbliża się do horyzontu (w nocy jej nie ma). Test `Ambient_And_Fog_GoFromNightToDay` zastąpiony
    przez `Ambient_GoesFromNightToDay` + `FogColor_MatchesTheSkyHorizon_AtAnyTime`. Testy: 297 EditMode (+8) + 62 PlayMode (+1).
-2. **Mgła C** — Full Screen Pass (URP Renderer Feature) liczony z głębi: odległość + wysokość (gęsta przy ziemi), kolor z nieba
-   w danym kierunku, rozjaśnienie w stronę słońca; rysowana przed przezroczystymi, więc gwiazdy i planeta zostają niezamglone.
-   Streaming terenu i przeszkód skrócony do końca mgły + zapas (teraz 1050 m przy mgle do ~200 m). Testy: model gęstości
-   (rośnie z odległością, maleje z wysokością, 1 za końcem mgły), dystans streamingu z ustawień mgły.
+2. ✅ **Mgła** — **decyzja końcowa: mgła liniowa Unity** (`RenderSettings.fog`, Linear) w kolorze horyzontu nieba (z kroku 1).
+   **Streaming terenu i przeszkód od mgły:** pole `View Distance Ahead` zastąpione przez **`Extra Distance Beyond Fog`**
+   (w `TerrainGenerator` i `ObstacleSpawner`, domyślnie 0): zasięg = **zasięg mgły (`FogModel.VisibleDistance` = koniec mgły)
+   + dodatek z inspektora** (`FogModel.StreamingDistance`; 0 = dokładnie do końca mgły, 200 = 200 m dalej; nigdy bliżej niż
+   mgła). Zasięg mgły podaje `DayCycleDirector` (`SetFogDistance`, także po zmianie presetu); bez niego (testy) baza 450 m.
+   Odczyt wynikowego zasięgu: `ViewDistanceAhead`. (Wcześniej automat nadpisywał pole z inspektora — pole „nic nie robiło”.) Gwiazdy tylko nad horyzontem (pod nim jest niebo w kolorze mgły, a nie ziemia) —
+   test `Stars_AreMostlyAboveTheHorizon` zastąpiony przez `Stars_AreAllAboveTheHorizon`. Ograniczenie mgły liniowej: jeden kolor,
+   więc przy samym słońcu (jasna poświata) zamglone sylwetki są lekko ciemniejsze od nieba za nimi.
+   **Historia (2026-12-02):** najpierw zrobiona **opcja C** — mgła ekranowa (Full Screen Pass z głębi: odległość + wysokość,
+   kolor z nieba w danym kierunku z poświatą słońca, wspólny `SkyCommon.hlsl`). Po testach poprawiona (poziom bazowy mgły
+   wysokościowej 15 m, bo drony i wydmy były zamglone tylko w 60–80%; błąd przestrzeni kolorów — `Shader.SetGlobalColor`
+   nie konwertuje sRGB → linear, trzeba wysyłać `color.linear`), ale dawała artefakty, więc **wycofana na rzecz prostszej mgły
+   liniowej** (decyzja autora: nie komplikować). Nie była commitowana. Gdyby wrócić do tematu: mgła liczona wzdłuż promienia,
+   wyłanianie się przeszkód (dithering) albo ręczne dobranie gradientu nieba przy horyzoncie do koloru mgły.
+   Testy: 302 EditMode (`FogModelTests`: liniowa gęstość, zasięg widoczności, dodatek 0 / 200 / ujemny) + 63 PlayMode
+   (streaming = zasięg mgły, a z dodatkiem 200 m — o 200 m dalej).
 3. **Długie cienie** — zasięg i kaskady cieni URP dobrane do niskiego słońca o wschodzie (bez urwanych cieni wydm).
 4. **Pył w kolorze piasku** — kolor z modelu: kolor piasku × (otoczenie + słońce × jasność), co klatkę; mgła na pyle.
    Testy: ciemny w nocy, ciepły o wschodzie, zawsze w odcieniu piasku.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ToTheStars.Core.Game;
 using ToTheStars.Core.Terrain;
 using ToTheStars.Runtime.Config;
 using UnityEngine;
@@ -35,7 +36,9 @@ namespace ToTheStars.Runtime.Terrain
         [Header("Streaming")]
         [Tooltip("Gracz. Puste = cała trasa budowana od razu.")]
         [SerializeField] Transform streamTarget;
-        [SerializeField] float viewDistanceAhead = 450f;
+        [Tooltip("Ile metrów dalej niż koniec mgły budować teren przed graczem. 0 = dokładnie tak daleko, jak widać we mgle " +
+                 "(dalej i tak wszystko ma kolor nieba). Zasięg mgły ustawia DayCycleDirector z presetu.")]
+        [SerializeField, Min(0f)] float extraDistanceBeyondFog = 0f;
         [SerializeField] float keepBehind = 60f;
         [SerializeField] float viewDistanceSide = 250f;
         [SerializeField] int maxChunksPerFrame = 4;
@@ -63,7 +66,13 @@ namespace ToTheStars.Runtime.Terrain
         public int ActiveChunkCount => chunks.Count;
         public float ChunkLength => chunkLength;
         public float ChunkWidth => chunkWidth;
-        public float ViewDistanceAhead => viewDistanceAhead;
+        /// <summary>Wynikowy zasięg streamingu przed graczem: zasięg mgły + <see cref="ExtraDistanceBeyondFog"/>.</summary>
+        public float ViewDistanceAhead => Mathf.Max(chunkLength, FogModel.StreamingDistance(fogDistance, extraDistanceBeyondFog));
+        public float ExtraDistanceBeyondFog
+        {
+            get => extraDistanceBeyondFog;
+            set => extraDistanceBeyondFog = Mathf.Max(0f, value);
+        }
         public float ViewDistanceSide => viewDistanceSide;
         public float KeepBehind => keepBehind;
 
@@ -94,6 +103,11 @@ namespace ToTheStars.Runtime.Terrain
         string TerrainSnapshot() => JsonUtility.ToJson(FieldSettings) + JsonUtility.ToJson(BankSettings);
 
         public void SetStreamTarget(Transform target) => streamTarget = target;
+
+        /// <summary>Zasięg mgły (jak daleko cokolwiek widać) — ustawia DayCycleDirector; bez niego (np. w testach) 450 m.</summary>
+        public void SetFogDistance(float distance) => fogDistance = Mathf.Max(0f, distance);
+
+        [NonSerialized] float fogDistance = 450f;
 
         public void Generate(int seed)
         {
@@ -156,7 +170,7 @@ namespace ToTheStars.Runtime.Terrain
             {
                 Vector3 p = streamTarget.position;
                 firstRow = Mathf.Clamp(Mathf.FloorToInt((p.z - keepBehind - zStart) / chunkLength), 0, rows - 1);
-                lastRow = Mathf.Clamp(Mathf.FloorToInt((p.z + viewDistanceAhead - zStart) / chunkLength), 0, rows - 1);
+                lastRow = Mathf.Clamp(Mathf.FloorToInt((p.z + ViewDistanceAhead - zStart) / chunkLength), 0, rows - 1);
                 firstColumn = Mathf.Clamp(Mathf.FloorToInt((p.x - viewDistanceSide - xStart) / chunkWidth), 0, columns - 1);
                 lastColumn = Mathf.Clamp(Mathf.FloorToInt((p.x + viewDistanceSide - xStart) / chunkWidth), 0, columns - 1);
             }

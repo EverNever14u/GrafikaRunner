@@ -48,7 +48,7 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Czas cyklu (czas przejazdu); można nadpisać w testach.</summary>
         public float? TimeOverride { get; set; }
 
-        void Awake() => tuning = new TuningBinding(() => { });
+        void Awake() => tuning = new TuningBinding(ApplyStreaming);
 
         void Start()
         {
@@ -69,10 +69,22 @@ namespace ToTheStars.Runtime.Game
                 moon.shadows = LightShadows.None;
             }
             RenderSettings.ambientMode = AmbientMode.Flat;
+            // mgła liniowa Unity w kolorze horyzontu nieba — dalekie obiekty rozpływają się w niebie
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             stars = StarDome.Ensure(targetCamera, starsMaterial);
             Apply(CurrentTime);
+            ApplyStreaming();
+        }
+
+        /// <summary>Zasięg mgły dla terenu i przeszkód — budują się do niego + własny dodatek z inspektora (Extra Distance Beyond Fog).</summary>
+        void ApplyStreaming()
+        {
+            float distance = FogModel.VisibleDistance(Settings);
+            var terrain = FindFirstObjectByType<ToTheStars.Runtime.Terrain.TerrainGenerator>();
+            if (terrain != null) terrain.SetFogDistance(distance);
+            var obstacles = FindFirstObjectByType<ToTheStars.Runtime.Obstacles.ObstacleSpawner>();
+            if (obstacles != null) obstacles.SetFogDistance(distance);
         }
 
         void OnDestroy()

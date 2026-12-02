@@ -31,8 +31,12 @@ namespace ToTheStars.Runtime.Obstacles
         [Header("Streaming")]
         [Tooltip("Gracz. Puste = wszystkie przeszkody jako obiekty.")]
         [SerializeField] Transform streamTarget;
-        [SerializeField] float viewDistanceAhead = 450f;
+        [Tooltip("Ile metrów dalej niż koniec mgły pokazywać przeszkody przed graczem. 0 = dokładnie tak daleko, jak widać " +
+                 "we mgle (dalej i tak wszystko ma kolor nieba). Zasięg mgły ustawia DayCycleDirector z presetu.")]
+        [SerializeField, Min(0f)] float extraDistanceBeyondFog = 0f;
         [SerializeField] float keepBehind = 40f;
+
+        [NonSerialized] float fogDistance = 450f;
 
         [NonSerialized] readonly ObstacleSettings fallbackRocks = new ObstacleSettings();
         [NonSerialized] readonly EncounterSettings fallbackEncounters = new EncounterSettings();
@@ -62,7 +66,15 @@ namespace ToTheStars.Runtime.Obstacles
         public int SpawnedCount => (rocks?.ActiveCount ?? 0) + (drones?.ActiveCount ?? 0) + (crawlers?.ActiveCount ?? 0);
         /// <summary>Ile obiektów przeszkód utworzono łącznie (z pulą rośnie tylko do rozmiaru okna).</summary>
         public int CreatedObjectCount { get; private set; }
-        public float ViewDistanceAhead => viewDistanceAhead;
+        /// <summary>Wynikowy zasięg przeszkód przed graczem: zasięg mgły + <see cref="ExtraDistanceBeyondFog"/>.</summary>
+        public float ViewDistanceAhead => Mathf.Max(10f, ToTheStars.Core.Game.FogModel.StreamingDistance(fogDistance, extraDistanceBeyondFog));
+        public float ExtraDistanceBeyondFog
+        {
+            get => extraDistanceBeyondFog;
+            set => extraDistanceBeyondFog = Mathf.Max(0f, value);
+        }
+        /// <summary>Zasięg mgły (jak daleko cokolwiek widać) — ustawia DayCycleDirector; bez niego (np. w testach) 450 m.</summary>
+        public void SetFogDistance(float distance) => fogDistance = Mathf.Max(0f, distance);
         public float KeepBehind => keepBehind;
         public float CurrentTime => clockSource != null ? clockSource.VisualTime : Time.timeSinceLevelLoad;
 
@@ -177,9 +189,9 @@ namespace ToTheStars.Runtime.Obstacles
         {
             bool all = streamTarget == null;
             float z = all ? 0f : streamTarget.position.z;
-            rocks.Update(all, z - keepBehind, z + viewDistanceAhead);
-            drones.Update(all, z - keepBehind, z + viewDistanceAhead);
-            crawlers.Update(all, z - keepBehind, z + viewDistanceAhead);
+            rocks.Update(all, z - keepBehind, z + ViewDistanceAhead);
+            drones.Update(all, z - keepBehind, z + ViewDistanceAhead);
+            crawlers.Update(all, z - keepBehind, z + ViewDistanceAhead);
         }
 
         // ---------- ruch dronów i crawlerów ----------
