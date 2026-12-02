@@ -233,7 +233,7 @@ MonoBehaviour:
     sunYaw: 180
     sunIntensityNight: 0.45
     sunIntensityDay: 1.2
-    moonIntensity: 0.01
+    moonIntensity: 0.3
     moonPitch: 35
     moonYaw: -40
     moonColor: {r: 0.55, g: 0.65, b: 1, a: 1}
@@ -250,8 +250,8 @@ MonoBehaviour:
     skyExposureDay: 1.3
     atmosphereNight: 1
     atmosphereDay: 2
-    fogStart: 40
-    fogEnd: 260
+    fogStart: 0
+    fogEnd: 320
     dustPerSecondAtFullSpeed: 500
     dustFullSpeed: 60
     dustMaxHeight: 1.5
