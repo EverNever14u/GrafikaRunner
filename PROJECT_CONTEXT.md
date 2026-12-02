@@ -754,8 +754,15 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
    kamery; cienie z boku = zmiana `sunYaw` (decyzja artystyczna). Testy: 307 EditMode (+5 `ShadowModelTests`) + 64 PlayMode
    (+1: cienie do końca mgły, zasób URP przywrócony po wyjściu). Niestabilny test (istniejący wcześniej):
    `DashHologramTests.Holograms_TurnRed_WhileDashIsUsed` mierzy przezroczystość po 0,3 s, gdy hologram może się jeszcze pojawiać.
-4. **Pył w kolorze piasku** — kolor z modelu: kolor piasku × (otoczenie + słońce × jasność), co klatkę; mgła na pyle.
+4. ✅ **Pył w kolorze piasku** — kolor z modelu: kolor piasku × (otoczenie + słońce × jasność), co klatkę; mgła na pyle.
    Testy: ciemny w nocy, ciepły o wschodzie, zawsze w odcieniu piasku.
+   **Zrobione:** `Core/Game/DustModel.LitColor` — kolor piasku oświetlony jak płaski grunt: otoczenie + każde światło
+   kierunkowe × jasność × max(0, N·L), liczone w przestrzeni liniowej (jak Unity), wynik sRGB 0–1. `ShipEffects` co klatkę
+   bierze żywe światła sceny (słońce, księżyc; skan co 0,5 s, bo księżyc powstaje w locie) i `RenderSettings.ambientLight`,
+   kolor piasku z `Sand.mat` (`sandMaterial`, podpina Setup Visuals; zapasowo `sandColor`) i ustawia `startColor` nowych
+   cząsteczek (przezroczystość `dustAlphaMin/Max`). Działa też w finale. Mgła na pyle: shader URP Particles/Unlit ją ma.
+   Ograniczenie: cząsteczki nie dostają cieni, więc w cieniu skały pył jest odrobinę jaśniejszy od piasku. Testy: 313 EditMode
+   (+6 `DustModelTests`) + 65 PlayMode (+1: pył ciemny w nocy, jasny w dzień, kolor nowych cząsteczek).
 5. **Bloom i kolory** — próg ~0,8, ACES zamiast Neutral, korekcja w HDR, lekki split toning (chłodne cienie, ciepłe światła).
 6. **Wydmy po bokach** — dalekie pasmo terenu (81 m → 500–800 m) w niskiej rozdzielczości (oczko 8–16 m), duże łagodne wydmy
    z szumu, płynne łączenie ze skarpami, bez kolizji, streamowane jak chunki. Testy: ciągłość na styku ze skarpą, nie wchodzi na tor,

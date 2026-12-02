@@ -192,6 +192,26 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Dust_HasTheColourOfTheLitSand_DarkAtNight_BrightByDay()
+        {
+            var fx = CreateEffects();
+            var day = CreateDayCycle();
+            day.TimeOverride = 0f;
+            for (int i = 0; i < 3; i++) yield return null;
+            Color night = fx.CurrentDustColor;
+
+            day.TimeOverride = 200f;
+            for (int i = 0; i < 3; i++) yield return null;
+            Color noon = fx.CurrentDustColor;
+
+            float Lum(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            Assert.Greater(Lum(noon), Lum(night) * 1.8f, "dust follows the light — no beige glow at night");
+            Assert.Greater(noon.r, noon.b, "sand hue by day");
+            var main = fx.Dust.main;
+            Assert.AreEqual(noon.r, main.startColor.colorMax.r, 1e-3f, "new particles get the lit sand colour");
+        }
+
+        [UnityTest]
         public IEnumerator Dust_Stops_OnTheStartScreen()
         {
             var fx = CreateEffects();

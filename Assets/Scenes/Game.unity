@@ -2018,6 +2018,10 @@ MonoBehaviour:
   - {fileID: 456478174}
   - {fileID: 1618591573}
   terrain: {fileID: 0}
+  sandMaterial: {fileID: 2100000, guid: 46a734babd45189468b6e27c8fd33cb0, type: 2}
+  sandColor: {r: 0.81, g: 0.55, b: 0.26, a: 1}
+  dustAlphaMax: 0.55
+  dustAlphaMin: 0.35
 --- !u!1 &601979405
 GameObject:
   m_ObjectHideFlags: 0

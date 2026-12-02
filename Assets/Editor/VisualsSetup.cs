@@ -66,6 +66,8 @@ namespace ToTheStars.EditorTools
 
             // statek: pył i smugi
             var effects = Ensure<ShipEffects>(player.gameObject);
+            var sand = AssetDatabase.LoadAssetAtPath<Material>($"{Materials}/Sand.mat");
+            if (sand != null) Set(effects, "sandMaterial", sand); // pył w kolorze piasku
             if (effects.Dust == null)
             {
                 var model = player.GetComponentInChildren<ShipVisual>();

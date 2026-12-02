@@ -19,8 +19,20 @@ namespace ToTheStars.Runtime.Ship
         [SerializeField] ParticleSystem dust;
         [SerializeField] TrailRenderer[] trails = new TrailRenderer[0];
         [SerializeField] TerrainGenerator terrain;
+        [Header("Kolor pyłu = oświetlony piasek")]
+        [Tooltip("Materiał piasku (kolor bazowy). Puste = kolor poniżej.")]
+        [SerializeField] Material sandMaterial;
+        [SerializeField] Color sandColor = new Color(0.81f, 0.55f, 0.26f);
+        [Tooltip("Przezroczystość pyłu: najgęstsze / najrzadsze cząsteczki.")]
+        [SerializeField, Range(0f, 1f)] float dustAlphaMax = 0.55f;
+        [SerializeField, Range(0f, 1f)] float dustAlphaMin = 0.35f;
+
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         [NonSerialized] readonly VisualSettings fallback = new VisualSettings();
+        readonly System.Collections.Generic.List<DustModel.Light> lightBuffer = new System.Collections.Generic.List<DustModel.Light>();
+        Light[] sceneLights = new Light[0];
+        float nextLightScan;
         TuningBinding tuning;
         PlayerController player;
         float previousX;
@@ -30,6 +42,8 @@ namespace ToTheStars.Runtime.Ship
         public ParticleSystem Dust => dust;
         public TrailRenderer[] Trails => trails;
         public float CurrentDustRate { get; private set; }
+        /// <summary>Kolor nowych cząsteczek pyłu: piasek oświetlony bieżącym światłem sceny (<see cref="DustModel"/>).</summary>
+        public Color CurrentDustColor { get; private set; } = new Color(0.81f, 0.55f, 0.26f);
 
         void Awake()
         {
@@ -75,6 +89,32 @@ namespace ToTheStars.Runtime.Ship
             }
 
             foreach (var t in trails) if (t != null) t.emitting = !player.IsHeld && !player.IsCrashed;
+
+            UpdateDustColor();
+        }
+
+        /// <summary>Pył w kolorze piasku oświetlonego tak jak teren: otoczenie + światła kierunkowe (słońce, księżyc).</summary>
+        void UpdateDustColor()
+        {
+            // światła sceny skanujemy co jakiś czas (księżyc powstaje w locie)
+            if (Time.unscaledTime >= nextLightScan)
+            {
+                sceneLights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+                nextLightScan = Time.unscaledTime + 0.5f;
+            }
+            lightBuffer.Clear();
+            foreach (var l in sceneLights)
+                if (l != null && l.isActiveAndEnabled && l.type == LightType.Directional)
+                    lightBuffer.Add(new DustModel.Light(l.color, l.intensity, l.transform.forward));
+
+            Color sand = sandMaterial != null && sandMaterial.HasProperty(BaseColorId) ? sandMaterial.GetColor(BaseColorId) : sandColor;
+            Color lit = DustModel.LitColor(sand, RenderSettings.ambientLight, lightBuffer);
+            CurrentDustColor = lit;
+            if (dust == null) return;
+            var main = dust.main;
+            Color thin = lit * 0.88f;
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(thin.r, thin.g, thin.b, dustAlphaMin), new Color(lit.r, lit.g, lit.b, dustAlphaMax));
         }
 
         /// <summary>Tworzy domyślne efekty jako dzieci statku: pył (Dust) i smugi silników przy dyszach modelu.</summary>
