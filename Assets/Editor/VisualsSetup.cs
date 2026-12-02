@@ -165,6 +165,15 @@ namespace ToTheStars.EditorTools
             foreach (var c in profile.components) EditorUtility.SetDirty(c);
             EditorUtility.SetDirty(profile);
 
+            // mgła w buildzie: tryb „Custom” zostawia warianty shaderów z mgłą liniową (przy „Automatic” Unity je wycinało,
+            // bo w scenie mgła jest wyłączona, a włączamy ją z kodu); dodatkowo mgła liniowa włączona w scenie
+            var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+            graphics.FindProperty("m_FogStripping").intValue = 1;
+            graphics.FindProperty("m_FogKeepLinear").boolValue = true;
+            graphics.ApplyModifiedProperties();
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+
             // korekcja kolorów w HDR (z ACES) — we wszystkich zasobach URP projektu
             foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }))
             {

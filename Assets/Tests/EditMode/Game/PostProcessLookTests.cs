@@ -51,6 +51,16 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
+        public void Build_KeepsTheLinearFogShaders()
+        {
+            // przy trybie „Automatic” Unity wycina z builda warianty shaderów z mgłą, jeśli mgła nie jest włączona w scenie
+            // (my włączamy ją z kodu) — w buildzie nie było mgły. Tryb „Custom” z mgłą liniową zostawia je zawsze.
+            var gs = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+            Assert.AreEqual(1, gs.FindProperty("m_FogStripping").intValue, "Fog Modes: Custom");
+            Assert.IsTrue(gs.FindProperty("m_FogKeepLinear").boolValue, "linear fog kept in builds");
+        }
+
+        [Test]
         public void ColorGrading_IsHdr_InEveryPipelineAsset()
         {
             foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }))
