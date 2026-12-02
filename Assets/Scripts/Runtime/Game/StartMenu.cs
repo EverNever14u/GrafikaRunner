@@ -18,6 +18,7 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] GameObject root;
         [SerializeField] GameObject mainPanel;
         [SerializeField] GameObject optionsPanel;
+        [SerializeField] TMP_Text resultCaption;
         [SerializeField] TMP_Text resultText;
         [SerializeField] TMP_Text bestText;
         [SerializeField] Button startButton;
@@ -27,8 +28,8 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] TMP_Text cheatLabel;
 
         [Header("Teksty opcji")]
-        [SerializeField] string cheatOnText = "Kod testowy (klawisz P): nieśmiertelność i przeniesienie przed górę końcową";
-        [SerializeField] string cheatOffText = "Kod testowy (klawisz P): wyłączony w tej wersji gry";
+        [SerializeField] string cheatOnText = "Kody testowe: P — nieśmiertelność + skok przed górę, O — sama nieśmiertelność";
+        [SerializeField] string cheatOffText = "Kody testowe (P, O): wyłączone w tej wersji gry";
 
         GameOptions options;
         bool cheatAllowedByPreset = true;
@@ -65,8 +66,10 @@ namespace ToTheStars.Runtime.Game
             optionsPanel.SetActive(false);
 
             var last = scores.LastResult;
-            resultText.text = last.HasValue ? "Ostatni wynik: " + GameTexts.Result(last.Value, scores.LastWasRecord) : "";
-            bestText.text = GameTexts.BestTime(scores.BestTime);
+            resultText.text = last.HasValue ? GameTexts.Result(last.Value, scores.LastWasRecord) : "";
+            if (resultCaption != null) resultCaption.gameObject.SetActive(last.HasValue);
+            var best = scores.BestTime;
+            bestText.text = best.HasValue ? GameTexts.Time(best.Value) : "—";
         }
 
         public void Hide()
@@ -99,9 +102,11 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Tworzy domyślny układ ekranu startowego pod <paramref name="canvas"/> i podpina referencje.</summary>
         public void BuildDefaultUi(Transform canvas)
         {
-            var top = new Vector2(0.5f, 1f);
+            const float m = Ui.Margin;
+            var topLeft = new Vector2(0f, 1f);
+            var right = new Vector2(1f, 0.5f);
+            var bottomLeft = Vector2.zero;
             var center = new Vector2(0.5f, 0.5f);
-            var bottom = new Vector2(0.5f, 0f);
 
             var rootRect = Ui.FullScreen(canvas, "StartMenu");
             root = rootRect.gameObject;
@@ -109,42 +114,54 @@ namespace ToTheStars.Runtime.Game
             mainPanel = Ui.FullScreen(rootRect, "Main").gameObject;
             var main = mainPanel.transform;
 
-            var title = Ui.Text(main, "Title", "TO THE STARS", 120f, top, new Vector2(0f, -60f), new Vector2(1600f, 160f));
-            title.fontStyle = FontStyles.Bold;
-            title.outlineWidth = 0.15f;
-            title.outlineColor = new Color32(30, 20, 40, 255);
-
-            resultText = Ui.Text(main, "LastResult", "", 40f, top, new Vector2(0f, -215f), new Vector2(1600f, 60f));
-            bestText = Ui.Text(main, "Best", "Rekord: —", 32f, top, new Vector2(0f, -270f), new Vector2(1600f, 50f));
-            foreach (var t in new[] { resultText, bestText })
-            {
-                t.outlineWidth = 0.2f;
-                t.outlineColor = new Color32(20, 15, 30, 255);
-            }
-
-            startButton = Ui.Button(main, "StartButton", "UCIEKAJ!", 60f, top, new Vector2(-150f, -340f), new Vector2(420f, 110f), Ui.Accent);
-            optionsButton = Ui.Button(main, "OptionsButton", "Opcje", 34f, top, new Vector2(170f, -360f), new Vector2(200f, 70f), Ui.PanelColor);
-
-            Ui.Panel(main, "ControlsBack", bottom, new Vector2(0f, 40f), new Vector2(1500f, 70f), Ui.PanelColor);
-            Ui.Text(main, "Controls",
-                "A / D — skręt     Shift + A / D — teleport w bok     Shift — podgląd teleportu     Spacja — nurkowanie w locie",
-                28f, bottom, new Vector2(0f, 40f), new Vector2(1460f, 70f));
-
-            optionsPanel = Ui.Panel(rootRect, "OptionsPanel", center, Vector2.zero, new Vector2(1100f, 420f), Ui.PanelColor).gameObject;
-            var opt = optionsPanel.transform;
-            Ui.Text(opt, "Header", "Opcje", 56f, top, new Vector2(0f, -30f), new Vector2(1000f, 80f)).fontStyle = FontStyles.Bold;
-
-            var toggleRect = Ui.Rect(opt, "CheatToggle", center, new Vector2(-430f, 10f), new Vector2(70f, 70f));
-            var box = toggleRect.gameObject.AddComponent<Image>();
-            box.color = new Color(1f, 1f, 1f, 0.15f);
-            var check = Ui.Panel(toggleRect, "Checkmark", center, Vector2.zero, new Vector2(46f, 46f), Ui.Accent);
-            cheatToggle = toggleRect.gameObject.AddComponent<Toggle>();
-            cheatToggle.targetGraphic = box;
-            cheatToggle.graphic = check;
-            cheatLabel = Ui.Text(opt, "CheatLabel", cheatOnText, 32f, center, new Vector2(70f, 10f), new Vector2(860f, 100f),
+            // znak gry — mały, rozstrzelony, w rogu
+            Ui.Label(main, "Wordmark", "To the Stars", 16f, topLeft, new Vector2(m, -56f), new Vector2(600f, 30f),
                 TextAlignmentOptions.Left);
 
-            backButton = Ui.Button(opt, "BackButton", "Wróć", 34f, bottom, new Vector2(0f, 40f), new Vector2(260f, 70f), Ui.Accent);
+            // prawa kolumna: start, podpowiedź klawisza, opcje
+            startButton = Ui.TextButton(main, "StartButton", "Ucieknij do gwiazd", 50f, UiWeight.Light, right, new Vector2(-m, 40f),
+                new Vector2(900f, 90f), TextAlignmentOptions.Right, 320f);
+            Ui.Label(main, "StartHint", "Enter", 14f, right, new Vector2(-m, -26f), new Vector2(300f, 26f), TextAlignmentOptions.Right);
+            optionsButton = Ui.TextButton(main, "OptionsButton", "Opcje", 17f, UiWeight.Medium, right, new Vector2(-m, -118f),
+                new Vector2(300f, 50f), TextAlignmentOptions.Right, 90f);
+
+            // lewy dół: ostatni wynik i rekord (etykieta + wartość), z cienką linią z boku
+            Ui.Hairline(main, "Rule", bottomLeft, new Vector2(m - 30f, 60f), new Vector2(1.5f, 162f), Ui.Faint);
+            resultCaption = Ui.Label(main, "LastResultCaption", "Ostatni wynik", 14f, bottomLeft, new Vector2(m, 192f),
+                new Vector2(900f, 26f), TextAlignmentOptions.Left);
+            resultText = Ui.Text(main, "LastResult", "", 34f, bottomLeft, new Vector2(m, 146f), new Vector2(900f, 46f),
+                TextAlignmentOptions.Left);
+            Ui.Label(main, "BestCaption", "Rekord", 14f, bottomLeft, new Vector2(m, 106f), new Vector2(900f, 26f),
+                TextAlignmentOptions.Left);
+            bestText = Ui.Text(main, "Best", "—", 34f, bottomLeft, new Vector2(m, 60f), new Vector2(900f, 46f),
+                TextAlignmentOptions.Left);
+            resultText.textWrappingMode = bestText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            // opcje: przyciemnienie całego ekranu, treść na środku
+            var scrim = Ui.Panel(rootRect, "OptionsPanel", center, Vector2.zero, Vector2.zero, Ui.Scrim);
+            scrim.rectTransform.anchorMin = Vector2.zero;
+            scrim.rectTransform.anchorMax = Vector2.one;
+            scrim.rectTransform.sizeDelta = Vector2.zero;
+            scrim.raycastTarget = true;
+            optionsPanel = scrim.gameObject;
+            var opt = optionsPanel.transform;
+
+            var header = Ui.Text(opt, "Header", "Opcje", 60f, center, new Vector2(0f, 170f), new Vector2(1000f, 90f));
+            header.fontStyle = FontStyles.UpperCase;
+            header.characterSpacing = 16f;
+            Ui.Hairline(opt, "HeaderLine", center, new Vector2(0f, 112f), new Vector2(56f, 2f), Ui.Accent);
+
+            var box = Ui.Frame(opt, "CheatToggle", center, new Vector2(-520f, 0f), 26f, new Color(1f, 1f, 1f, 0.6f));
+            var check = Ui.Panel(box.transform, "Checkmark", center, Vector2.zero, new Vector2(12f, 12f), Ui.Accent);
+            cheatToggle = box.gameObject.AddComponent<Toggle>();
+            cheatToggle.transition = Selectable.Transition.None;
+            cheatToggle.targetGraphic = box;
+            cheatToggle.graphic = check;
+            cheatLabel = Ui.Text(opt, "CheatLabel", cheatOnText, 24f, center, new Vector2(24f, 0f), new Vector2(1032f, 80f),
+                TextAlignmentOptions.Left);
+
+            backButton = Ui.TextButton(opt, "BackButton", "Wróć", 17f, UiWeight.Medium, center, new Vector2(0f, -170f),
+                new Vector2(300f, 50f), TextAlignmentOptions.Center, 90f);
             optionsPanel.SetActive(false);
             root.SetActive(false);
         }

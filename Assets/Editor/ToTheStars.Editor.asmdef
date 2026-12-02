@@ -4,6 +4,7 @@
     "references": [
         "ToTheStars.Core",
         "ToTheStars.Runtime",
+        "Unity.TextMeshPro",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

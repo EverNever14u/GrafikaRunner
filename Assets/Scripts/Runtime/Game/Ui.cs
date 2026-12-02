@@ -17,12 +17,39 @@ namespace ToTheStars.Runtime.Game
         public void Save() => PlayerPrefs.Save();
     }
 
-    /// <summary>Pomocnik do budowania prostego interfejsu (uGUI + TextMeshPro) w kodzie — scena nie wymaga ręcznego ustawiania UI.</summary>
+    /// <summary>Grubość kroju interfejsu (Manrope).</summary>
+    public enum UiWeight { Light, Medium }
+
+    /// <summary>
+    /// Pomocnik do budowania interfejsu (uGUI + TextMeshPro) w kodzie — scena nie wymaga ręcznego ustawiania UI.
+    /// Styl: minimalistyczny — krój Manrope, jasny tekst z miękkim cieniem, rozstrzelone etykiety wersalikami,
+    /// cienkie linie zamiast paneli, przyciski jako sam tekst z podkreśleniem.
+    /// </summary>
     public static class Ui
     {
         public const float ReferenceHeight = 1080f;
-        public static readonly Color Accent = new Color(1f, 0.55f, 0.15f);
-        public static readonly Color PanelColor = new Color(0.05f, 0.06f, 0.1f, 0.78f);
+        /// <summary>Margines od krawędzi ekranu.</summary>
+        public const float Margin = 112f;
+
+        public static readonly Color Ink = new Color(0.97f, 0.96f, 0.94f, 1f);
+        public static readonly Color Muted = new Color(0.97f, 0.96f, 0.94f, 0.55f);
+        public static readonly Color Faint = new Color(1f, 1f, 1f, 0.16f);
+        public static readonly Color Accent = new Color(1f, 0.84f, 0.68f);
+        public static readonly Color Scrim = new Color(0.02f, 0.025f, 0.04f, 0.82f);
+
+        /// <summary>Odstęp liter w etykietach (1/100 em).</summary>
+        public const float LabelTracking = 38f;
+
+        public const string FontFolder = "Fonts & Materials/";
+        public const string ShadowSuffix = " - Shadow";
+
+        public static string FontFileName(UiWeight weight) => weight == UiWeight.Light ? "Manrope-Light" : "Manrope-Medium";
+
+        public static TMP_FontAsset Font(UiWeight weight) =>
+            Resources.Load<TMP_FontAsset>(FontFolder + FontFileName(weight) + " SDF");
+
+        static Material ShadowMaterial(UiWeight weight) =>
+            Resources.Load<Material>(FontFolder + FontFileName(weight) + " SDF" + ShadowSuffix);
 
         public static Canvas Canvas(Transform parent, string name, int order)
         {
@@ -51,17 +78,36 @@ namespace ToTheStars.Runtime.Game
             return rect;
         }
 
+        /// <summary>Tekst w kroju Manrope z miękkim cieniem (domyślnie Light, kolor <see cref="Ink"/>).</summary>
         public static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Vector2 anchor, Vector2 position,
-            Vector2 box, TextAlignmentOptions alignment = TextAlignmentOptions.Center)
+            Vector2 box, TextAlignmentOptions alignment = TextAlignmentOptions.Center, UiWeight weight = UiWeight.Light)
         {
             var rect = Rect(parent, name, anchor, position, box);
             var t = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            var font = Font(weight);
+            if (font != null)
+            {
+                t.font = font;
+                var shadow = ShadowMaterial(weight);
+                if (shadow != null) t.fontSharedMaterial = shadow;
+            }
             t.text = text;
             t.fontSize = size;
             t.alignment = alignment;
-            t.color = Color.white;
+            t.color = Ink;
             t.textWrappingMode = TextWrappingModes.Normal;
             t.raycastTarget = false;
+            return t;
+        }
+
+        /// <summary>Mała etykieta: Medium, wersaliki, szeroki odstęp liter, przygaszona.</summary>
+        public static TextMeshProUGUI Label(Transform parent, string name, string text, float size, Vector2 anchor, Vector2 position,
+            Vector2 box, TextAlignmentOptions alignment = TextAlignmentOptions.Center)
+        {
+            var t = Text(parent, name, text, size, anchor, position, box, alignment, UiWeight.Medium);
+            t.fontStyle = FontStyles.UpperCase;
+            t.characterSpacing = LabelTracking;
+            t.color = Muted;
             return t;
         }
 
@@ -70,38 +116,67 @@ namespace ToTheStars.Runtime.Game
             var rect = Rect(parent, name, anchor, position, size);
             var image = rect.gameObject.AddComponent<Image>();
             image.color = color;
+            image.raycastTarget = false;
             return image;
         }
 
-        public static Button Button(Transform parent, string name, string label, float fontSize, Vector2 anchor, Vector2 position,
-            Vector2 size, Color color)
+        /// <summary>Cienka linia (separator, podkreślenie).</summary>
+        public static RectTransform Hairline(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color color) =>
+            Panel(parent, name, anchor, position, size, color).rectTransform;
+
+        /// <summary>
+        /// Przycisk jako sam tekst wersalikami z linią pod spodem — po najechaniu / zaznaczeniu tekst się rozjaśnia,
+        /// a linia wydłuża (<see cref="UiHover"/>). <paramref name="alignment"/> wyznacza też stronę, z której rośnie linia.
+        /// </summary>
+        public static Button TextButton(Transform parent, string name, string label, float fontSize, UiWeight weight,
+            Vector2 anchor, Vector2 position, Vector2 size, TextAlignmentOptions alignment, float lineHover)
         {
-            var image = Panel(parent, name, anchor, position, size, color);
+            var image = Panel(parent, name, anchor, position, size, Color.clear);
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
-            var colors = button.colors;
-            colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f);
-            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
-            button.colors = colors;
-            var text = Text(image.transform, "Label", label, fontSize, new Vector2(0.5f, 0.5f), Vector2.zero, size);
-            text.fontStyle = FontStyles.Bold;
+            button.transition = Selectable.Transition.None;
+
+            float side = alignment == TextAlignmentOptions.Right ? 1f : alignment == TextAlignmentOptions.Left ? 0f : 0.5f;
+            var text = Text(image.transform, "Label", label, fontSize, new Vector2(side, 0.5f), new Vector2(0f, 6f), size,
+                alignment, weight);
+            text.fontStyle = FontStyles.UpperCase;
+            text.characterSpacing = weight == UiWeight.Light ? 14f : LabelTracking;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+
+            var line = Hairline(image.transform, "Line", new Vector2(side, 0f), Vector2.zero, new Vector2(40f, 2f), Accent);
+            var hover = image.gameObject.AddComponent<UiHover>();
+            hover.Setup(text, line, weight == UiWeight.Light ? Ink : Muted, Ink, 40f, lineHover);
             return button;
         }
 
-        /// <summary>Pasek postępu: tło + wypełnienie (skalowane w poziomie).</summary>
+        /// <summary>Pasek postępu: cienkie tło + wypełnienie (skalowane w poziomie).</summary>
         public static RectTransform Bar(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color fill)
         {
-            var back = Panel(parent, name, anchor, position, size, new Color(0f, 0f, 0f, 0.45f));
+            var back = Panel(parent, name, anchor, position, size, Faint);
             var fillRect = Rect(back.transform, "Fill", new Vector2(0f, 0.5f), Vector2.zero, size);
             fillRect.pivot = new Vector2(0f, 0.5f);
-            fillRect.gameObject.AddComponent<Image>().color = fill;
+            var image = fillRect.gameObject.AddComponent<Image>();
+            image.color = fill;
+            image.raycastTarget = false;
             return fillRect;
+        }
+
+        /// <summary>Kwadratowa ramka z cienkich linii (np. pole przełącznika).</summary>
+        public static Image Frame(Transform parent, string name, Vector2 anchor, Vector2 position, float size, Color line)
+        {
+            var box = Panel(parent, name, anchor, position, new Vector2(size, size), new Color(1f, 1f, 1f, 0.04f));
+            box.raycastTarget = true;
+            var t = box.transform;
+            Hairline(t, "Top", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(size, 1.5f), line);
+            Hairline(t, "Bottom", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(size, 1.5f), line);
+            Hairline(t, "Left", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(1.5f, size), line);
+            Hairline(t, "Right", new Vector2(1f, 0.5f), Vector2.zero, new Vector2(1.5f, size), line);
+            return box;
         }
 
         public static void SetFill(RectTransform fill, float value) =>
             fill.localScale = new Vector3(Mathf.Clamp01(value), 1f, 1f);
 
-        /// <summary>EventSystem z modułem Input System (kliknięcia w przyciski) — tworzony, jeśli w scenie go nie ma.</summary>
         public const string CanvasName = "UI";
 
         /// <summary>Wspólny Canvas gry (obiekt „UI” w scenie) — tworzony, jeśli go nie ma.</summary>
@@ -124,6 +199,7 @@ namespace ToTheStars.Runtime.Game
             return rect;
         }
 
+        /// <summary>EventSystem z modułem Input System (kliknięcia w przyciski) — tworzony, jeśli w scenie go nie ma.</summary>
         public static void EnsureEventSystem()
         {
             if (EventSystem.current != null || UnityEngine.Object.FindFirstObjectByType<EventSystem>() != null) return;

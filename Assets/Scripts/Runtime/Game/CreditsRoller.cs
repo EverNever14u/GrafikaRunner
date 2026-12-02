@@ -66,12 +66,18 @@ namespace ToTheStars.Runtime.Game
             var rootRect = Ui.FullScreen(canvas, "Credits");
             root = rootRect.gameObject;
 
+            const string caption = "<size=16><cspace=0.4em><alpha=#8C>";
+            const string end = "<alpha=#FF></cspace></size>";
             rollText = Ui.Text(rootRect, "Roll",
-                "<size=110><b>TO THE STARS</b></size>\n\n\nAutor\n<b>[Twoje imię]</b>\n\nStworzone w Unity 6 · URP\n\n\n\n<size=80>Dziękujemy za grę!</size>",
-                46f, bottom, Vector2.zero, new Vector2(1600f, 100f), TextAlignmentOptions.Bottom);
+                "<size=96><cspace=0.3em>TO THE STARS</cspace></size>\n\n\n\n" +
+                caption + "AUTOR" + end + "\n[Twoje imię]\n\n\n" +
+                caption + "STWORZONE W" + end + "\nUnity 6 · URP\n\n\n\n\n" +
+                "<size=56>Dziękujemy za grę!</size>",
+                40f, bottom, Vector2.zero, new Vector2(1600f, 100f), TextAlignmentOptions.Bottom);
+            rollText.lineSpacing = 12f;
 
-            hint = Ui.Text(rootRect, "Hint", "Naciśnij dowolny klawisz, aby wrócić na start", 34f, bottom, new Vector2(0f, 90f),
-                new Vector2(1600f, 60f));
+            hint = Ui.Label(rootRect, "Hint", "Naciśnij dowolny klawisz, aby wrócić na start", 14f, bottom, new Vector2(0f, 90f),
+                new Vector2(1600f, 30f));
             hint.alpha = 0f;
 
             root.SetActive(false);

@@ -22,10 +22,8 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] TMP_Text dashText;
         [SerializeField] TMP_Text cheatText;
 
-        [Header("Kolory teleportu")]
-        [SerializeField] Color dashReadyColor = new Color(0.45f, 0.95f, 1f);
-        [SerializeField] Color dashChargingColor = new Color(1f, 0.45f, 0.4f);
-
+        [Header("Kolor teleportu (gotowy)")]
+        [SerializeField] Color dashReadyColor = new Color(0.58f, 0.93f, 1f);
         PlayerController player;
         float trackLength = 1f;
 
@@ -69,6 +67,7 @@ namespace ToTheStars.Runtime.Game
             }
 
             Ui.SetFill(dashFill, HudModel.DashCharge(s.DashCooldownLeft, player.DashCooldown));
+            if (dashText != null) dashText.color = s.DashCooldownLeft <= 0f ? dashReadyColor : Ui.Muted;
 
             if (cheatText != null) cheatText.gameObject.SetActive(player.Invincible);
         }
@@ -76,42 +75,28 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Tworzy domyślny układ HUD pod <paramref name="canvas"/> i podpina referencje.</summary>
         public void BuildDefaultUi(Transform canvas)
         {
-            const float progressWidth = 900f;
+            const float m = Ui.Margin;
             var topLeft = new Vector2(0f, 1f);
             var top = new Vector2(0.5f, 1f);
-            var bottom = new Vector2(0.5f, 0f);
+            var bottomRight = new Vector2(1f, 0f);
 
             var rootRect = Ui.FullScreen(canvas, "Hud");
             root = rootRect.gameObject;
 
-            speedText = Ui.Text(rootRect, "Speed", "0", 54f, topLeft, new Vector2(40f, -30f), new Vector2(420f, 70f),
+            // postęp do góry: cienka linia u góry
+            progressFill = Ui.Bar(rootRect, "Progress", top, new Vector2(0f, -40f), new Vector2(640f, 2f), Ui.Accent);
+
+            // teleport: etykieta + cienki pasek w prawym dolnym rogu; etykieta zapala się, gdy teleport jest gotowy
+            dashFill = Ui.Bar(rootRect, "Dash", bottomRight, new Vector2(-m, 64f), new Vector2(220f, 2f), dashReadyColor);
+            dashText = Ui.Label(rootRect, "DashLabel", "Teleport", 14f, bottomRight, new Vector2(-m, 78f), new Vector2(300f, 26f),
+                TextAlignmentOptions.Right);
+
+            cheatText = Ui.Label(rootRect, "Cheat", "Nieśmiertelność", 14f, topLeft, new Vector2(m, -30f), new Vector2(600f, 26f),
                 TextAlignmentOptions.Left);
-            speedText.fontStyle = FontStyles.Bold;
-            Outline(speedText);
-
-
-            progressFill = Ui.Bar(rootRect, "Progress", top, new Vector2(0f, -40f), new Vector2(progressWidth, 18f), Ui.Accent);
-            progressMarker = Ui.Rect(progressFill.parent, "Marker", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10f, 34f));
-            progressMarker.pivot = new Vector2(0.5f, 0.5f);
-            progressMarker.gameObject.AddComponent<Image>().color = Color.white;
-
-            dashFill = Ui.Bar(rootRect, "Dash", bottom, new Vector2(0f, 50f), new Vector2(360f, 14f), dashReadyColor);
-            dashText = Ui.Text(rootRect, "DashLabel", "Teleport gotowy", 30f, bottom, new Vector2(0f, 72f), new Vector2(500f, 44f));
-            Outline(dashText);
-
-            cheatText = Ui.Text(rootRect, "Cheat", "NIEŚMIERTELNOŚĆ (kod P)", 30f, topLeft, new Vector2(40f, -100f), new Vector2(600f, 44f),
-                TextAlignmentOptions.Left);
-            cheatText.color = new Color(1f, 0.85f, 0.2f);
-            Outline(cheatText);
+            cheatText.color = Ui.Accent;
             cheatText.gameObject.SetActive(false);
 
             root.SetActive(false);
-        }
-
-        static void Outline(TMP_Text t)
-        {
-            t.outlineWidth = 0.2f;
-            t.outlineColor = new Color32(20, 15, 30, 255);
         }
     }
 }

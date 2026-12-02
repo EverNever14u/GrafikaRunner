@@ -154,6 +154,7 @@ namespace ToTheStars.Runtime.Game
             {
                 var keyboard = Keyboard.current;
                 if (keyboard != null && keyboard.pKey.wasPressedThisFrame) ActivateCheat();
+                if (keyboard != null && keyboard.oKey.wasPressedThisFrame) ActivateInvincibility();
                 if (!player.IsCrashed && FinaleOptions.IsFinishReached(player.State.Z, terrain.FieldSettings.trackLength))
                     BeginFinale();
                 return;
@@ -173,6 +174,14 @@ namespace ToTheStars.Runtime.Game
             if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
             player.SetInvincible(true);
             player.WarpTo(DebugOptions.WarpZ(terrain.FieldSettings.MountainStart, player.State.Z));
+            return true;
+        }
+
+        /// <summary>Kod testowy (klawisz O): sama nieśmiertelność, bez przeniesienia — do testowania przeszkód na trasie. Te same warunki co P.</summary>
+        public bool ActivateInvincibility()
+        {
+            if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
+            player.SetInvincible(true);
             return true;
         }
 

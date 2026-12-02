@@ -131,6 +131,30 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator InvincibilityCheat_MakesInvincible_WithoutWarp()
+        {
+            yield return null;
+            float z = player.State.Z;
+            float x = player.State.X;
+
+            Assert.IsTrue(director.ActivateInvincibility());
+
+            Assert.IsTrue(player.Invincible);
+            Assert.AreEqual(z, player.State.Z, 1e-3f, "no warp");
+            Assert.AreEqual(x, player.State.X, 1e-3f);
+        }
+
+        [UnityTest]
+        public IEnumerator InvincibilityCheat_DoesNothing_WhenDisabledInOptions()
+        {
+            director.DebugOptions.cheatsEnabled = false;
+            yield return null;
+
+            Assert.IsFalse(director.ActivateInvincibility());
+            Assert.IsFalse(player.Invincible);
+        }
+
+        [UnityTest]
         public IEnumerator Cheat_DoesNothing_WhenDisabledInOptions()
         {
             director.DebugOptions.cheatsEnabled = false;

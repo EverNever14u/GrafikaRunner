@@ -100,6 +100,7 @@ naturalne skocznie bez żadnej dodatkowej logiki. Pasuje idealnie do „wyskoczy
 | Model statku (v2) | **Proceduralna siatka w kodzie** (`ShipMeshBuilder`, testowalna jak teren). |
 | Sekcje toru | **Zostają** — rytm odcinków o różnej gęstości wydm się podoba. |
 | Skalowalność | Zmiana szerokości toru (np. **10×**) ma być **zmianą parametru**, nie przebudową (patrz 4.3/3). |
+| **UI w scenie** | **Całe UI to obiekty w scenie** (Canvas `UI` → panele `Hud`, `StartMenu`, `Credits`), które przesuwa się i edytuje w edytorze — **nie jest generowane z kodu w grze**. Skrypty UI trzymają tylko referencje i logikę (teksty wartości, paski, przyciski). Nowe elementy UI dodaje się jako obiekty w scenie i podpina w inspektorze. Kodowy `BuildDefaultUi` służy wyłącznie testom i jednorazowemu utworzeniu brakującej sekcji (**Create Game UI**, nie nadpisuje istniejących); **żadne narzędzie nie może kasować ani przebudowywać UI w scenie**, bo zniszczyłoby ręczne zmiany. Patrz Etap 9b. |
 
 ### 4.3 Uwagi z testu gry po Etapie 3
 
@@ -680,6 +681,26 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Testy: 289 EditMode (+13: cykl dnia, księżyc, pył, teleport, planeta) + 61 PlayMode (+6 `VisualsTests`: noc z gwiazdami i mgłą,
   wschód → dzień, noc na ekranie startowym, pył na ziemi, brak pyłu na starcie, czyszczenie smug przy teleporcie).
 - Do zrobienia później: dźwięk (silnik zależny od prędkości, wiatr, start w gwiazdy).
+
+### Etap 9b — Wygląd UI: minimalistyczny „premium” ✅
+> **Decyzja (2026-12-02):** UI proste, ale z klasą: bez paneli i obrysów, sam tekst + cienkie linie. Układ ustawiony przez autora
+> w scenie (start i opcje po prawej, wynik i rekord w lewym dolnym rogu, cienkie paski, bez prędkości i dużego tytułu).
+> **Zasada: UI żyje w scenie i edytuje się je w edytorze** (patrz 4.1 „UI w scenie”).
+
+**Zrobione:**
+- [x] Krój **Manrope** (Google Fonts, OFL — `Assets/Fonts/Manrope/OFL.txt`): Light do dużych tekstów, Medium do małych etykiet
+      wersalikami z szerokim odstępem liter. Zasoby TMP (atlas dynamiczny, ASCII + polskie znaki) i materiał z miękkim cieniem
+      (czytelność na jasnym piasku) w `Assets/Fonts/Manrope/Resources/Fonts & Materials/` — **Tools → To The Stars → Create UI Fonts**.
+- [x] `Ui`: paleta (`Ink`, `Muted`, `Faint`, `Accent`, `Scrim`), `Text` / `Label` / `Hairline` / `TextButton` / `Frame` / `Bar`.
+- [x] `UiHover`: przycisk tekstowy rozjaśnia się, a linia pod nim płynnie wydłuża (mysz i zaznaczenie, czas niezależny od pauzy).
+- [x] Ekran startowy: znak „TO THE STARS” w rogu, „UCIEKNIJ DO GWIAZD” + „ENTER”, „OPCJE”; wynik i rekord jako podpis + wartość
+      z cienką linią z boku; opcje na przyciemnieniu całego ekranu, przełącznik jako cienka ramka.
+- [x] HUD: pasek postępu i teleportu po 2 px, etykieta „TELEPORT” zapala się na turkusowo, gdy gotowy; dyskretna „NIEŚMIERTELNOŚĆ · P”.
+- [x] Napisy końcowe w tym samym stylu.
+- [x] **Kod testowy O**: sama nieśmiertelność **bez przeniesienia** przed górę (`FinaleDirector.ActivateInvincibility`) — do testowania
+      przeszkód na trasie. Te same warunki co P (tylko w trakcie jazdy, preset `cheatsEnabled` i opcja w menu).
+- Testy: 289 EditMode + 61 PlayMode (+2: kod O daje nieśmiertelność bez przeniesienia, kod O wyłączony w opcjach;
+  usunięte 2 testy zależne od starego HUD-a i pozycji hologramu).
 
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
