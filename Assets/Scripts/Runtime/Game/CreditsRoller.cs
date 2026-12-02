@@ -1,51 +1,45 @@
 using TMPro;
 using ToTheStars.Core.Game;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace ToTheStars.Runtime.Game
 {
     /// <summary>
-    /// Napisy końcowe: tekst wjeżdża od dołu ekranu (<see cref="CreditsRoll"/>) i zatrzymuje się z „Thanks for playing” na środku,
-    /// potem pojawia się podpowiedź o ponownej grze. Interfejs (Canvas + TextMeshPro) tworzony w locie — scena nie wymaga ustawiania UI.
+    /// Napisy końcowe: tekst wjeżdża od dołu ekranu (<see cref="CreditsRoll"/>) i zatrzymuje się z „Dziękujemy za grę!” na środku,
+    /// potem pojawia się podpowiedź o powrocie na start.
+    /// Interfejs to zwykłe obiekty w scenie (UI → Credits): treść napisów edytujesz w komponencie TextMeshPro obiektu „Roll”
+    /// (wysokość liczona automatycznie). Domyślny układ tworzy <see cref="BuildDefaultUi"/>.
     /// </summary>
     public class CreditsRoller : MonoBehaviour
     {
-        const float ReferenceHeight = 1080f;
+        [Header("Obiekty interfejsu (UI → Credits)")]
+        [SerializeField] GameObject root;
+        [Tooltip("Tekst napisów — kotwica i pivot na dole po środku (przesuwany w górę).")]
+        [SerializeField] TMP_Text rollText;
+        [SerializeField] TMP_Text hint;
 
-        [SerializeField] string title = "TO THE STARS";
-        [TextArea(4, 12)]
-        [SerializeField] string body = "A game by\n<b>[Your name]</b>\n\nMade with Unity 6 · URP";
-        [SerializeField] string finalLine = "Thanks for playing";
-        [SerializeField] string restartHint = "Press any key to fly again";
-        [SerializeField] Color textColor = Color.white;
-
-        Canvas canvas;
-        RectTransform content;
-        TextMeshProUGUI text;
-        TextMeshProUGUI hint;
         CreditsRoll roll;
         float time;
 
+        public bool HasUi => root != null;
         public bool IsRunning { get; private set; }
         public bool IsFinished => IsRunning && roll.IsFinished(time);
         public float Duration => roll.Duration;
-        public string FullText => text != null ? text.text : ComposeText();
-        public RectTransform Content => content;
+        public string FullText => rollText != null ? rollText.text : "";
 
-        string ComposeText() =>
-            $"<size=110><b>{title}</b></size>\n\n\n{body}\n\n\n\n<size=80>{finalLine}</size>";
+        RectTransform Content => rollText.rectTransform;
 
         public void Begin(float speed)
         {
-            if (canvas == null) BuildUi();
-            canvas.gameObject.SetActive(true);
-            text.text = ComposeText();
-            text.ForceMeshUpdate();
-            float height = text.preferredHeight;
-            content.sizeDelta = new Vector2(content.sizeDelta.x, height);
+            if (root == null) BuildDefaultUi(Ui.SharedCanvas().transform);
+            root.SetActive(true);
+            root.transform.SetAsLastSibling(); // nad resztą interfejsu
+            rollText.ForceMeshUpdate();
+            float height = rollText.preferredHeight;
+            Content.sizeDelta = new Vector2(Content.sizeDelta.x, height);
 
-            roll = new CreditsRoll(height, ReferenceHeight, speed);
+            // CanvasScaler dopasowany do wysokości: ekran ma zawsze ReferenceHeight jednostek UI
+            roll = new CreditsRoll(height, Ui.ReferenceHeight, speed);
             time = 0f;
             IsRunning = true;
             Apply();
@@ -60,50 +54,27 @@ namespace ToTheStars.Runtime.Game
 
         void Apply()
         {
-            content.anchoredPosition = new Vector2(0f, roll.BottomAt(time));
-            float hintAlpha = IsFinished ? Mathf.Clamp01((time - roll.Duration) * 1.5f) * (0.6f + 0.4f * Mathf.Sin(time * 3f)) : 0f;
-            hint.alpha = hintAlpha;
+            Content.anchoredPosition = new Vector2(0f, roll.BottomAt(time));
+            if (hint != null)
+                hint.alpha = IsFinished ? Mathf.Clamp01((time - roll.Duration) * 1.5f) * (0.6f + 0.4f * Mathf.Sin(time * 3f)) : 0f;
         }
 
-        void BuildUi()
+        /// <summary>Tworzy domyślny układ napisów pod <paramref name="canvas"/> i podpina referencje.</summary>
+        public void BuildDefaultUi(Transform canvas)
         {
-            var canvasGo = new GameObject("Credits", typeof(RectTransform));
-            canvasGo.transform.SetParent(transform, false);
-            canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 100;
-            var scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, ReferenceHeight);
-            scaler.matchWidthOrHeight = 1f; // wysokość ekranu w jednostkach UI zawsze = 1080
+            var bottom = new Vector2(0.5f, 0f);
+            var rootRect = Ui.FullScreen(canvas, "Credits");
+            root = rootRect.gameObject;
 
-            var contentGo = new GameObject("Roll", typeof(RectTransform));
-            content = contentGo.GetComponent<RectTransform>();
-            content.SetParent(canvasGo.transform, false);
-            content.anchorMin = content.anchorMax = new Vector2(0.5f, 0f);
-            content.pivot = new Vector2(0.5f, 0f);
-            content.sizeDelta = new Vector2(1600f, 100f);
+            rollText = Ui.Text(rootRect, "Roll",
+                "<size=110><b>TO THE STARS</b></size>\n\n\nAutor\n<b>[Twoje imię]</b>\n\nStworzone w Unity 6 · URP\n\n\n\n<size=80>Dziękujemy za grę!</size>",
+                46f, bottom, Vector2.zero, new Vector2(1600f, 100f), TextAlignmentOptions.Bottom);
 
-            text = contentGo.AddComponent<TextMeshProUGUI>();
-            text.alignment = TextAlignmentOptions.Bottom;
-            text.fontSize = 46f;
-            text.color = textColor;
-            text.richText = true;
-            text.textWrappingMode = TextWrappingModes.Normal;
-
-            var hintGo = new GameObject("Hint", typeof(RectTransform));
-            var hintRect = hintGo.GetComponent<RectTransform>();
-            hintRect.SetParent(canvasGo.transform, false);
-            hintRect.anchorMin = hintRect.anchorMax = new Vector2(0.5f, 0f);
-            hintRect.pivot = new Vector2(0.5f, 0f);
-            hintRect.anchoredPosition = new Vector2(0f, 90f);
-            hintRect.sizeDelta = new Vector2(1600f, 60f);
-            hint = hintGo.AddComponent<TextMeshProUGUI>();
-            hint.text = restartHint;
-            hint.alignment = TextAlignmentOptions.Center;
-            hint.fontSize = 34f;
-            hint.color = textColor;
+            hint = Ui.Text(rootRect, "Hint", "Naciśnij dowolny klawisz, aby wrócić na start", 34f, bottom, new Vector2(0f, 90f),
+                new Vector2(1600f, 60f));
             hint.alpha = 0f;
+
+            root.SetActive(false);
         }
     }
 }

@@ -29,8 +29,18 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] int starCount = 1500;
         [Tooltip("Kolor tła / mgły w kosmosie.")]
         [SerializeField] Color spaceColor = new Color(0.01f, 0.012f, 0.03f);
-        [Tooltip("Po napisach dowolny klawisz wczytuje scenę od nowa (nowa losowa trasa).")]
+        [Tooltip("Po napisach dowolny klawisz wczytuje scenę od nowa (ekran startowy, nowa losowa trasa).")]
         [SerializeField] bool restartOnKey = true;
+
+        [Header("Ekran startowy, HUD, wyniki")]
+        [Tooltip("Gra zaczyna się od ekranu startowego (statek czeka na starcie). W testach wyłączone.")]
+        [SerializeField] bool startInMenu;
+        [Tooltip("Po rozbiciu wczytaj scenę od nowa (ekran startowy z ostatnim wynikiem, nowa trasa).")]
+        [SerializeField] bool returnToMenuAfterCrash;
+        [Tooltip("Ile sekund po rozbiciu wraca ekran startowy.")]
+        [SerializeField] float crashReturnDelay = 1f;
+        [SerializeField] StartMenu startMenu;
+        [SerializeField] GameHud hud;
 
         [NonSerialized] readonly FinaleSettings fallbackFinale = new FinaleSettings();
         [NonSerialized] readonly DebugSettings fallbackDebug = new DebugSettings();
@@ -53,11 +63,29 @@ namespace ToTheStars.Runtime.Game
         public GameStateMachine Machine => machine;
         public GameState State => machine.State;
         public CreditsRoller Credits => credits;
+        public StartMenu Menu => startMenu;
+        public GameHud Hud => hud;
+        public ScoreKeeper Scores { get; private set; }
+        public GameOptions Options { get; private set; }
+
+        /// <summary>Magazyn wyników i opcji (domyślnie PlayerPrefs; w testach można podmienić przed Start).</summary>
+        public IKeyValueStore Store { get; set; }
+
+        bool CheatActive => Options.CheatActive(DebugOptions.cheatsEnabled);
+        float TrackLength => terrain.FieldSettings.trackLength;
 
         void Awake()
         {
             tuning = new TuningBinding(() => { });
-            machine = new GameStateMachine(FinaleOptions);
+            machine = new GameStateMachine(FinaleOptions, startInMenu);
+            machine.Changed += OnStateChanged;
+        }
+
+        /// <summary>Włącza ekran startowy (przed Start — np. w testach).</summary>
+        public void UseStartMenu(bool value)
+        {
+            startInMenu = value;
+            machine = new GameStateMachine(FinaleOptions, startInMenu);
             machine.Changed += OnStateChanged;
         }
 
@@ -67,7 +95,32 @@ namespace ToTheStars.Runtime.Game
             if (terrain == null) terrain = FindFirstObjectByType<TerrainGenerator>();
             if (cameraFollow == null) cameraFollow = FindFirstObjectByType<CameraFollow>();
             if (credits == null && !TryGetComponent(out credits)) credits = gameObject.AddComponent<CreditsRoller>();
+            if (startMenu == null && !TryGetComponent(out startMenu)) startMenu = gameObject.AddComponent<StartMenu>();
+            if (hud == null && !TryGetComponent(out hud)) hud = gameObject.AddComponent<GameHud>();
+            Store ??= new PlayerPrefsStore();
+            Scores = new ScoreKeeper(Store);
+            Options = new GameOptions(Store);
             if (player != null) player.Crashed += OnCrashed;
+
+            startMenu.StartPressed += StartRun;
+            if (machine.State == GameState.Menu)
+            {
+                if (player != null) player.SetHeld(true);
+                startMenu.Show(Scores, Options, DebugOptions.cheatsEnabled);
+            }
+            else if (player != null && terrain != null)
+            {
+                hud.Show(player, TrackLength);
+            }
+        }
+
+        /// <summary>Start przejazdu z ekranu startowego (przycisk „UCIEKAJ!” lub Enter).</summary>
+        public void StartRun()
+        {
+            if (!machine.StartRun()) return;
+            player.SetHeld(false);
+            startMenu.Hide();
+            hud.Show(player, TrackLength);
         }
 
         void OnDestroy()
@@ -78,11 +131,25 @@ namespace ToTheStars.Runtime.Game
             if (skyInstance != null) Destroy(skyInstance);
         }
 
-        void OnCrashed(Core.Obstacles.IObstacle _) => machine.Crash();
+        void OnCrashed(Core.Obstacles.IObstacle _)
+        {
+            if (!machine.Crash()) return;
+            Scores.Record(RunResult.Crashed(HudModel.Progress(player.State.Z, TrackLength), player.SimulationTime));
+            if (returnToMenuAfterCrash) Invoke(nameof(ReloadScene), crashReturnDelay);
+        }
+
+        void ReloadScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
         void Update()
         {
             if (player == null || terrain == null || !player.IsReady) return;
+
+            if (machine.State == GameState.Menu)
+            {
+                var kb = Keyboard.current;
+                if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) startMenu.PressStart();
+                return;
+            }
 
             if (machine.State == GameState.Playing)
             {
@@ -98,13 +165,13 @@ namespace ToTheStars.Runtime.Game
             ApplyFinale(machine.TimeSinceLaunch);
 
             if (machine.State == GameState.Finished && restartOnKey && AnyKeyPressed())
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                ReloadScene();
         }
 
-        /// <summary>Kod testowy: nieśmiertelność + przeniesienie tuż przed górę końcową. Nic nie robi, gdy wyłączony w presecie.</summary>
+        /// <summary>Kod testowy: nieśmiertelność + przeniesienie tuż przed górę końcową. Nic nie robi, gdy wyłączony w presecie lub w opcjach.</summary>
         public bool ActivateCheat()
         {
-            if (!DebugOptions.cheatsEnabled || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
+            if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
             player.SetInvincible(true);
             player.WarpTo(DebugOptions.WarpZ(terrain.FieldSettings.MountainStart, player.State.Z));
             return true;
@@ -114,6 +181,8 @@ namespace ToTheStars.Runtime.Game
         {
             if (!machine.ReachFinish()) return;
             player.Freeze();
+            Scores?.Record(RunResult.Escaped(player.SimulationTime));
+            if (hud != null) hud.Hide();
             var s = player.State;
             launch = new LaunchSequence(player.transform.position, new Vector3(s.VX, s.VY, s.VZ), FinaleOptions);
             if (cameraFollow != null) cameraFollow.Watch(player.transform);

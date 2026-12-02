@@ -14,6 +14,15 @@ namespace ToTheStars.Tests.PlayMode
 {
     public class FinaleTests
     {
+        public class MemoryStore : IKeyValueStore
+        {
+            readonly System.Collections.Generic.Dictionary<string, float> values = new System.Collections.Generic.Dictionary<string, float>();
+            public bool HasKey(string key) => values.ContainsKey(key);
+            public float GetFloat(string key, float fallback) => values.TryGetValue(key, out var v) ? v : fallback;
+            public void SetFloat(string key, float value) => values[key] = value;
+            public void Save() { }
+        }
+
         class NoInput : IPlayerInputSource
         {
             public PlayerInput Read() => new PlayerInput(0f);
@@ -39,13 +48,14 @@ namespace ToTheStars.Tests.PlayMode
             flowGo = new GameObject("GameFlow");
             flowGo.SetActive(false);
             director = flowGo.AddComponent<FinaleDirector>();
+            director.Store = new MemoryStore();
             flowGo.SetActive(true);
         }
 
         [TearDown]
         public void TearDown()
         {
-            foreach (var go in new[] { flowGo, playerGo, obstaclesGo, terrainGo })
+            foreach (var go in new[] { flowGo, playerGo, obstaclesGo, terrainGo, GameObject.Find("UI") })
                 if (go != null) Object.Destroy(go);
             var stars = GameObject.Find("Stars");
             if (stars != null) Object.Destroy(stars);
@@ -80,7 +90,7 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Credits_RollIn_AndEndWithThanksForPlaying()
+        public IEnumerator Credits_RollIn_AndEndWithThanks()
         {
             director.FinaleOptions.creditsDelay = 0.2f;
             director.FinaleOptions.creditsSpeed = 20000f;
@@ -91,7 +101,7 @@ namespace ToTheStars.Tests.PlayMode
 
             Assert.AreEqual(GameState.Finished, director.State);
             Assert.IsTrue(director.Credits.IsRunning);
-            StringAssert.Contains("Thanks for playing", director.Credits.FullText);
+            StringAssert.Contains("Dziękujemy za grę!", director.Credits.FullText);
             StringAssert.Contains("TO THE STARS", director.Credits.FullText);
         }
 

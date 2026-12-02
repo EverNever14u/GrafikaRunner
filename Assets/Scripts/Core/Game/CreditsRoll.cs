@@ -4,7 +4,7 @@ namespace ToTheStars.Core.Game
 {
     /// <summary>
     /// Przewijanie napisów końcowych: tekst wjeżdża od dołu ekranu ze stałą prędkością i zatrzymuje się, gdy ostatnia linia
-    /// („Thanks for playing”) dojedzie do środka ekranu. Współrzędne: dolna krawędź tekstu względem dołu ekranu [px].
+    /// („Dziękujemy za grę!”) dojedzie do środka ekranu. Współrzędne: dolna krawędź tekstu względem dołu ekranu [px].
     /// </summary>
     public readonly struct CreditsRoll
     {

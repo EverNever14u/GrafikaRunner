@@ -65,6 +65,9 @@ namespace ToTheStars.Runtime.Player
         /// <summary>Gracz trzyma podgląd dasha (Shift).</summary>
         public bool DashPreviewHeld => input != null && input.DashPreviewHeld;
 
+        /// <summary>Czas ładowania teleportu [s].</summary>
+        public float DashCooldown => model != null ? model.Settings.dashCooldown : Motion.dashCooldown;
+
         /// <summary>Dash (teleport) można teraz wykonać — nie ładuje się.</summary>
         public bool DashReady => state.DashCooldownLeft <= 0f;
 
@@ -101,6 +104,11 @@ namespace ToTheStars.Runtime.Player
         public bool IsFrozen { get; private set; }
 
         public void Freeze() => IsFrozen = true;
+
+        /// <summary>Statek czeka na starcie (ekran startowy) — symulacja i czas przejazdu stoją.</summary>
+        public bool IsHeld { get; private set; }
+
+        public void SetHeld(bool held) => IsHeld = held;
 
         /// <summary>Przeniesienie na zadane z (środek toru, na terenie), z zachowaniem prędkości postępowej.</summary>
         public void WarpTo(float z)
@@ -153,6 +161,11 @@ namespace ToTheStars.Runtime.Player
             if (model == null || IsFrozen) return;
             previous = state;
             if (IsCrashed || IsFrozen) return; // rozbity statek stoi; w finale statkiem steruje FinaleDirector
+            if (IsHeld)
+            {
+                input.Read(); // kliknięcia z ekranu startowego nie przechodzą do jazdy
+                return;
+            }
 
             // zdarzenia (teleport, nurkowanie) przed krokiem: po teleporcie odcinek zderzenia i interpolacja zaczynają się
             // w miejscu docelowym — statek przeskakuje natychmiast, przeszkody po drodze nie mają znaczenia

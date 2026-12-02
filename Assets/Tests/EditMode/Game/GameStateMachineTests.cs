@@ -84,6 +84,19 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
+        public void WithMenu_StartsInMenu_AndStartRunBeginsPlaying()
+        {
+            var sm = new GameStateMachine(Settings(), startInMenu: true);
+            Assert.AreEqual(GameState.Menu, sm.State);
+            Assert.IsFalse(sm.ReachFinish(), "no finale from the menu");
+            Assert.IsFalse(sm.Crash(), "no crash from the menu");
+
+            Assert.IsTrue(sm.StartRun());
+            Assert.AreEqual(GameState.Playing, sm.State);
+            Assert.IsFalse(sm.StartRun(), "only once");
+        }
+
+        [Test]
         public void Tick_InPlaying_DoesNothing()
         {
             var sm = new GameStateMachine(Settings());

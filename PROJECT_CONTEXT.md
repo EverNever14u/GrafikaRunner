@@ -1,7 +1,7 @@
 # To The Stars — kontekst projektu i plan działania
 
 > Status: **Rewizja wizji v2** — plan zaktualizowany po pierwszych testach gry (szerszy tor, nieregularne wydmy 2D,
-> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–7 ukończone (pełna pętla start → meta → napisy). Następny: **Etap 8 — Menu w grze, przepływ i HUD**.
+> statek kosmiczny, prędkość rosnąca z postępem). Etapy 0–8 ukończone (ekran startowy, HUD, pełna pętla start → meta → napisy, powrót na start). Następny: **Etap 8b — Złom** (lub 9 — oprawa).
 > Nowe pomysły (menu w grze, złom, sklep, wschód słońca): sekcja 4.4 i Etapy 8–9.
 > Uwagi z testu gry: sekcja 4.3.
 > Bazowy projekt: `GrafikaRunner` (Unity 6000.2.14f1, URP, Test Framework 1.6.0).
@@ -609,15 +609,36 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
   szczyt → finał i lot w górę, zawsze wygrana, napisy z „Thanks for playing”, gwiazdy, kod P, kod P wyłączony, nieśmiertelność, rozbicie).
 - ✅ Kamień milowy: pełna grywalna pętla start → meta → napisy → nowa trasa.
 
-### Etap 8 — Menu w grze, przepływ i HUD (uwaga 4.4/3)
-- `GameStateMachine` rozszerzony: **Menu → Launching → Playing → (Escaped → Credits | Crashed) → Menu**; testy przejść.
-- Menu w scenie `Game`: statek stoi na starcie, kamera w trybie „pokaz” (powolny obrót wokół statku), przycisk **ESCAPE!**
-  (UI Toolkit lub uGUI/TMP) → odliczanie / zapłon silników → przejście kamery do trybu „za statkiem” (`CameraRigModel` z trybami i płynnym blendem).
-- Wynik po przejeździe (wygrana / rozbicie) jako panel w tej samej scenie + „jeszcze raz” (nowa losowa trasa).
-- HUD (TextMeshPro): prędkość, dystans do góry, złom (zastępuje debug OnGUI).
-- Stare sceny `Menu`, `Instruction`, `ExitConfirm`, `EndGame`, `GameWon`: do usunięcia lub zamiany na panele; `SceneLoader` po nazwach, jeśli coś zostanie.
-- `ScoreCalculator` + najlepszy wynik.
-- Panel opcji: przełącznik kodu testowego P (`DebugSettings.cheatsEnabled`), docelowo zapisywany w ustawieniach gracza.
+### Etap 8 — Menu w grze, przepływ i HUD (uwaga 4.4/3) ✅
+> **Decyzje (2026-12-02):** interfejs **po polsku** (także napisy końcowe; nazwa gry „TO THE STARS” zostaje); kamera na ekranie startowym
+> **stoi w miejscu** za statkiem (bez krążenia) i po starcie rusza za graczem; **po rozbiciu od razu powrót na start** (nowa trasa)
+> z wypisanym ostatnim wynikiem. Wynik: przy ucieczce czas przejazdu (+ rekord), przy rozbiciu % trasy. Stare sceny i skrypty zostają
+> nietknięte (nieużywane) — do decyzji, czy je usunąć.
+
+**Zrobione:**
+- [x] `GameStateMachine`: stan **Menu** i `StartRun()` (Menu → Playing); z menu nie ma finału ani rozbicia.
+- [x] `Core/Game/ScoreKeeper` + `RunResult` + `IKeyValueStore`: ostatni wynik, czy był rekordem, najlepszy czas — zapis między uruchomieniami.
+- [x] `Core/Game/GameOptions`: opcja kodu P (domyślnie włączona, zapisywana); działa tylko, gdy pozwala preset **i** opcja jest włączona.
+- [x] `Core/Game/GameTexts` (czas m:ss.d, „Rozbity na 42% trasy”, „Ucieczka udana! Czas: … — nowy rekord!”, „Rekord: …”, km/h)
+      i `HudModel` (postęp, naładowanie teleportu, „Teleport gotowy / za 1.5 s”).
+- [x] `PlayerController.IsHeld` / `SetHeld`: statek czeka na starcie (symulacja i czas stoją, kliknięcia z menu nie przechodzą do jazdy);
+      `DashCooldown`.
+- [x] `Runtime/Game/Ui` (budowa uGUI + TMP w kodzie, EventSystem z Input System), `PlayerPrefsStore`.
+- [x] `Runtime/Game/StartMenu`: „TO THE STARS”, ostatni wynik, rekord, przycisk **UCIEKAJ!** (lub Enter), **Opcje** (przełącznik kodu P;
+      gdy preset go wyłącza — informacja „wyłączony w tej wersji gry”), pasek ze sterowaniem.
+- [x] `Runtime/Game/GameHud`: prędkość (km/h), pasek Start → Góra ze znacznikiem, pasek i napis teleportu, „NIEŚMIERTELNOŚĆ (kod P)”.
+- [x] `FinaleDirector` rozszerzony: ekran startowy (`startInMenu`), HUD, zapis wyniku (rozbicie / ucieczka), po rozbiciu
+      `crashReturnDelay` (1 s) i scena od nowa; po napisach klawisz → start. `CrashHandler` usunięty ze sceny (scena `EndGame` nieużywana),
+      debugowy OnGUI wyłączony (`showDebug = false`).
+- [x] Napisy końcowe po polsku: „Autor / [Twoje imię]”, „Stworzone w Unity 6 · URP”, „Dziękujemy za grę!”, „Naciśnij dowolny klawisz, aby wrócić na start”.
+- [x] **UI jako obiekty w scenie** (prośba 2026-12-02): Canvas `UI` → `Hud`, `StartMenu` (Main, OptionsPanel), `Credits` — przyciski, TextMeshPro,
+      paski, przełącznik edytowalne w edytorze; komponenty (`StartMenu`, `GameHud`, `CreditsRoller` na GameFlow) mają tylko referencje
+      i podpinają przyciski w `Awake`. Teksty (tytuł, UCIEKAJ!, sterowanie, napisy końcowe) edytuje się w komponentach TMP.
+      Domyślny układ: **Tools → To The Stars → Create Game UI** (`GameUiBaker`, nie nadpisuje istniejących sekcji);
+      ta sama metoda `BuildDefaultUi` służy testom (gdy referencji brak, UI powstaje w locie).
+- Testy: 276 EditMode (+16: menu w automacie, wyniki i rekord, opcje, teksty, HUD) + 55 PlayMode (+7 `StartMenuTests`: statek czeka,
+  start → jazda i HUD, ostatni wynik na starcie, zapis rozbicia, zapis czasu ucieczki jako rekordu, wyłączenie kodu P w opcjach,
+  start zablokowany przy otwartych opcjach).
 
 ### Etap 8b — Złom do zbierania (uwaga 4.4/4, TDD)
 - `ScrapPlacer` (seed): złom **w ryzykownych miejscach** (uwaga 4.7/2) — nad grzbietami między dronami, w przerwach ścian skalnych,

@@ -1,0 +1,45 @@
+using System;
+using System.Globalization;
+
+namespace ToTheStars.Core.Game
+{
+    /// <summary>Teksty interfejsu (po polsku).</summary>
+    public static class GameTexts
+    {
+        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+        /// <summary>Czas jako m:ss.d.</summary>
+        public static string Time(float seconds)
+        {
+            int tenths = (int)Math.Round(Math.Max(0f, seconds) * 10f);
+            int minutes = tenths / 600;
+            float rest = (tenths % 600) / 10f;
+            return minutes.ToString(Inv) + ":" + rest.ToString("00.0", Inv);
+        }
+
+        public static string Result(RunResult result, bool wasRecord)
+        {
+            if (!result.Won)
+                return $"Rozbity na {Math.Round(result.Progress * 100f).ToString(Inv)}% trasy";
+            return $"Ucieczka udana! Czas: {Time(result.Time)}" + (wasRecord ? " — nowy rekord!" : "");
+        }
+
+        public static string BestTime(float? seconds) => "Rekord: " + (seconds.HasValue ? Time(seconds.Value) : "—");
+
+        public static string Speed(float metresPerSecond) => Math.Round(metresPerSecond * 3.6f).ToString(Inv) + " km/h";
+    }
+
+    /// <summary>Wartości wskaźników HUD.</summary>
+    public static class HudModel
+    {
+        public static float Progress(float z, float trackLength) =>
+            trackLength <= 0f ? 0f : Math.Min(Math.Max(z / trackLength, 0f), 1f);
+
+        /// <summary>Naładowanie teleportu 0–1 (1 = gotowy).</summary>
+        public static float DashCharge(float cooldownLeft, float cooldown) =>
+            cooldown <= 0f ? 1f : 1f - Math.Min(Math.Max(cooldownLeft / cooldown, 0f), 1f);
+
+        public static string DashLabel(float cooldownLeft) =>
+            cooldownLeft <= 0f ? "Teleport gotowy" : "Teleport za " + cooldownLeft.ToString("F1", CultureInfo.InvariantCulture) + " s";
+    }
+}
