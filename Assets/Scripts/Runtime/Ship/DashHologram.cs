@@ -1,3 +1,4 @@
+using ToTheStars.Core.Player;
 using ToTheStars.Runtime.Player;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -20,6 +21,8 @@ namespace ToTheStars.Runtime.Ship
         [SerializeField] Color blockedColor = new Color(1f, 0.18f, 0.12f, 0.45f);
         [Tooltip("Szybkość pojawiania się / znikania [1/s].")]
         [SerializeField] float fadeSpeed = 10f;
+        [Tooltip("Jak długo po teleporcie hologramy są ukryte, gdy gracz wciąż trzyma Shift [s].")]
+        [SerializeField, Min(0f)] float hideAfterDash = DashPreviewRule.HideAfterDash;
 
         PlayerController player;
         MeshFilter shipFilter;
@@ -95,7 +98,10 @@ namespace ToTheStars.Runtime.Ship
 
         void LateUpdate()
         {
-            bool wanted = player.IsReady && !player.IsCrashed && player.DashPreviewHeld;
+            // nie w menu (statek czeka), nie po zderzeniu / w finale, i nie przez chwilę po teleporcie (Shift wciąż trzymany)
+            bool wanted = DashPreviewRule.ShouldShow(player.DashPreviewHeld, player.IsReady, player.IsHeld, player.IsCrashed,
+                player.IsFrozen, player.TimeSinceDash, hideAfterDash);
+            if (player.TimeSinceDash < hideAfterDash) visibility = 0f; // po teleporcie znikają od razu, bez wygaszania
             visibility = Mathf.MoveTowards(visibility, wanted ? 1f : 0f, fadeSpeed * Time.deltaTime);
             DashReady = player.IsReady && player.DashReady;
             CurrentAlpha = clearColor.a * visibility;

@@ -237,6 +237,7 @@ MonoBehaviour:
     hoverHeight: 0.6
     bobAmplitude: 0.08
     bobFrequency: 1.5
+    menuBobFrequency: 0.45
     maxBankAngle: 28
     bankSharpness: 6
     maxPitchDown: 22

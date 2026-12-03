@@ -87,7 +87,7 @@ namespace ToTheStars.Tests.PlayMode
             input.Value = new PlayerInput(0f, false, dash: 1);
             yield return new WaitForFixedUpdate();
             input.Value = new PlayerInput(0f);
-            yield return new WaitForSeconds(0.3f);
+            yield return new WaitForSeconds(0.45f); // 0.2 s przerwy po teleporcie + pojawienie się
 
             Assert.IsFalse(hologram.DashReady);
             Assert.IsTrue(hologram.LeftIsRed && hologram.RightIsRed, "used dash → red holograms");
@@ -102,6 +102,35 @@ namespace ToTheStars.Tests.PlayMode
             input.Preview = false;
             yield return new WaitForSeconds(0.4f);
             Assert.IsFalse(hologram.IsVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator Holograms_StayHidden_InTheMenu()
+        {
+            player.SetHeld(true); // statek czeka na ekranie startowym
+            input.Preview = true;
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsFalse(hologram.IsVisible, "Shift in the menu shows nothing");
+            Assert.IsFalse(hologram.Left.GetComponent<MeshRenderer>().enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator Holograms_HideForAMoment_AfterTeleport_WhileShiftIsStillHeld()
+        {
+            input.Preview = true;
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(hologram.IsVisible);
+
+            input.Value = new PlayerInput(0f, false, dash: 1);
+            yield return new WaitForFixedUpdate();
+            input.Value = new PlayerInput(0f);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(hologram.IsVisible, "hidden right after the teleport, Shift still held");
+            Assert.IsFalse(hologram.Left.GetComponent<MeshRenderer>().enabled);
+
+            yield return new WaitForSeconds(0.45f);
+            Assert.IsTrue(hologram.IsVisible, "back after 0.2 s while Shift is held");
         }
     }
 }

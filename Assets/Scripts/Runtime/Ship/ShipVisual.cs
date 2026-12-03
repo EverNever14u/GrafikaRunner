@@ -29,6 +29,7 @@ namespace ToTheStars.Runtime.Ship
 
         TuningBinding tuning;
         PlayerController player;
+        float bobPhase;
         MeshRenderer meshRenderer;
         MaterialPropertyBlock engineBlock;
         Mesh generatedMesh;
@@ -129,7 +130,10 @@ namespace ToTheStars.Runtime.Ship
             }
             wasFrozen = frozen;
 
-            transform.localPosition = new Vector3(0f, ShipPose.HoverOffset(Time.time, state.Airborne, s), 0f);
+            // bujanie: wolniej w menu (statek czeka), faza narasta płynnie — przejście do jazdy bez przeskoku
+            bool inMenu = player != null && player.IsHeld;
+            bobPhase = ShipPose.AdvanceBob(bobPhase, Time.deltaTime, ShipPose.BobFrequency(inMenu, s));
+            transform.localPosition = new Vector3(0f, ShipPose.HoverOffsetAtPhase(bobPhase, state.Airborne, s), 0f);
             transform.localRotation = Quaternion.Euler(pitch, 0f, roll);
             lastWorldRotation = transform.rotation;
 

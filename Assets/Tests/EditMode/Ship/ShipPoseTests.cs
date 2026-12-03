@@ -55,6 +55,28 @@ namespace ToTheStars.Tests.EditMode.Ship
         }
 
         [Test]
+        public void MenuBob_IsSlower_ThanTheRunBob()
+        {
+            var s = S();
+            Assert.AreEqual(1.5f, ShipPose.BobFrequency(inMenu: false, s), 1e-5f);
+            Assert.Less(ShipPose.BobFrequency(inMenu: true, s), 0.5f * s.bobFrequency, "calm, slow bobbing while the ship waits");
+            Assert.AreEqual(s.menuBobFrequency, ShipPose.BobFrequency(true, s), 1e-5f);
+        }
+
+        [Test]
+        public void BobPhase_Accumulates_SoChangingSpeedDoesNotJump()
+        {
+            // faza rośnie o 2π·f·dt — zmiana częstotliwości (menu → jazda) nie przeskakuje wysokości statku
+            float phase = ShipPose.AdvanceBob(1f, dt: 0.1f, frequency: 0.5f);
+            Assert.AreEqual(1f + 2f * UnityEngine.Mathf.PI * 0.5f * 0.1f, phase, 1e-5f);
+            float before = ShipPose.HoverOffsetAtPhase(phase, airborne: false, S());
+            float after = ShipPose.HoverOffsetAtPhase(ShipPose.AdvanceBob(phase, 0.001f, 1.5f), false, S());
+            Assert.AreEqual(before, after, 0.002f, "no jump when the frequency changes");
+            Assert.AreEqual(0.6f, ShipPose.HoverOffsetAtPhase(2.3f, airborne: true, S()), 1e-5f, "no bobbing in the air");
+            Assert.AreEqual(0.6f + 0.08f, ShipPose.HoverOffsetAtPhase(0.5f * UnityEngine.Mathf.PI, false, S()), 1e-5f);
+        }
+
+        [Test]
         public void HoverOffset_InAir_HasNoBobbing()
         {
             Assert.AreEqual(0.6f, ShipPose.HoverOffset(0.37f, airborne: true, S()), 1e-5f);

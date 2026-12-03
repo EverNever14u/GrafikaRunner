@@ -70,6 +70,8 @@ namespace ToTheStars.Runtime.Player
 
         /// <summary>Dash (teleport) można teraz wykonać — nie ładuje się.</summary>
         public bool DashReady => state.DashCooldownLeft <= 0f;
+        /// <summary>Czas jazdy od ostatniego teleportu [s] (dawno = +∞).</summary>
+        public float TimeSinceDash => DashPreviewRule.TimeSinceDash(state.DashCooldownLeft, Motion.dashCooldown);
 
         /// <summary>Gdzie skończyłby się dash w danym kierunku z bieżącego stanu i czy po drodze jest przeszkoda.</summary>
         public DashPrediction PredictDash(int direction) =>

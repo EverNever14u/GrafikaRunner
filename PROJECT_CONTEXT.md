@@ -1020,6 +1020,16 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
 - Uwaga: utwór gry (175 s) jest krótszy niż przejazd (~190 s przy Default) — kończy się chwilę przed metą.
 - Testy: `SunriseDropTests` (6), `MusicModelTests` (6), `StartMenuTests.Music_MenuTrackInTheMenu_RunTrackFollowsTheRunClock`.
 
+### Etap 11b — Poprawki: hologramy teleportu, bujanie w menu (TDD) ✅
+- **Hologramy nie w menu**: `DashPreviewRule.ShouldShow` (Core) — tylko w trakcie jazdy przy trzymanym Shift: nie gdy statek
+  czeka na ekranie startowym (`PlayerController.IsHeld`), nie po zderzeniu, nie w finale (`IsFrozen`).
+- **Chwila przerwy po teleporcie**: przez `HideAfterDash` = 0.2 s po teleporcie hologramy są ukryte (od razu, bez
+  wygaszania), nawet gdy gracz wciąż trzyma Shift; potem wracają (czerwone, bo dash się ładuje). Czas od teleportu z
+  odliczania ładowania (`PlayerController.TimeSinceDash`). Wartość w Inspectorze `DashHologram.hideAfterDash`.
+- **Wolniejsze bujanie w menu**: `ShipVisualSettings.menuBobFrequency` 0.45 Hz (w jeździe 1.5 Hz). Bujanie liczone fazą
+  (`ShipPose.AdvanceBob`), więc przejście menu → jazda nie przeskakuje wysokości statku.
+- Testy: `DashPreviewRuleTests` (5), `ShipPoseTests` (+2), `DashHologramTests` (+2: brak w menu, przerwa po teleporcie).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

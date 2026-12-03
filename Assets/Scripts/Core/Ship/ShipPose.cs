@@ -12,6 +12,8 @@ namespace ToTheStars.Core.Ship
         public float bobAmplitude = 0.08f;
         [Tooltip("Częstotliwość bujania [Hz].")]
         public float bobFrequency = 1.5f;
+        [Tooltip("Częstotliwość bujania na ekranie startowym [Hz] — wolniej, spokojnie czekający statek.")]
+        public float menuBobFrequency = 0.45f;
 
         [Header("Przechył")]
         [Tooltip("Maks. przechył przy pełnej prędkości bocznej [°].")]
@@ -55,6 +57,17 @@ namespace ToTheStars.Core.Ship
             float angle = Mathf.Atan2(-verticalSpeed, Mathf.Max(0.01f, forwardSpeed)) * Mathf.Rad2Deg;
             return Mathf.Clamp(angle, -s.maxPitchUp, s.maxPitchDown);
         }
+
+        /// <summary>Częstotliwość bujania: wolniej w menu (statek czeka), normalnie w trakcie jazdy [Hz].</summary>
+        public static float BobFrequency(bool inMenu, ShipVisualSettings s) => inMenu ? s.menuBobFrequency : s.bobFrequency;
+
+        /// <summary>Faza bujania rośnie o 2π·f·dt — przy zmianie częstotliwości (menu → jazda) wysokość nie przeskakuje.</summary>
+        public static float AdvanceBob(float phase, float dt, float frequency) =>
+            (phase + 2f * Mathf.PI * frequency * dt) % (2f * Mathf.PI * 1000f);
+
+        /// <summary>Wysokość statku nad terenem dla danej fazy bujania; w powietrzu bez bujania.</summary>
+        public static float HoverOffsetAtPhase(float phase, bool airborne, ShipVisualSettings s) =>
+            airborne ? s.hoverHeight : s.hoverHeight + s.bobAmplitude * Mathf.Sin(phase);
 
         /// <summary>Wysokość statku nad punktem kontaktu z terenem; w powietrzu bez bujania.</summary>
         public static float HoverOffset(float time, bool airborne, ShipVisualSettings s)
