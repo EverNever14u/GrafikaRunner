@@ -31,10 +31,11 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Margines od krawędzi ekranu.</summary>
         public const float Margin = 112f;
 
-        public static readonly Color Ink = new Color(0.97f, 0.96f, 0.94f, 1f);
-        public static readonly Color Muted = new Color(0.97f, 0.96f, 0.94f, 0.55f);
+        public static readonly Color Ink = UiPalette.Ink;
+        public static readonly Color Muted = UiPalette.Muted;
         public static readonly Color Faint = new Color(1f, 1f, 1f, 0.16f);
-        public static readonly Color Accent = new Color(1f, 0.84f, 0.68f);
+        /// <summary>Jedyny akcent UI — turkus dysz statku.</summary>
+        public static readonly Color Accent = UiPalette.Accent;
         public static readonly Color Scrim = new Color(0.02f, 0.025f, 0.04f, 0.82f);
 
         /// <summary>Odstęp liter w etykietach (1/100 em).</summary>
@@ -143,9 +144,13 @@ namespace ToTheStars.Runtime.Game
             text.characterSpacing = weight == UiWeight.Light ? 14f : LabelTracking;
             text.textWrappingMode = TextWrappingModes.NoWrap;
 
-            var line = Hairline(image.transform, "Line", new Vector2(side, 0f), Vector2.zero, new Vector2(40f, 2f), Accent);
+            // główny przycisk (krój Light) — mały turkusowy znacznik; drugorzędne — bez linii, neutralna linia po najechaniu
+            bool primary = weight == UiWeight.Light;
+            float rest = primary ? UiPalette.PrimaryMarkerWidth : UiPalette.ButtonLineRest;
+            var line = Hairline(image.transform, "Line", new Vector2(side, 0f), Vector2.zero, new Vector2(rest, primary ? 2f : 1.5f),
+                primary ? Accent : UiPalette.ButtonLine);
             var hover = image.gameObject.AddComponent<UiHover>();
-            hover.Setup(text, line, weight == UiWeight.Light ? Ink : Muted, Ink, 40f, lineHover);
+            hover.Setup(text, line, primary ? Ink : Muted, Ink, rest, lineHover);
             return button;
         }
 

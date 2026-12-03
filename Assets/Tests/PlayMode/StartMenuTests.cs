@@ -201,5 +201,56 @@ namespace ToTheStars.Tests.PlayMode
             yield return null;
             Assert.AreEqual(GameState.Menu, director.State);
         }
+
+        [UnityTest]
+        public IEnumerator Buttons_SecondaryHaveNoLineAtRest_PrimaryHasATurquoiseMarker()
+        {
+            Create(menu: true);
+            yield return null;
+
+            var hovers = Object.FindObjectsByType<UiHover>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.Greater(hovers.Length, 2);
+            foreach (var h in hovers)
+            {
+                var line = h.transform.Find("Line").GetComponent<UnityEngine.UI.Image>();
+                if (h.name == "StartButton")
+                {
+                    Assert.AreEqual(UiPalette.PrimaryMarkerWidth, line.rectTransform.sizeDelta.x, 0.5f, "primary marker");
+                    Assert.AreEqual(UiPalette.Accent, line.color, "the one accent — engine turquoise");
+                }
+                else
+                {
+                    Assert.AreEqual(0f, line.rectTransform.sizeDelta.x, 0.5f, h.name + " no line at rest");
+                    Assert.AreEqual(UiPalette.ButtonLine, line.color, h.name + " neutral line");
+                }
+            }
+
+            var options = System.Array.Find(hovers, h => h.name == "OptionsButton");
+            options.OnPointerEnter(null);
+            float t0 = Time.unscaledTime;
+            while (Time.unscaledTime - t0 < 0.6f) yield return null;
+            Assert.Greater(options.transform.Find("Line").GetComponent<RectTransform>().sizeDelta.x, 40f, "line draws in on hover");
+        }
+
+        [UnityTest]
+        public IEnumerator MenuLight_LightsTheShipInTheMenu_AndFadesAfterStart()
+        {
+            Create(menu: true);
+            var lightGo = new GameObject("MenuShipLight");
+            lightGo.transform.SetParent(playerGo.transform, false);
+            var light = lightGo.AddComponent<Light>();
+            var menuLight = lightGo.AddComponent<MenuShipLight>();
+            menuLight.Configure(director, fullIntensity: 4f, fadeTime: 0.5f);
+            yield return null;
+
+            Assert.AreEqual(4f, light.intensity, 1e-3f, "full in the menu");
+            Assert.IsTrue(light.enabled);
+
+            director.Menu.PressStart();
+            float t0 = Time.unscaledTime;
+            while (Time.unscaledTime - t0 < 0.8f) yield return null;
+            Assert.AreEqual(0f, light.intensity, 1e-3f, "off during the run");
+            Assert.IsFalse(light.enabled, "disabled — no cost during the run");
+        }
     }
 }

@@ -905,6 +905,34 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Modele wypieczone ponownie (Bake Ship / Rock / Enemy Models). Testy: +4 przeciwnicy, +1 skały, +2 statek, +1 emisja,
   +progi grubości linii i minimalnej jasności. 353 EditMode + 75 PlayMode.
 
+### Etap 9h — Menu: światło na statek i spokojniejsze przyciski (TDD) ✅
+> **Decyzja (2026-12-03):** w menu (noc) statek ginął w ciemności, a brzoskwiniowe paski pod przyciskami gryzły się z resztą.
+- [x] `Core/Game/UiPalette` — kolory UI: `Ink`, `Muted`, **jeden akcent = turkus dysz statku** (ten sam odcień co
+      `ModelPalette.ShipEngine`, spokojniejszy), `ButtonLine` neutralna kość słoniowa. `Ui.Ink/Muted/Accent` biorą wartości stąd
+      (akcent zmienił się z brzoskwini na turkus także w HUD: pasek postępu, napis nieśmiertelności, linie nagłówków, checkbox).
+- [x] Przyciski: drugorzędne **bez linii w spoczynku**, po najechaniu rysuje się cienka neutralna linia; główny
+      („Ucieknij do gwiazd”, krój Light) ma mały turkusowy znacznik (`PrimaryMarkerWidth` = 20), który rośnie po najechaniu.
+- [x] `Core/Game/MenuKeyLight` + `Runtime/Game/MenuShipLight` — ciepłe światło punktowe (spot) na statek tylko w menu
+      (dziecko `PlayerShip`, z góry od strony kamery menu: wydobywa jasny kadłub, księżyc zostaje chłodnym światłem od spodu).
+      Po starcie gaśnie płynnie w czasie przejazdu kamery (1,8 s), w trakcie gry jest wyłączone (bez kosztu).
+- [x] **Tools → To The Stars → Apply Menu Look** (`MenuLookApplier`) — przestylowuje ISTNIEJĄCE UI w scenie (zasada §4.1:
+      niczego nie usuwa ani nie przebudowuje) i dodaje `MenuShipLight`, jeśli go brakuje. Nowe elementy z `Create Game UI`
+      dostają ten sam styl z `Ui.TextButton`.
+- Testy: `UiPaletteTests` (+3), `MenuKeyLightTests` (+3), `StartMenuTests` (+2: wygląd przycisków, gaśnięcie światła).
+  359 EditMode + 77 PlayMode.
+
+> **Uwaga — wolne wejście w Play (diagnoza 2026-12-03):** każdy Play przeładowuje domenę; w długiej sesji edytora czas rósł
+> z 2–3 s do ~35 s przez wyciek wewnętrznych `TextCore.FontAsset` Unity (≈21 na przeładowanie, nie nasz kod ani pakiety).
+> Lekarstwo doraźne: restart edytora. Na stałe: Enter Play Mode Settings → bez Domain Reload (kod jest gotowy:
+> `GameConfig.ResetStatics`, `StarDome` czyści `Instance` w `OnDestroy`).
+
+### Etap 9i — Anty-aliasing (TDD) ✅
+- **MSAA**: PC_RPAsset 4×, Mobile_RPAsset 2× (wcześniej wyłączone — poszarpane krawędzie low-poly i ostrych grzbietów wydm).
+- Dlaczego MSAA, a nie postprocesowe AA na kamerze: low-poly to same krawędzie geometrii, które MSAA wygładza bez rozmywania
+  obrazu (FXAA/SMAA lekko mydlą detale i tekst UI w świecie) i bez smug przy szybkim ruchu (TAA ciągnie ślady za przeszkodami
+  w runnerze). Kamera zostaje z `Anti-aliasing: None`.
+- Test: `AntiAliasingTests` (EditMode) pilnuje 4× / 2×.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.
