@@ -51,5 +51,11 @@ namespace ToTheStars.Core.Game
 
         /// <summary>Widoczność czasu ucieczki i podpowiedzi (0–1): ukryte w trakcie przewijania, płynnie pojawiają się razem na końcu.</summary>
         public float EndFade(float t) => Math.Min(Math.Max((t - Duration) / EndFadeTime, 0f), 1f);
+
+        /// <summary>Po ilu sekundach od końca przewijania pojawia się „Naciśnij dowolny klawisz” — najpierw sam czas (i komunikat).</summary>
+        public const float HintDelay = 1.6f;
+
+        /// <summary>Widoczność podpowiedzi o powrocie na start (0–1) — chwilę po czasie ucieczki.</summary>
+        public float HintFade(float t) => EndFade(t - HintDelay);
     }
 }

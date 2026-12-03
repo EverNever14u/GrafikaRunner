@@ -1050,6 +1050,22 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
 - Testy: `Drones_StandInTheFlightPath_ForSlowerAndFasterJumps` (≥ 85% dronów trafia skok przy 80% i 100% prędkości, zawsze
   miejsce na nurkowanie), `SmallDrone_CoversItsRadius_InEveryDirection`, poprawiony `Models_AreBiggerThanTheirColliders`.
 
+### Etap 12 — Rekordy, kody, końcówka napisów, opcje (TDD) ✅
+- **Sterowanie (panel „Jak grać”)**: bardzo krótki cel (`StartMenu.DefaultGoal`: „Doleć do góry na końcu pustyni i wystrzel
+  w gwiazdy. Zderzenie kończy przejazd.”), kolumny cel / sterowanie rozsunięte (odstęp ~210 j., cel x −370 szer. 500,
+  sterowanie x 380). W scenie: punktowa zmiana tekstu i pozycji tych obiektów (nic innego).
+- **O włącza / wyłącza nieśmiertelność** (`RunAssist.ToggleInvincibility`; P nadal włącza + skok przed górę).
+- **Nieśmiertelność choć raz w przejeździe → bez rekordu** (`RunAssist.Used` → `ScoreKeeper.Record(result, assisted)`):
+  wynik zapisany jako ostatni, rekord bez zmian. Menu: „… — nie wliczono do rekordu”. Koniec gry (pod czasem w napisach):
+  „Nowy rekord!” albo „Nieśmiertelność — czas nie wlicza się do rekordu” (`GameTexts.FinishNote`).
+- **Rekord w %**: dopóki nie ma żadnej ucieczki, rekordem jest najdalej przejechany % trasy (`ScoreKeeper.BestProgress`,
+  `GameTexts.Best` → „55% trasy”); rozbicie dalej niż dotąd = „nowy rekord”. Pierwsza ucieczka zastępuje % czasem.
+- **Napisy: najpierw czas, potem podpowiedź**: czas (z komunikatem) pojawia się na końcu przewijania, „Naciśnij dowolny
+  klawisz” po `CreditsRoll.HintDelay` = 1.6 s; klawisz wraca na start dopiero, gdy podpowiedź się pojawi.
+- **Opcje → „Wyczyść rekord”** (`StartMenu.AddResetRecordsUi` dołożony do sceny, `PressResetRecords` → `ScoreKeeper.ResetRecords`).
+  `IKeyValueStore.DeleteKey`.
+- Testy: `RecordRulesTests` (9), `StartMenuTests` (+4), `FinaleTests` (+2, poprawiony test napisów).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

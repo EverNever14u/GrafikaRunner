@@ -20,6 +20,7 @@ namespace ToTheStars.Tests.PlayMode
             public bool HasKey(string key) => values.ContainsKey(key);
             public float GetFloat(string key, float fallback) => values.TryGetValue(key, out var v) ? v : fallback;
             public void SetFloat(string key, float value) => values[key] = value;
+            public void DeleteKey(string key) => values.Remove(key);
             public void Save() { }
         }
 
@@ -122,16 +123,22 @@ namespace ToTheStars.Tests.PlayMode
             StringAssert.DoesNotContain("URP", director.Credits.FullText);
             StringAssert.DoesNotContain("Unity 6", director.Credits.FullText);
             StringAssert.Contains("Dziękuję za grę!", director.Credits.ThanksText);
-            Assert.AreEqual(GameTexts.YourTime(player.SimulationTime), director.Credits.TimeText, "escape time under the thanks");
+            StringAssert.StartsWith(GameTexts.YourTime(player.SimulationTime), director.Credits.TimeText, "escape time under the thanks");
+            StringAssert.Contains("Nowy rekord!", director.Credits.TimeText, "first fair escape = new record");
 
             // podziękowanie stoi na środku ekranu, napisy pojechały dalej — za górną krawędź
             Assert.AreEqual(Ui.ReferenceHeight * 0.5f, director.Credits.ThanksCentreY, 1f, "thanks centred");
             Assert.GreaterOrEqual(director.Credits.RollBottomY, Ui.ReferenceHeight, "rest of the credits left the screen");
 
-            // czas pojawia się razem z „Naciśnij dowolny klawisz”
+            // najpierw sam czas (z komunikatem), a „Naciśnij dowolny klawisz” dopiero po chwili
+            Assert.AreEqual(0f, director.Credits.HintAlpha, 1e-4f, "hint waits while the time appears");
             float shown = Time.time + 1.5f;
             while (Time.time < shown) yield return null;
-            Assert.Greater(director.Credits.TimeAlpha, 0.9f, "time shown with the hint at the end");
+            Assert.Greater(director.Credits.TimeAlpha, 0.9f, "time shown first");
+            Assert.AreEqual(0f, director.Credits.HintAlpha, 1e-4f, "hint not yet");
+            float hint = Time.time + 1.5f;
+            while (Time.time < hint) yield return null;
+            Assert.Greater(director.Credits.HintAlpha, 0f, "then the press-any-key hint");
         }
 
         [UnityTest]
@@ -240,6 +247,38 @@ namespace ToTheStars.Tests.PlayMode
             yield return null;
 
             Assert.AreEqual(GameState.Crashed, director.State);
+        }
+
+        [UnityTest]
+        public IEnumerator InvincibilityCheat_SecondO_TurnsItOff()
+        {
+            yield return null;
+            Assert.IsTrue(director.ActivateInvincibility());
+            Assert.IsTrue(player.Invincible);
+            Assert.IsTrue(director.ActivateInvincibility());
+            Assert.IsFalse(player.Invincible, "second O switches immortality off");
+            Assert.IsTrue(director.ActivateInvincibility());
+            Assert.IsTrue(player.Invincible, "and on again");
+        }
+
+        [UnityTest]
+        public IEnumerator Immortality_UsedOnce_TheRunDoesNotCountAsRecord()
+        {
+            director.FinaleOptions.creditsDelay = 0.2f;
+            director.FinaleOptions.creditsSpeed = 20000f;
+            yield return null;
+            director.ActivateInvincibility();
+            director.ActivateInvincibility(); // wyłączona — ale była włączona
+            Assert.IsFalse(player.Invincible);
+
+            director.BeginFinale();
+            var keeper = new ScoreKeeper(director.Store);
+            Assert.IsNull(keeper.BestTime, "assisted escape is not a record");
+            Assert.IsTrue(keeper.LastWasAssisted);
+
+            float until = Time.time + 5f;
+            while (!director.Credits.IsRunning && Time.time < until) yield return null;
+            StringAssert.Contains("nie wlicza się do rekordu", director.Credits.TimeText, "message at the end of the game");
         }
     }
 }

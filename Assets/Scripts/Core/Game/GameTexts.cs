@@ -17,11 +17,30 @@ namespace ToTheStars.Core.Game
             return minutes.ToString(Inv) + ":" + rest.ToString("00.0", Inv);
         }
 
-        public static string Result(RunResult result, bool wasRecord)
+        public static string Result(RunResult result, bool wasRecord, bool assisted = false)
         {
-            if (!result.Won)
-                return $"Rozbity na {Math.Round(result.Progress * 100f).ToString(Inv)}% trasy";
-            return $"Ucieczka udana! Czas: {Time(result.Time)}" + (wasRecord ? " — nowy rekord!" : "");
+            string text = result.Won
+                ? $"Ucieczka udana! Czas: {Time(result.Time)}"
+                : $"Rozbity na {Percent(result.Progress)}% trasy";
+            if (assisted) return text + " — nie wliczono do rekordu";
+            return text + (wasRecord ? " — nowy rekord!" : "");
+        }
+
+        static string Percent(float progress) => Math.Round(progress * 100f).ToString(Inv);
+
+        /// <summary>Rekord na ekranie startowym: czas ucieczki, a dopóki nie ma żadnej ucieczki — najdalej przejechany % trasy.</summary>
+        public static string Best(float? bestTime, float? bestProgress)
+        {
+            if (bestTime.HasValue) return Time(bestTime.Value);
+            if (bestProgress.HasValue) return Percent(bestProgress.Value) + "% trasy";
+            return "—";
+        }
+
+        /// <summary>Komunikat pod czasem na końcu gry: nowy rekord albo przejazd z nieśmiertelnością (nie liczy się).</summary>
+        public static string FinishNote(bool wasRecord, bool assisted)
+        {
+            if (assisted) return "Nieśmiertelność — czas nie wlicza się do rekordu";
+            return wasRecord ? "Nowy rekord!" : "";
         }
 
         /// <summary>Czas ucieczki pod podziękowaniem w napisach końcowych.</summary>

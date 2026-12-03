@@ -34,14 +34,20 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] TMP_Text helpGoalText;
         [SerializeField] TMP_Text helpKeysText; // sterowanie: klawisze + czynności
 
+        [Header("Opcje: czyszczenie rekordu")]
+        [SerializeField] Button resetRecordsButton;
+        [SerializeField] string resetRecordsText = "Wyczyść rekord";
+        [SerializeField] string resetRecordsDoneText = "Rekord wyczyszczony";
+
         [Header("Wyjście z gry")]
         [SerializeField] Button exitButton;
 
         [Header("Teksty opcji")]
-        [SerializeField] string cheatOnText = "Kody testowe: P — nieśmiertelność + skok przed górę, O — sama nieśmiertelność";
+        [SerializeField] string cheatOnText = "Kody testowe: P — nieśmiertelność + skok przed górę, O — włącz / wyłącz nieśmiertelność (przejazd nie liczy się do rekordu)";
         [SerializeField] string cheatOffText = "Kody testowe (P, O): wyłączone w tej wersji gry";
 
         GameOptions options;
+        ScoreKeeper scores;
         bool cheatAllowedByPreset = true;
         bool wired;
 
@@ -52,6 +58,15 @@ namespace ToTheStars.Runtime.Game
         public bool HasUi => root != null;
         public bool IsVisible => root != null && root.activeSelf;
         public string ResultText => resultText != null ? resultText.text : "";
+        public string BestText => bestText != null ? bestText.text : "";
+        public bool HasResetRecordsButton => resetRecordsButton != null;
+        public string HelpGoalText => helpGoalText != null ? helpGoalText.text : "";
+        /// <summary>Odstęp w poziomie między kolumną celu a kolumną sterowania w panelu „Jak grać” [jednostki UI].</summary>
+        public float HelpColumnsGap => helpGoalText != null && helpKeysText != null
+            ? Left(helpKeysText.rectTransform) - Right(helpGoalText.rectTransform) : 0f;
+
+        static float Left(RectTransform r) => r.anchoredPosition.x - r.pivot.x * r.rect.width;
+        static float Right(RectTransform r) => r.anchoredPosition.x + (1f - r.pivot.x) * r.rect.width;
         public bool OptionsOpen => optionsPanel != null && optionsPanel.activeSelf;
         public Toggle CheatToggle => cheatToggle;
         public bool HasHelpUi => helpPanel != null;
@@ -73,11 +88,13 @@ namespace ToTheStars.Runtime.Game
             if (helpButton != null) helpButton.onClick.AddListener(OpenHelp);
             if (helpBackButton != null) helpBackButton.onClick.AddListener(CloseHelp);
             if (exitButton != null) exitButton.onClick.AddListener(PressExit);
+            if (resetRecordsButton != null) resetRecordsButton.onClick.AddListener(PressResetRecords);
         }
 
         public void Show(ScoreKeeper scores, GameOptions gameOptions, bool cheatAllowed)
         {
             options = gameOptions;
+            this.scores = scores;
             cheatAllowedByPreset = cheatAllowed;
             if (root == null) BuildDefaultUi(Ui.SharedCanvas().transform);
             Wire();
@@ -88,10 +105,10 @@ namespace ToTheStars.Runtime.Game
             if (helpPanel != null) helpPanel.SetActive(false);
 
             var last = scores.LastResult;
-            resultText.text = last.HasValue ? GameTexts.Result(last.Value, scores.LastWasRecord) : "";
+            resultText.text = last.HasValue ? GameTexts.Result(last.Value, scores.LastWasRecord, scores.LastWasAssisted) : "";
             if (resultCaption != null) resultCaption.gameObject.SetActive(last.HasValue);
-            var best = scores.BestTime;
-            bestText.text = best.HasValue ? GameTexts.Time(best.Value) : "—";
+            // rekord: czas ucieczki, a dopóki nie ma żadnej ucieczki — najdalej przejechany % trasy
+            bestText.text = GameTexts.Best(scores.BestTime, scores.BestProgress);
         }
 
         public void Hide()
@@ -133,6 +150,24 @@ namespace ToTheStars.Runtime.Game
             cheatToggle.SetIsOnWithoutNotify(options == null || options.CheatEnabled);
             cheatToggle.interactable = cheatAllowedByPreset;
             cheatLabel.text = cheatAllowedByPreset ? cheatOnText : cheatOffText;
+            SetResetRecordsButton(resetRecordsText, interactable: true);
+        }
+
+        /// <summary>Opcje → „Wyczyść rekord”: kasuje najlepszy czas i najdalszy %, odświeża rekord na ekranie startowym.</summary>
+        public void PressResetRecords()
+        {
+            if (scores == null || !OptionsOpen) return;
+            scores.ResetRecords();
+            bestText.text = GameTexts.Best(scores.BestTime, scores.BestProgress);
+            SetResetRecordsButton(resetRecordsDoneText, interactable: false);
+        }
+
+        void SetResetRecordsButton(string text, bool interactable)
+        {
+            if (resetRecordsButton == null) return;
+            resetRecordsButton.interactable = interactable;
+            var label = resetRecordsButton.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = text;
         }
 
         public void CloseOptions()
@@ -218,6 +253,16 @@ namespace ToTheStars.Runtime.Game
         {
             AddHelpUi();
             AddExitUi();
+            AddResetRecordsUi();
+        }
+
+        /// <summary>Przycisk „Wyczyść rekord” w opcjach, pod przełącznikiem kodów testowych — tylko jeśli go brakuje.</summary>
+        public void AddResetRecordsUi()
+        {
+            if (root == null || optionsPanel == null || resetRecordsButton != null) return;
+            resetRecordsButton = Ui.TextButton(optionsPanel.transform, "ResetRecordsButton", resetRecordsText, 17f, UiWeight.Medium,
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -85f), new Vector2(500f, 50f), TextAlignmentOptions.Center, 90f);
+            if (wired) resetRecordsButton.onClick.AddListener(PressResetRecords); // UI dołożone już po podpięciu przycisków
         }
 
         /// <summary>Przycisk „Wyjdź” — ostatni w prawej kolumnie, pod „Opcje”.</summary>
@@ -230,6 +275,13 @@ namespace ToTheStars.Runtime.Game
         }
 
         static Vector2 OptionsButtonPosition => new Vector2(-Ui.Margin, -168f);
+
+        /// <summary>Cel gry w panelu „Jak grać” — bardzo krótko.</summary>
+        public const string DefaultGoal = "Doleć do góry na końcu pustyni i wystrzel w gwiazdy. Zderzenie kończy przejazd.";
+        // kolumny panelu „Jak grać”: cel po lewej, sterowanie po prawej, z wyraźnym odstępem (~200 j.)
+        const float GoalWidth = 500f;
+        static Vector2 GoalColumn(float y) => new Vector2(-370f, y);
+        static Vector2 ControlsColumn(float y) => new Vector2(380f, y);
         static readonly Vector2 OldOptionsButtonPosition = new Vector2(-Ui.Margin, -118f);
 
         /// <summary>
@@ -267,16 +319,13 @@ namespace ToTheStars.Runtime.Game
             Ui.Hairline(help, "HeaderLine", center, new Vector2(0f, 242f), new Vector2(56f, 2f), Ui.Accent);
 
             // lewa kolumna: cel gry
-            Ui.Label(help, "GoalCaption", "Cel", 14f, center, new Vector2(-300f, 195f), new Vector2(600f, 26f), TextAlignmentOptions.Left);
-            helpGoalText = Ui.Text(help, "Goal",
-                "Uciekasz z pustynnej planety. Pędź przez wydmy aż do góry na końcu trasy — z jej szczytu wystrzelisz w gwiazdy.\n\n" +
-                "Podjazdy rozpędzają statek, a nurkowanie w locie dociska go do zbocza i daje dłuższy rozpęd. " +
-                "Omijaj skały, ściany, drony i crawlery — zderzenie kończy przejazd.\n\nLiczy się czas: pobij swój rekord.",
-                24f, center, new Vector2(-300f, 5f), new Vector2(600f, 280f), TextAlignmentOptions.TopLeft);
+            Ui.Label(help, "GoalCaption", "Cel", 14f, center, GoalColumn(195f), new Vector2(GoalWidth, 26f), TextAlignmentOptions.Left);
+            helpGoalText = Ui.Text(help, "Goal", DefaultGoal, 24f, center, GoalColumn(5f), new Vector2(GoalWidth, 280f),
+                TextAlignmentOptions.TopLeft);
             helpGoalText.lineSpacing = 8f;
 
             // prawa kolumna: sterowanie — klawisze i czynności w dwóch kolumnach (ta sama liczba linii)
-            Ui.Label(help, "ControlsCaption", "Sterowanie", 14f, center, new Vector2(310f, 195f), new Vector2(580f, 26f),
+            Ui.Label(help, "ControlsCaption", "Sterowanie", 14f, center, ControlsColumn(195f), new Vector2(580f, 26f),
                 TextAlignmentOptions.Left);
             // jeden tekst: klawisz (mały, rozstrzelony) + czynność od stałej pozycji (<pos>) — wiersze zawsze równo
             const string key = "<size=16><cspace=0.3em><alpha=#FF>";
@@ -287,7 +336,7 @@ namespace ToTheStars.Runtime.Game
                 key + "SHIFT" + act + "podgląd teleportu (trzymaj)\n" +
                 key + "SPACJA" + act + "nurkowanie w locie\n" +
                 key + "ENTER" + act + "start",
-                22f, center, new Vector2(310f, 5f), new Vector2(580f, 280f), TextAlignmentOptions.TopLeft);
+                22f, center, ControlsColumn(5f), new Vector2(580f, 280f), TextAlignmentOptions.TopLeft);
             helpKeysText.lineSpacing = 40f;
 
             helpBackButton = Ui.TextButton(help, "BackButton", "Wróć", 17f, UiWeight.Medium, center, new Vector2(0f, -300f),

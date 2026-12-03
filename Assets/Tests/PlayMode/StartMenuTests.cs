@@ -277,5 +277,51 @@ namespace ToTheStars.Tests.PlayMode
             Assert.AreEqual(player.SimulationTime, music.RunTime, 0.25f, "track time = run time (drop = sunrise)");
             Assert.IsFalse(music.MenuPlaying, "menu track faded out");
         }
+
+        [UnityTest]
+        public IEnumerator StartScreen_BeforeTheFirstEscape_TheRecordIsAPercent()
+        {
+            new ScoreKeeper(store).Record(RunResult.Crashed(0.42f, 20f));
+            Create(menu: true);
+            yield return null;
+            Assert.AreEqual("42% trasy", director.Menu.BestText);
+        }
+
+        [UnityTest]
+        public IEnumerator StartScreen_AssistedRun_SaysItWasNotCounted()
+        {
+            new ScoreKeeper(store).Record(RunResult.Escaped(100f), assisted: true);
+            Create(menu: true);
+            yield return null;
+            StringAssert.Contains("nie wliczono do rekordu", director.Menu.ResultText);
+            Assert.AreEqual("—", director.Menu.BestText);
+        }
+
+        [UnityTest]
+        public IEnumerator Options_ResetRecordButton_ClearsTheRecord()
+        {
+            new ScoreKeeper(store).Record(RunResult.Escaped(150f));
+            Create(menu: true);
+            yield return null;
+            Assert.AreEqual(GameTexts.Time(150f), director.Menu.BestText);
+
+            director.Menu.OpenOptions();
+            Assert.IsTrue(director.Menu.HasResetRecordsButton, "button in the options");
+            director.Menu.PressResetRecords();
+
+            Assert.IsNull(new ScoreKeeper(store).BestTime, "record cleared");
+            Assert.AreEqual("—", director.Menu.BestText);
+        }
+
+        [UnityTest]
+        public IEnumerator Help_GoalIsShort_AndSetApartFromTheControls()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenHelp();
+            Assert.LessOrEqual(director.Menu.HelpGoalText.Length, 110, "a very short goal");
+            StringAssert.Contains("gwiazd", director.Menu.HelpGoalText);
+            Assert.GreaterOrEqual(director.Menu.HelpColumnsGap, 120f, "goal and controls clearly apart");
+        }
     }
 }

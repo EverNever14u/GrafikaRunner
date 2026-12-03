@@ -145,7 +145,7 @@ namespace ToTheStars.Runtime.Game
         void OnCrashed(Core.Obstacles.IObstacle _)
         {
             if (!machine.Crash()) return;
-            Scores.Record(RunResult.Crashed(HudModel.Progress(player.State.Z, TrackLength), player.SimulationTime));
+            Scores.Record(RunResult.Crashed(HudModel.Progress(player.State.Z, TrackLength), player.SimulationTime), assist.Used);
             if (returnToMenuAfterCrash) Invoke(nameof(ReloadScene), crashReturnDelay);
         }
 
@@ -176,7 +176,8 @@ namespace ToTheStars.Runtime.Game
             machine.Tick(Time.deltaTime);
             ApplyFinale(machine.TimeSinceLaunch);
 
-            if (machine.State == GameState.Finished && restartOnKey && AnyKeyPressed())
+            // restart dopiero, gdy pojawi się „Naciśnij dowolny klawisz” (najpierw sam czas)
+            if (machine.State == GameState.Finished && restartOnKey && (credits == null || credits.HintShown) && AnyKeyPressed())
                 ReloadScene();
         }
 
@@ -184,16 +185,21 @@ namespace ToTheStars.Runtime.Game
         public bool ActivateCheat()
         {
             if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
+            assist.EnableInvincibility(); // przejazd nie liczy się do rekordu
             player.SetInvincible(true);
             player.WarpTo(DebugOptions.WarpZ(terrain.FieldSettings.MountainStart, player.State.Z));
             return true;
         }
 
-        /// <summary>Kod testowy (klawisz O): sama nieśmiertelność, bez przeniesienia — do testowania przeszkód na trasie. Te same warunki co P.</summary>
+        /// <summary>
+        /// Kod testowy (klawisz O): włącza / wyłącza samą nieśmiertelność, bez przeniesienia — do testowania przeszkód na trasie.
+        /// Te same warunki co P; gdy choć raz włączona, przejazd nie liczy się do rekordu. Zwraca true, gdy kod zadziałał.
+        /// </summary>
         public bool ActivateInvincibility()
         {
             if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
-            player.SetInvincible(true);
+            if (player.Invincible != assist.Invincible) assist.EnableInvincibility(); // np. włączona wcześniej kodem P
+            player.SetInvincible(assist.ToggleInvincibility());
             return true;
         }
 
@@ -202,7 +208,8 @@ namespace ToTheStars.Runtime.Game
             if (!machine.ReachFinish()) return;
             player.Freeze();
             escapeTime = player.SimulationTime;
-            Scores?.Record(RunResult.Escaped(escapeTime));
+            bool record = Scores != null && Scores.Record(RunResult.Escaped(escapeTime), assist.Used);
+            finishNote = GameTexts.FinishNote(record, assist.Used);
             if (hud != null) hud.Hide();
             var s = player.State;
             launch = new LaunchSequence(player.transform.position, new Vector3(s.VX, s.VY, s.VZ), FinaleOptions);
@@ -216,7 +223,7 @@ namespace ToTheStars.Runtime.Game
         void OnStateChanged(GameState state)
         {
             if (state != GameState.Credits || credits == null) return;
-            credits.Begin(FinaleOptions.creditsSpeed, escapeTime);
+            credits.Begin(FinaleOptions.creditsSpeed, escapeTime, finishNote);
             machine.SetCreditsDuration(credits.Duration);
         }
 
@@ -225,6 +232,10 @@ namespace ToTheStars.Runtime.Game
         float launchStartY;
         /// <summary>Czas ucieczki (zapamiętany przy starcie finału) — pokazywany w napisach końcowych.</summary>
         float escapeTime;
+        /// <summary>Komunikat pod czasem w napisach: nowy rekord / przejazd z nieśmiertelnością.</summary>
+        string finishNote = "";
+        /// <summary>Nieśmiertelność w tym przejeździe (kody O / P) — gdy choć raz włączona, przejazd nie liczy się do rekordu.</summary>
+        readonly RunAssist assist = new RunAssist();
         bool cameraReleased;
 
         /// <summary>Czy kamera przestała już jechać za statkiem i tylko patrzy, jak odlatuje.</summary>

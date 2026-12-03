@@ -14,6 +14,7 @@ namespace ToTheStars.Runtime.Game
         public bool HasKey(string key) => PlayerPrefs.HasKey(key);
         public float GetFloat(string key, float fallback) => PlayerPrefs.GetFloat(key, fallback);
         public void SetFloat(string key, float value) => PlayerPrefs.SetFloat(key, value);
+        public void DeleteKey(string key) => PlayerPrefs.DeleteKey(key);
         public void Save() => PlayerPrefs.Save();
     }
 

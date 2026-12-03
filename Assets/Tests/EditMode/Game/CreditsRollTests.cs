@@ -55,7 +55,7 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void TimeAndHint_AppearTogether_OnlyAfterTheRollEnds()
+        public void Time_AppearsOnlyAfterTheRollEnds()
         {
             Assert.AreEqual(0f, Roll.EndFade(0f), 1e-4f);
             Assert.AreEqual(0f, Roll.EndFade(15.9f), 1e-4f, "hidden while the credits still roll");

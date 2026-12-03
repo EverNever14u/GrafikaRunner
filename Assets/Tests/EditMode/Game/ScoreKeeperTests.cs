@@ -12,6 +12,7 @@ namespace ToTheStars.Tests.EditMode.Game
             public bool HasKey(string key) => Floats.ContainsKey(key);
             public float GetFloat(string key, float fallback) => Floats.TryGetValue(key, out var v) ? v : fallback;
             public void SetFloat(string key, float value) => Floats[key] = value;
+            public void DeleteKey(string key) => Floats.Remove(key);
             public void Save() { }
         }
 

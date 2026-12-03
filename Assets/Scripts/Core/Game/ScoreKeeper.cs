@@ -8,6 +8,7 @@ namespace ToTheStars.Core.Game
         bool HasKey(string key);
         float GetFloat(string key, float fallback);
         void SetFloat(string key, float value);
+        void DeleteKey(string key);
         void Save();
     }
 
@@ -40,6 +41,8 @@ namespace ToTheStars.Core.Game
         const string LastTimeKey = Prefix + "Ostatni.Czas";
         const string LastRecordKey = Prefix + "Ostatni.Rekord";
         const string BestTimeKey = Prefix + "NajlepszyCzas";
+        const string BestProgressKey = Prefix + "NajdalejProcent";
+        const string LastAssistedKey = Prefix + "Ostatni.Niesmiertelnosc";
 
         readonly IKeyValueStore store;
 
@@ -62,20 +65,51 @@ namespace ToTheStars.Core.Game
 
         public bool LastWasRecord => store.GetFloat(LastRecordKey, 0f) > 0.5f;
 
+        /// <summary>Ostatni przejazd był z nieśmiertelnością (kod O / P) — nie liczył się do rekordu.</summary>
+        public bool LastWasAssisted => store.GetFloat(LastAssistedKey, 0f) > 0.5f;
+
         public float? BestTime => store.HasKey(BestTimeKey) ? store.GetFloat(BestTimeKey, 0f) : (float?)null;
 
-        /// <summary>Zapisuje wynik; zwraca true, gdy to nowy rekord czasu.</summary>
-        public bool Record(RunResult result)
+        /// <summary>Najdalej przejechana część trasy (0–1) — rekord, dopóki nie ma żadnej ucieczki.</summary>
+        public float? BestProgress => store.HasKey(BestProgressKey) ? store.GetFloat(BestProgressKey, 0f) : (float?)null;
+
+        /// <summary>
+        /// Zapisuje wynik; zwraca true, gdy to nowy rekord: szybsza ucieczka, a przed pierwszą ucieczką — dalej przejechana trasa.
+        /// Przejazd z nieśmiertelnością (<paramref name="assisted"/>) jest zapisywany jako ostatni wynik, ale rekordu nie zmienia.
+        /// </summary>
+        public bool Record(RunResult result, bool assisted = false)
         {
-            bool record = result.Won && (!BestTime.HasValue || result.Time < BestTime.Value);
-            if (record) store.SetFloat(BestTimeKey, result.Time);
+            bool record = false;
+            if (!assisted)
+            {
+                if (result.Won)
+                {
+                    record = !BestTime.HasValue || result.Time < BestTime.Value;
+                    if (record) store.SetFloat(BestTimeKey, result.Time);
+                }
+                else
+                {
+                    record = !BestTime.HasValue && (!BestProgress.HasValue || result.Progress > BestProgress.Value);
+                    if (!BestProgress.HasValue || result.Progress > BestProgress.Value) store.SetFloat(BestProgressKey, result.Progress);
+                }
+            }
 
             store.SetFloat(LastWonKey, result.Won ? 1f : 0f);
             store.SetFloat(LastProgressKey, result.Progress);
             store.SetFloat(LastTimeKey, result.Time);
             store.SetFloat(LastRecordKey, record ? 1f : 0f);
+            store.SetFloat(LastAssistedKey, assisted ? 1f : 0f);
             store.Save();
             return record;
+        }
+
+        /// <summary>Czyści rekord (czas i najdalszy %) — przycisk w opcjach. Ostatni wynik zostaje.</summary>
+        public void ResetRecords()
+        {
+            store.DeleteKey(BestTimeKey);
+            store.DeleteKey(BestProgressKey);
+            store.SetFloat(LastRecordKey, 0f);
+            store.Save();
         }
     }
 

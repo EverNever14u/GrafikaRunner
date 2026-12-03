@@ -45,15 +45,19 @@ namespace ToTheStars.Runtime.Game
         public string ThanksText => thanksText != null ? thanksText.text : "";
         public string TimeText => timeText != null ? timeText.text : "";
         public float TimeAlpha => timeText != null ? timeText.alpha : 0f;
+        public float HintAlpha => hint != null ? hint.alpha : 0f;
+        /// <summary>Pojawiła się podpowiedź „Naciśnij dowolny klawisz” — od tej chwili klawisz wraca na start.</summary>
+        public bool HintShown => IsRunning && roll.HintFade(time) > 0f;
         public float RollBottomY => rollText.rectTransform.anchoredPosition.y;
         public float ThanksCentreY => thanksText.rectTransform.anchoredPosition.y + 0.5f * thanksText.rectTransform.sizeDelta.y;
 
-        public void Begin(float speed, float escapeTime)
+        /// <param name="note">Komunikat pod czasem (nowy rekord / przejazd z nieśmiertelnością) — pusty = brak.</param>
+        public void Begin(float speed, float escapeTime, string note = "")
         {
             if (root == null) BuildDefaultUi(Ui.SharedCanvas().transform);
             root.SetActive(true);
             root.transform.SetAsLastSibling(); // nad resztą interfejsu
-            if (timeText != null) timeText.text = GameTexts.YourTime(escapeTime);
+            if (timeText != null) timeText.text = GameTexts.YourTime(escapeTime) + (string.IsNullOrEmpty(note) ? "" : "\n" + note);
 
             float content = FitHeight(rollText);
             float finale = FitHeight(thanksText);
@@ -85,10 +89,10 @@ namespace ToTheStars.Runtime.Game
         {
             rollText.rectTransform.anchoredPosition = new Vector2(0f, roll.RollBottomAt(time));
             if (thanksText != null) thanksText.rectTransform.anchoredPosition = new Vector2(0f, roll.FinaleBottomAt(time));
-            // czas ucieczki i podpowiedź pojawiają się razem, dopiero gdy napisy skończą przewijanie
+            // najpierw czas ucieczki (z komunikatem), a „Naciśnij dowolny klawisz” chwilę później (CreditsRoll.HintDelay)
             float fade = roll.EndFade(time);
             if (timeText != null) timeText.alpha = fade;
-            if (hint != null) hint.alpha = fade * (0.6f + 0.4f * Mathf.Sin(time * 3f));
+            if (hint != null) hint.alpha = roll.HintFade(time) * (0.6f + 0.4f * Mathf.Sin(time * 3f));
         }
 
         /// <summary>Tworzy domyślny układ napisów pod <paramref name="canvas"/> i podpina referencje.</summary>
