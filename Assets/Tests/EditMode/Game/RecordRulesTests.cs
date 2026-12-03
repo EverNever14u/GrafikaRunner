@@ -115,5 +115,12 @@ namespace ToTheStars.Tests.EditMode.Game
             Assert.AreEqual(1f, roll.HintFade(16f + CreditsRoll.HintDelay + 5f), 1e-4f);
             Assert.GreaterOrEqual(CreditsRoll.HintDelay, 1f);
         }
+
+
+        [Test]
+        public void HudNote_SaysTheRunIsNotCounted()
+        {
+            StringAssert.Contains("nie liczy się do rekordu", GameTexts.NotCountedNote);
+        }
     }
 }

@@ -1066,6 +1066,32 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
   `IKeyValueStore.DeleteKey`.
 - Testy: `RecordRulesTests` (9), `StartMenuTests` (+4), `FinaleTests` (+2, poprawiony test napisów).
 
+### Etap 12b — Drugi utwór, potwierdzanie czyszczenia rekordu, bez kodu P (TDD) ✅
+- **Muzyka gry: dwa utwory po kolei** — „Beyond The Burning Horizon” (175 s), potem „Beyond the Solar Rim” (182 s,
+  `MusicDirector.runMusicNext`), po drugim cisza. `MusicModel.RunPlaylistAt(czas jazdy, długości)` → (utwór, miejsce);
+  czas każdego utworu trzymany równo z czasem jazdy. Import nowego utworu: Streaming, 2D.
+- **„Wyczyść rekord” wymaga potwierdzenia**: pierwsze kliknięcie zmienia napis na „Na pewno? Kliknij ponownie”, drugie
+  kasuje rekord; zamknięcie / ponowne otwarcie opcji anuluje (`StartMenu.ResetRecordsConfirmPending`).
+- **Rekord między uruchomieniami gry** — już działało: `PlayerPrefsStore` + `PlayerPrefs.Save()` po każdym przejeździe.
+- **Usunięty kod P** (nieśmiertelność + skok przed górę: `ActivateCheat`, `DebugSettings.warpDistanceBeforeMountain/WarpZ`
+  i ich testy). Zostaje O.
+- **HUD po O**: „Nieśmiertelność — wynik nie liczy się do rekordu”, a po wyłączeniu zostaje „Wynik nie liczy się do rekordu”
+  (`GameTexts.AssistNote`, `GameHud.Assist` ← `FinaleDirector`). Opis kodu w opcjach (scena) zaktualizowany — bez P.
+- Testy: `MusicModelTests` (+2), `RecordRulesTests` (+1), `StartMenuTests` (+2, potwierdzenie), `FinaleTests` (+1 HUD,
+  −2 testy kodu P).
+
+### Etap 12c — Poprawki: muzyka po starcie z rampy, napis „poza rekordem” (TDD) ✅
+- **Muzyka zacinała się po wystrzeleniu z rampy** — przyczyna: w finale statek jest zamrożony (`player.Freeze()`), więc czas
+  jazdy stoi, a utwór był co 0.15 s cofany do tej zamrożonej chwili (synchronizacja z czasem jazdy) → zapętlony krótki
+  fragment. Teraz synchronizacja tylko w trakcie jazdy (`MusicModel.FollowsRunClock` = Playing); w finale i napisach muzyka gra
+  swobodnie, drugi utwór startuje, gdy skończy się pierwszy, po nim cisza. Dodatkowo: utwór, który właśnie dobiegł końca,
+  nie jest wznawiany na ostatnich milisekundach (zanim czas jazdy przekroczy jego długość).
+- **HUD po O — dwa osobne napisy w stałych miejscach** (wcześniej jeden zmieniał treść i „przeskakiwał”): turkusowe
+  „Nieśmiertelność” (gdy włączona) i pod nim biały „Wynik nie liczy się do rekordu” (`GameHud.recordNoteText`, dołożony
+  do sceny przez `GameHud.AddMissingUi`) — zostaje po wyłączeniu O.
+- Testy: `MusicModelTests.RunClock_IsFollowedOnlyWhileDriving`, `FinaleTests.Music_KeepsPlaying_AfterTheLaunch`,
+  `FinaleTests.Hud_ImmortalityLabel_WithAWhiteNoteBelow_ThatStaysAfterSwitchingOff`.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

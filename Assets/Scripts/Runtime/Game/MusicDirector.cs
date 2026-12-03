@@ -13,7 +13,10 @@ namespace ToTheStars.Runtime.Game
     public class MusicDirector : MonoBehaviour
     {
         [SerializeField] AudioClip menuMusic;
+        [Tooltip("Utwór gry — od startu jazdy.")]
         [SerializeField] AudioClip runMusic;
+        [Tooltip("Drugi utwór gry — gra, gdy skończy się pierwszy; po nim cisza.")]
+        [SerializeField] AudioClip runMusicNext;
         [SerializeField, Range(0f, 1f)] float volume = 0.8f;
         [Tooltip("Czas wyciszania utworu [s].")]
         [SerializeField, Min(0f)] float fadeTime = 1.5f;
@@ -26,17 +29,20 @@ namespace ToTheStars.Runtime.Game
         public bool MenuPlaying => menuSource != null && menuSource.isPlaying;
         public bool RunPlaying => runSource != null && runSource.isPlaying;
         public float RunTime => runSource != null ? runSource.time : 0f;
+        /// <summary>Który utwór gry gra (0 — pierwszy, 1 — drugi, −1 — żaden).</summary>
+        public int RunTrackIndex { get; private set; } = -1;
 
-        public void Configure(FinaleDirector flow, PlayerController ship, AudioClip menu, AudioClip run, float volume, float fadeTime)
+        public void Configure(FinaleDirector flow, PlayerController ship, AudioClip menu, AudioClip[] run, float volume, float fadeTime)
         {
             director = flow;
             player = ship;
             menuMusic = menu;
-            runMusic = run;
+            runMusic = run != null && run.Length > 0 ? run[0] : null;
+            runMusicNext = run != null && run.Length > 1 ? run[1] : null;
             this.volume = volume;
             this.fadeTime = fadeTime;
             if (menuSource != null) menuSource.clip = menu;
-            if (runSource != null) runSource.clip = run;
+            if (runSource != null) runSource.clip = runMusic;
         }
 
         void Awake()
@@ -69,21 +75,51 @@ namespace ToTheStars.Runtime.Game
             // menu: w pętli, wycisza się po starcie
             menuLevel = Drive(menuSource, track == MusicTrack.Menu, menuLevel, dt);
 
-            // gra: start od razu na pełnej głośności (utwór ma własne intro), czas = czas jazdy
-            if (track == MusicTrack.Run && runSource.clip != null)
+            // finał (start z rampy, napisy): czas jazdy stoi — muzyka gra swobodnie, bez cofania do zamrożonej chwili
+            if (track == MusicTrack.Run && !MusicModel.FollowsRunClock(state))
             {
-                float length = runSource.clip.length;
-                if (!runSource.isPlaying && runTime < length)
+                if (!runSource.isPlaying)
                 {
-                    runSource.time = Mathf.Clamp(runTime, 0f, length - 0.01f);
-                    runSource.Play();
-                    runLevel = 1f;
+                    if (RunTrackIndex == 0 && runMusicNext != null) PlayRun(runMusicNext, 0f, 1); // drugi utwór po pierwszym
+                    else RunTrackIndex = -1;                                                       // po ostatnim — cisza
                 }
-                else if (runSource.isPlaying && MusicModel.NeedsResync(runSource.time, runTime, length))
-                    runSource.time = runTime;
+                runSource.volume = runLevel * volume;
+                return;
             }
-            else runLevel = Drive(runSource, false, runLevel, dt);
+
+            // jazda: utwory po kolei (drugi po pierwszym, potem cisza), start od razu na pełnej głośności, czas = czas jazdy
+            var (index, trackTime) = track == MusicTrack.Run
+                ? MusicModel.RunPlaylistAt(runTime, new[] { Length(runMusic), Length(runMusicNext) })
+                : (-1, 0f);
+            if (index >= 0)
+            {
+                var clip = index == 0 ? runMusic : runMusicNext;
+                // utwór właśnie dobiegł końca (czas jazdy jeszcze go nie przekroczył) — nie wznawiamy ostatnich milisekund
+                bool justEnded = runSource.clip == clip && !runSource.isPlaying && trackTime > clip.length - 0.25f;
+                if (!justEnded && (runSource.clip != clip || !runSource.isPlaying)) PlayRun(clip, trackTime, index);
+                else if (MusicModel.NeedsResync(runSource.time, trackTime, clip.length))
+                    runSource.time = trackTime;
+                RunTrackIndex = index;
+            }
+            else
+            {
+                // menu / cisza przed startem / po zderzeniu — wyciszenie; po ostatnim utworze cisza
+                runLevel = Drive(runSource, false, runLevel, dt);
+                if (track == MusicTrack.Run) RunTrackIndex = -1;
+            }
             runSource.volume = runLevel * volume;
+        }
+
+        static float Length(AudioClip clip) => clip != null ? clip.length : 0f;
+
+        void PlayRun(AudioClip clip, float time, int index)
+        {
+            runSource.Stop();
+            runSource.clip = clip;
+            runSource.time = Mathf.Clamp(time, 0f, clip.length - 0.01f);
+            runSource.Play();
+            runLevel = 1f;
+            RunTrackIndex = index;
         }
 
         /// <summary>Włącza / wycisza i zatrzymuje źródło; zwraca nowy poziom głośności 0–1.</summary>

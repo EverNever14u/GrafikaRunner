@@ -36,6 +36,9 @@ namespace ToTheStars.Core.Game
             return "—";
         }
 
+        /// <summary>Biały napis w HUD pod „Nieśmiertelność” po kodzie O — zostaje także po wyłączeniu nieśmiertelności.</summary>
+        public const string NotCountedNote = "Wynik nie liczy się do rekordu";
+
         /// <summary>Komunikat pod czasem na końcu gry: nowy rekord albo przejazd z nieśmiertelnością (nie liczy się).</summary>
         public static string FinishNote(bool wasRecord, bool assisted)
         {

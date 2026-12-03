@@ -15,14 +15,6 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void Warp_LandsShortlyBeforeTheMountain()
-        {
-            var d = new DebugSettings { warpDistanceBeforeMountain = 250f };
-            Assert.AreEqual(4600f, d.WarpZ(mountainStart: 4850f), 1e-4f);
-            Assert.AreEqual(10f, d.WarpZ(mountainStart: 100f, minZ: 10f), 1e-4f, "never before the start of a short track");
-        }
-
-        [Test]
         public void Cheats_AreOnByDefault_ForTesting()
         {
             Assert.IsTrue(new DebugSettings().cheatsEnabled);

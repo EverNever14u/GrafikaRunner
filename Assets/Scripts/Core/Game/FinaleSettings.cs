@@ -47,11 +47,8 @@ namespace ToTheStars.Core.Game
     [Serializable]
     public class DebugSettings
     {
-        [Tooltip("Klawisz P: nieśmiertelność + przeniesienie tuż przed górę końcową (test finału). Wyłącz w wersji dla graczy.")]
+        [Tooltip("Klawisz O: włącza / wyłącza nieśmiertelność (przejazd nie liczy się do rekordu). Wyłącz w wersji dla graczy.")]
         public bool cheatsEnabled = true;
-        [Tooltip("Ile metrów przed początkiem góry przenosi klawisz P.")]
-        public float warpDistanceBeforeMountain = 250f;
 
-        public float WarpZ(float mountainStart, float minZ = 0f) => Math.Max(minZ, mountainStart - warpDistanceBeforeMountain);
     }
 }

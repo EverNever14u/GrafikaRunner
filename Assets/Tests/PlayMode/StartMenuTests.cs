@@ -132,7 +132,7 @@ namespace ToTheStars.Tests.PlayMode
 
             director.Menu.PressStart();
             yield return null;
-            Assert.IsFalse(director.ActivateCheat());
+            Assert.IsFalse(director.ActivateInvincibility());
             Assert.IsFalse(player.Invincible);
         }
 
@@ -261,7 +261,7 @@ namespace ToTheStars.Tests.PlayMode
             var runClip = AudioClip.Create("run", 44100 * 120, 1, 44100, false);
             musicGo = new GameObject("Music");
             var music = musicGo.AddComponent<MusicDirector>();
-            music.Configure(director, player, menuClip, runClip, volume: 0.5f, fadeTime: 0.2f);
+            music.Configure(director, player, menuClip, new[] { runClip }, volume: 0.5f, fadeTime: 0.2f);
             yield return null;
             yield return null;
 
@@ -308,6 +308,9 @@ namespace ToTheStars.Tests.PlayMode
             director.Menu.OpenOptions();
             Assert.IsTrue(director.Menu.HasResetRecordsButton, "button in the options");
             director.Menu.PressResetRecords();
+            Assert.IsNotNull(new ScoreKeeper(store).BestTime, "first press only asks for confirmation");
+            Assert.IsTrue(director.Menu.ResetRecordsConfirmPending);
+            director.Menu.PressResetRecords(); // potwierdzenie
 
             Assert.IsNull(new ScoreKeeper(store).BestTime, "record cleared");
             Assert.AreEqual("—", director.Menu.BestText);
@@ -322,6 +325,40 @@ namespace ToTheStars.Tests.PlayMode
             Assert.LessOrEqual(director.Menu.HelpGoalText.Length, 110, "a very short goal");
             StringAssert.Contains("gwiazd", director.Menu.HelpGoalText);
             Assert.GreaterOrEqual(director.Menu.HelpColumnsGap, 120f, "goal and controls clearly apart");
+        }
+
+        [UnityTest]
+        public IEnumerator Options_ResetRecord_ConfirmationIsCancelled_WhenOptionsAreReopened()
+        {
+            new ScoreKeeper(store).Record(RunResult.Escaped(150f));
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            director.Menu.PressResetRecords();
+            director.Menu.CloseOptions();
+            director.Menu.OpenOptions();
+            Assert.IsFalse(director.Menu.ResetRecordsConfirmPending, "confirmation does not survive closing the options");
+            director.Menu.PressResetRecords();
+            Assert.IsNotNull(new ScoreKeeper(store).BestTime, "still needs a confirmation");
+        }
+
+        [UnityTest]
+        public IEnumerator Music_SecondRunTrack_FollowsTheFirst()
+        {
+            Create(menu: false);
+            var first = AudioClip.Create("run1", 44100 * 1, 1, 44100, false);   // 1 s
+            var second = AudioClip.Create("run2", 44100 * 60, 1, 44100, false);
+            musicGo = new GameObject("Music");
+            var music = musicGo.AddComponent<MusicDirector>();
+            music.Configure(director, player, null, new[] { first, second }, volume: 0.5f, fadeTime: 0.2f);
+
+            float until = Time.unscaledTime + 10f;
+            while (player.SimulationTime < 2f && Time.unscaledTime < until) yield return null;
+            yield return null;
+
+            Assert.AreEqual(1, music.RunTrackIndex, "second track after the first ended");
+            Assert.IsTrue(music.RunPlaying);
+            Assert.AreEqual(player.SimulationTime - 1f, music.RunTime, 0.3f, "second track time = run time − first track length");
         }
     }
 }

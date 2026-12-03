@@ -171,18 +171,6 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Cheat_MakesInvincible_AndWarpsBeforeTheMountain()
-        {
-            yield return null;
-            Assert.IsTrue(director.ActivateCheat());
-
-            Assert.IsTrue(player.Invincible);
-            float expected = terrain.FieldSettings.MountainStart - director.DebugOptions.warpDistanceBeforeMountain;
-            Assert.AreEqual(expected, player.State.Z, 0.5f);
-            Assert.AreEqual(0f, player.State.X, 1e-3f);
-        }
-
-        [UnityTest]
         public IEnumerator InvincibilityCheat_MakesInvincible_WithoutWarp()
         {
             yield return null;
@@ -206,17 +194,6 @@ namespace ToTheStars.Tests.PlayMode
             Assert.IsFalse(player.Invincible);
         }
 
-        [UnityTest]
-        public IEnumerator Cheat_DoesNothing_WhenDisabledInOptions()
-        {
-            director.DebugOptions.cheatsEnabled = false;
-            yield return null;
-            float z = player.State.Z;
-
-            Assert.IsFalse(director.ActivateCheat());
-            Assert.IsFalse(player.Invincible);
-            Assert.AreEqual(z, player.State.Z, 1e-3f);
-        }
 
         [UnityTest]
         public IEnumerator Invincible_ShipPassesThroughRocks()
@@ -279,6 +256,50 @@ namespace ToTheStars.Tests.PlayMode
             float until = Time.time + 5f;
             while (!director.Credits.IsRunning && Time.time < until) yield return null;
             StringAssert.Contains("nie wlicza się do rekordu", director.Credits.TimeText, "message at the end of the game");
+        }
+
+        [UnityTest]
+        public IEnumerator Hud_ImmortalityLabel_WithAWhiteNoteBelow_ThatStaysAfterSwitchingOff()
+        {
+            yield return null;
+            Assert.IsFalse(director.Hud.CheatVisible);
+            Assert.IsFalse(director.Hud.RecordNoteVisible);
+
+            director.ActivateInvincibility();
+            yield return null;
+            Assert.IsTrue(director.Hud.CheatVisible, "turquoise 'immortality' label");
+            Assert.IsTrue(director.Hud.RecordNoteVisible);
+            StringAssert.Contains("nie liczy się do rekordu", director.Hud.RecordNoteText);
+            Assert.AreEqual(Ui.Ink, director.Hud.RecordNoteColor, "white note");
+            Assert.Less(director.Hud.RecordNoteY, director.Hud.CheatY, "note below the immortality label");
+            float y = director.Hud.CheatY;
+
+            director.ActivateInvincibility(); // wyłączona
+            yield return null;
+            Assert.IsFalse(director.Hud.CheatVisible);
+            Assert.IsTrue(director.Hud.RecordNoteVisible, "the note stays");
+            Assert.AreEqual(y, director.Hud.CheatY, 1e-3f, "labels do not move");
+        }
+
+        [UnityTest]
+        public IEnumerator Music_KeepsPlaying_AfterTheLaunch()
+        {
+            var clip = AudioClip.Create("run", 44100 * 60, 1, 44100, false);
+            var musicGo = new GameObject("Music");
+            try
+            {
+                var music = musicGo.AddComponent<MusicDirector>();
+                music.Configure(director, player, null, new[] { clip }, volume: 0.5f, fadeTime: 0.2f);
+                for (int i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
+                director.BeginFinale(); // statek zamrożony — czas jazdy stoi
+                yield return null;
+                float t0 = music.RunTime;
+                float until = Time.unscaledTime + 1f;
+                while (Time.unscaledTime < until) yield return null;
+                Assert.IsTrue(music.RunPlaying);
+                Assert.Greater(music.RunTime - t0, 0.6f, "music runs on — no jumping back to the frozen run time");
+            }
+            finally { Object.Destroy(musicGo); }
         }
     }
 }

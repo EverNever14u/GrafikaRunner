@@ -37,14 +37,15 @@ namespace ToTheStars.Runtime.Game
         [Header("Opcje: czyszczenie rekordu")]
         [SerializeField] Button resetRecordsButton;
         [SerializeField] string resetRecordsText = "Wyczyść rekord";
+        [SerializeField] string resetRecordsConfirmText = "Na pewno? Kliknij ponownie";
         [SerializeField] string resetRecordsDoneText = "Rekord wyczyszczony";
 
         [Header("Wyjście z gry")]
         [SerializeField] Button exitButton;
 
         [Header("Teksty opcji")]
-        [SerializeField] string cheatOnText = "Kody testowe: P — nieśmiertelność + skok przed górę, O — włącz / wyłącz nieśmiertelność (przejazd nie liczy się do rekordu)";
-        [SerializeField] string cheatOffText = "Kody testowe (P, O): wyłączone w tej wersji gry";
+        [SerializeField] string cheatOnText = "Kod testowy: O — włącz / wyłącz nieśmiertelność (przejazd nie liczy się do rekordu)";
+        [SerializeField] string cheatOffText = "Kod testowy (O): wyłączony w tej wersji gry";
 
         GameOptions options;
         ScoreKeeper scores;
@@ -60,6 +61,8 @@ namespace ToTheStars.Runtime.Game
         public string ResultText => resultText != null ? resultText.text : "";
         public string BestText => bestText != null ? bestText.text : "";
         public bool HasResetRecordsButton => resetRecordsButton != null;
+        /// <summary>Kliknięto „Wyczyść rekord” raz — czeka na potwierdzenie (drugie kliknięcie). Zamknięcie opcji anuluje.</summary>
+        public bool ResetRecordsConfirmPending { get; private set; }
         public string HelpGoalText => helpGoalText != null ? helpGoalText.text : "";
         /// <summary>Odstęp w poziomie między kolumną celu a kolumną sterowania w panelu „Jak grać” [jednostki UI].</summary>
         public float HelpColumnsGap => helpGoalText != null && helpKeysText != null
@@ -150,6 +153,7 @@ namespace ToTheStars.Runtime.Game
             cheatToggle.SetIsOnWithoutNotify(options == null || options.CheatEnabled);
             cheatToggle.interactable = cheatAllowedByPreset;
             cheatLabel.text = cheatAllowedByPreset ? cheatOnText : cheatOffText;
+            ResetRecordsConfirmPending = false;
             SetResetRecordsButton(resetRecordsText, interactable: true);
         }
 
@@ -157,6 +161,14 @@ namespace ToTheStars.Runtime.Game
         public void PressResetRecords()
         {
             if (scores == null || !OptionsOpen) return;
+            // pierwsze kliknięcie tylko pyta — rekord kasuje dopiero drugie (potwierdzenie)
+            if (!ResetRecordsConfirmPending)
+            {
+                ResetRecordsConfirmPending = true;
+                SetResetRecordsButton(resetRecordsConfirmText, interactable: true);
+                return;
+            }
+            ResetRecordsConfirmPending = false;
             scores.ResetRecords();
             bestText.text = GameTexts.Best(scores.BestTime, scores.BestProgress);
             SetResetRecordsButton(resetRecordsDoneText, interactable: false);
@@ -172,6 +184,7 @@ namespace ToTheStars.Runtime.Game
 
         public void CloseOptions()
         {
+            ResetRecordsConfirmPending = false; // zamknięcie opcji anuluje potwierdzenie
             optionsPanel.SetActive(false);
             mainPanel.SetActive(true);
         }

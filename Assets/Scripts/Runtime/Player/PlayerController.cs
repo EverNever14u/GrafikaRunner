@@ -233,7 +233,7 @@ namespace ToTheStars.Runtime.Player
             GUI.Label(new Rect(10, 10, 500, 80),
                 $"Prędkość: {state.Speed:F1} m/s   Wysokość: {state.Y:F1} m\n" +
                 $"Dystans: {state.Z:F0} / {terrain.Field.TrackEnd:F0} m   {(state.Airborne ? (state.Diving ? "NURKOWANIE" : "W POWIETRZU") : "na ziemi")}   {dash}" +
-                (Invincible ? "\nNIEŚMIERTELNOŚĆ (kod P)" : ""));
+                (Invincible ? "\nNIEŚMIERTELNOŚĆ (kod O)" : ""));
         }
     }
 }

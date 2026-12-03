@@ -122,6 +122,7 @@ namespace ToTheStars.Runtime.Game
             }
             else if (player != null && terrain != null)
             {
+                hud.Assist = assist;
                 hud.Show(player, TrackLength);
             }
         }
@@ -132,6 +133,7 @@ namespace ToTheStars.Runtime.Game
             if (!machine.StartRun()) return;
             player.SetHeld(false);
             startMenu.Hide();
+            hud.Assist = assist;
             hud.Show(player, TrackLength);
         }
 
@@ -165,7 +167,6 @@ namespace ToTheStars.Runtime.Game
             if (machine.State == GameState.Playing)
             {
                 var keyboard = Keyboard.current;
-                if (keyboard != null && keyboard.pKey.wasPressedThisFrame) ActivateCheat();
                 if (keyboard != null && keyboard.oKey.wasPressedThisFrame) ActivateInvincibility();
                 if (!player.IsCrashed && FinaleOptions.IsFinishReached(player.State.Z, terrain.FieldSettings.trackLength))
                     BeginFinale();
@@ -181,24 +182,14 @@ namespace ToTheStars.Runtime.Game
                 ReloadScene();
         }
 
-        /// <summary>Kod testowy: nieśmiertelność + przeniesienie tuż przed górę końcową. Nic nie robi, gdy wyłączony w presecie lub w opcjach.</summary>
-        public bool ActivateCheat()
-        {
-            if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
-            assist.EnableInvincibility(); // przejazd nie liczy się do rekordu
-            player.SetInvincible(true);
-            player.WarpTo(DebugOptions.WarpZ(terrain.FieldSettings.MountainStart, player.State.Z));
-            return true;
-        }
-
         /// <summary>
         /// Kod testowy (klawisz O): włącza / wyłącza samą nieśmiertelność, bez przeniesienia — do testowania przeszkód na trasie.
-        /// Te same warunki co P; gdy choć raz włączona, przejazd nie liczy się do rekordu. Zwraca true, gdy kod zadziałał.
+        /// Działa tylko w trakcie jazdy i gdy kody są włączone; gdy choć raz włączona, przejazd nie liczy się do rekordu. Zwraca true, gdy kod zadziałał.
         /// </summary>
         public bool ActivateInvincibility()
         {
             if (!CheatActive || machine.State != GameState.Playing || player == null || !player.IsReady) return false;
-            if (player.Invincible != assist.Invincible) assist.EnableInvincibility(); // np. włączona wcześniej kodem P
+            if (player.Invincible != assist.Invincible) assist.EnableInvincibility(); // włączona z zewnątrz — O ją wyłącza
             player.SetInvincible(assist.ToggleInvincibility());
             return true;
         }
