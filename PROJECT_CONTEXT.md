@@ -1092,6 +1092,37 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
 - Testy: `MusicModelTests.RunClock_IsFollowedOnlyWhileDriving`, `FinaleTests.Music_KeepsPlaying_AfterTheLaunch`,
   `FinaleTests.Hud_ImmortalityLabel_WithAWhiteNoteBelow_ThatStaysAfterSwitchingOff`.
 
+### Etap 12d — Poprawki: „REKORD” bez zlepionych liter, minimalne wyniki w menu, mniejszy przechył (TDD) ✅
+- **„REKORD”: K, O, R nachodziły na siebie** — przyczyna: kerning (dosuwanie par liter). Tabela kerningu Manrope w atlasie
+  dynamicznym ma za mocne pary (K-O ~6 px przy 14 pt), co przy rozstrzelonych wersalikach daje zlepione litery. Etykiety
+  (`Ui.Label`, napisy przycisków) mają teraz wyłączony kerning (`Ui.NoKerning`) — przy szerokim odstępie liter i tak nic nie daje;
+  w scenie punktowo wyłączony w 11 istniejących etykietach. Test `UiLabelTests`: litery nigdy się nie stykają.
+- **Menu: same wartości** — ostatni wynik i rekord to tylko `42%` albo `1:35.0` (bez „Rozbity na … trasy — nowy rekord!”),
+  `GameTexts.ResultValue` / `GameTexts.Best`. Komunikat o rekordzie / nieśmiertelności zostaje na końcu gry i w HUD.
+- **Przechył statku 28° → 18°** (`maxBankAngle`, presety i domyślnie): model ma rozpiętość ±1.71 m i unosi się 0.47 m
+  (0.5 − bujanie); przy 28° koniec skrzydła schodził 11 cm pod płaski piasek. Test na presetach: przy pełnym przechyle
+  skrzydło ≥ 12 cm nad piaskiem (18° → 17 cm).
+
+### Etap 13 — Opcje: głośność muzyki, przełącznik trybu nieśmiertelności, rekord (TDD) ✅
+- **„Wyczyść rekord” nieaktywne, gdy nie ma czego czyścić** (`ScoreKeeper.HasRecord`): napis „Brak rekordu”, przygaszony,
+  bez reakcji na najechanie (`UiHover` zna stan nieaktywny — `disabledAlpha`), kliknięcie nic nie robi; tak też zaraz po
+  wyczyszczeniu.
+- **Głośność muzyki**: `GameOptions.MusicVolume` (0–1, domyślnie 1, zapis w PlayerPrefs), `MusicDirector.VolumeScale` =
+  głośność główna × opcja.
+- **Wygląd (futurystyczno-minimalistyczny)**, układ **wyśrodkowany w dwóch kolumnach** (`StartMenu.OptionsLayout`): nazwy
+  po lewej, wyrównane do prawej krawędzi przy środku (−40), kontrolki po prawej od +40.
+  - „Muzyka” — suwak `Ui.Slider` jako **pasek 20 segmentów** (`UiSegmentBar`): cienkie pionowe kreski, zapalone turkusem do
+    wartości, ostatnia zapalona wyższa (wskaźnik), bez gałki (niewidoczny uchwyt na całej szerokości); obok „70%”.
+  - „Nieśmiertelność (O)” — krótka nazwa, bez opisu i myślnika; przełącznik `Ui.Switch` (`UiSwitch`): **cienka ramka**
+    (linie 2 j.), w środku blok — po lewej przygaszony, po prawej turkusowy, ramka zapala się razem z nim; obok „WŁ.” / „WYŁ.”.
+    Przy otwieraniu opcji ustawia się od razu (`Snap`), zmiana — płynnie.
+- **Zasada UI**: `StartMenu.AddOptionsUi` dokłada tylko brakujące; nic nie jest kasowane. Stary kwadratowy przełącznik
+  (`CheatToggle`) i obiekty z pierwszej wersji tego etapu (`MusicCaption/MusicSlider/MusicValue/CheatSwitch (stary)`) są
+  w scenie ukryte — można je usunąć ręcznie. Elementy stojące w dawnych domyślnych miejscach (nazwa trybu, „Wyczyść rekord”,
+  „Wróć”) przeszły do nowego układu.
+- Testy: `GameOptionsTests` (+2), `RecordRulesTests.HasRecord_…`, `StartMenuTests` (+6: przycisk nieaktywny, suwak zapisuje
+  i pokazuje %, głośność trafia do muzyki, przełącznik z krótką nazwą i stanem, układ wyśrodkowany, pasek segmentów).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

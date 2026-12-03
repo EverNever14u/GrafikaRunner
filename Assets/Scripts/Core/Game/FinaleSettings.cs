@@ -47,7 +47,7 @@ namespace ToTheStars.Core.Game
     [Serializable]
     public class DebugSettings
     {
-        [Tooltip("Klawisz O: włącza / wyłącza nieśmiertelność (przejazd nie liczy się do rekordu). Wyłącz w wersji dla graczy.")]
+        [Tooltip("Klawisz K: włącza / wyłącza nieśmiertelność (przejazd nie liczy się do rekordu). Wyłącz w wersji dla graczy.")]
         public bool cheatsEnabled = true;
 
     }

@@ -65,13 +65,16 @@ namespace ToTheStars.Core.Game
 
         public bool LastWasRecord => store.GetFloat(LastRecordKey, 0f) > 0.5f;
 
-        /// <summary>Ostatni przejazd był z nieśmiertelnością (kod O / P) — nie liczył się do rekordu.</summary>
+        /// <summary>Ostatni przejazd był z nieśmiertelnością (kod K) — nie liczył się do rekordu.</summary>
         public bool LastWasAssisted => store.GetFloat(LastAssistedKey, 0f) > 0.5f;
 
         public float? BestTime => store.HasKey(BestTimeKey) ? store.GetFloat(BestTimeKey, 0f) : (float?)null;
 
         /// <summary>Najdalej przejechana część trasy (0–1) — rekord, dopóki nie ma żadnej ucieczki.</summary>
         public float? BestProgress => store.HasKey(BestProgressKey) ? store.GetFloat(BestProgressKey, 0f) : (float?)null;
+
+        /// <summary>Jest jakiś rekord do wyczyszczenia (czas albo najdalszy %).</summary>
+        public bool HasRecord => BestTime.HasValue || BestProgress.HasValue;
 
         /// <summary>
         /// Zapisuje wynik; zwraca true, gdy to nowy rekord: szybsza ucieczka, a przed pierwszą ucieczką — dalej przejechana trasa.
@@ -116,7 +119,8 @@ namespace ToTheStars.Core.Game
     /// <summary>Opcje gracza zapisywane między uruchomieniami.</summary>
     public class GameOptions
     {
-        const string CheatKey = "Opcje.KodP";
+        const string CheatKey = "Opcje.KodP"; // nazwa klucza z czasów kodu P — zostaje, żeby nie zgubić zapisanego ustawienia
+        const string MusicVolumeKey = "Opcje.Muzyka";
         readonly IKeyValueStore store;
 
         public GameOptions(IKeyValueStore store)
@@ -124,7 +128,7 @@ namespace ToTheStars.Core.Game
             this.store = store ?? throw new ArgumentNullException(nameof(store));
         }
 
-        /// <summary>Kod testowy P włączony w opcjach (domyślnie tak).</summary>
+        /// <summary>Tryb nieśmiertelności (klawisz K) dostępny — przełącznik w opcjach (domyślnie tak).</summary>
         public bool CheatEnabled
         {
             get => store.GetFloat(CheatKey, 1f) > 0.5f;
@@ -137,5 +141,16 @@ namespace ToTheStars.Core.Game
 
         /// <summary>Kod działa, gdy pozwala na to preset (wersja dla graczy może go całkiem wyłączyć) i jest włączony w opcjach.</summary>
         public bool CheatActive(bool presetAllows) => presetAllows && CheatEnabled;
+
+        /// <summary>Głośność muzyki 0–1 (suwak w opcjach, domyślnie pełna) — mnożnik głośności z MusicDirector.</summary>
+        public float MusicVolume
+        {
+            get => Math.Min(Math.Max(store.GetFloat(MusicVolumeKey, 1f), 0f), 1f);
+            set
+            {
+                store.SetFloat(MusicVolumeKey, Math.Min(Math.Max(value, 0f), 1f));
+                store.Save();
+            }
+        }
     }
 }

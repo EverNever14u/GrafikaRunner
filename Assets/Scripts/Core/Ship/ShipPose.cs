@@ -17,7 +17,7 @@ namespace ToTheStars.Core.Ship
 
         [Header("Przechył")]
         [Tooltip("Maks. przechył przy pełnej prędkości bocznej [°].")]
-        public float maxBankAngle = 28f;
+        public float maxBankAngle = 18f;
         [Tooltip("Jak szybko statek dochodzi do docelowego przechyłu.")]
         public float bankSharpness = 6f;
 

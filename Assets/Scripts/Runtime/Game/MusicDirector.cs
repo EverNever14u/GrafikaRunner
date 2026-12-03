@@ -31,6 +31,8 @@ namespace ToTheStars.Runtime.Game
         public float RunTime => runSource != null ? runSource.time : 0f;
         /// <summary>Który utwór gry gra (0 — pierwszy, 1 — drugi, −1 — żaden).</summary>
         public int RunTrackIndex { get; private set; } = -1;
+        /// <summary>Głośność wyjściowa przy pełnym poziomie: głośność główna × suwak „Głośność muzyki” z opcji.</summary>
+        public float VolumeScale => volume * (director != null && director.Options != null ? director.Options.MusicVolume : 1f);
 
         public void Configure(FinaleDirector flow, PlayerController ship, AudioClip menu, AudioClip[] run, float volume, float fadeTime)
         {
@@ -83,7 +85,7 @@ namespace ToTheStars.Runtime.Game
                     if (RunTrackIndex == 0 && runMusicNext != null) PlayRun(runMusicNext, 0f, 1); // drugi utwór po pierwszym
                     else RunTrackIndex = -1;                                                       // po ostatnim — cisza
                 }
-                runSource.volume = runLevel * volume;
+                runSource.volume = runLevel * VolumeScale;
                 return;
             }
 
@@ -107,7 +109,7 @@ namespace ToTheStars.Runtime.Game
                 runLevel = Drive(runSource, false, runLevel, dt);
                 if (track == MusicTrack.Run) RunTrackIndex = -1;
             }
-            runSource.volume = runLevel * volume;
+            runSource.volume = runLevel * VolumeScale;
         }
 
         static float Length(AudioClip clip) => clip != null ? clip.length : 0f;
@@ -127,7 +129,7 @@ namespace ToTheStars.Runtime.Game
         {
             if (on && source.clip != null && !source.isPlaying) source.Play();
             level = MusicModel.Fade(level, on ? 1f : 0f, dt, fadeTime);
-            source.volume = level * volume;
+            source.volume = level * VolumeScale;
             if (!on && level <= 0f && source.isPlaying) source.Stop();
             return level;
         }

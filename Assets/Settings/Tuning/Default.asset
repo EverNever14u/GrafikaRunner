@@ -238,7 +238,7 @@ MonoBehaviour:
     bobAmplitude: 0.03
     bobFrequency: 1.5
     menuBobFrequency: 0.45
-    maxBankAngle: 28
+    maxBankAngle: 18
     bankSharpness: 3
     maxPitchDown: 22
     maxPitchUp: 30

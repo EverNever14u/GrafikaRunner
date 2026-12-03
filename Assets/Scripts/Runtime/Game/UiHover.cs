@@ -18,10 +18,14 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] float lineHover = 200f;
         [SerializeField, Min(0.1f)] float sharpness = 12f;
 
-        bool pointer, selected;
+        [Tooltip("Przezroczystość napisu, gdy przycisk jest nieaktywny (np. „Wyczyść rekord” bez rekordu).")]
+        [SerializeField, Range(0f, 1f)] float disabledAlpha = 0.3f;
+        bool pointer, selected, lastInteractable = true;
+        Selectable selectable;
         float t;
 
-        public bool IsHovered => pointer || selected;
+        bool Interactable => selectable == null || selectable.interactable;
+        public bool IsHovered => Interactable && (pointer || selected);
 
         public void Setup(Graphic text, RectTransform underline, Color normal, Color hover, float lineWidth, float lineWidthHover)
         {
@@ -43,7 +47,9 @@ namespace ToTheStars.Runtime.Game
 
         void Update()
         {
+            if (selectable == null) selectable = GetComponent<Selectable>();
             float target = IsHovered ? 1f : 0f;
+            if (Interactable != lastInteractable) { lastInteractable = Interactable; Apply(); } // wyszarzenie / powrót
             if (t == target) return;
             t = Mathf.Lerp(t, target, 1f - Mathf.Exp(-sharpness * Time.unscaledDeltaTime));
             if (Mathf.Abs(t - target) < 0.002f) t = target;
@@ -53,7 +59,12 @@ namespace ToTheStars.Runtime.Game
         void Apply()
         {
             float e = Mathf.SmoothStep(0f, 1f, t);
-            if (label != null) label.color = Color.Lerp(normalColor, hoverColor, e);
+            if (label != null)
+            {
+                var c = Color.Lerp(normalColor, hoverColor, e);
+                if (!Interactable) c.a *= disabledAlpha; // nieaktywny — przygaszony, bez reakcji na najechanie
+                label.color = c;
+            }
             if (line != null) line.sizeDelta = new Vector2(Mathf.Lerp(lineNormal, lineHover, e), line.sizeDelta.y);
         }
 

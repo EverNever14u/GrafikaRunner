@@ -59,7 +59,7 @@ namespace ToTheStars.Tests.EditMode.Game
         public void BestText_IsTheTime_OrThePercent()
         {
             Assert.AreEqual("—", GameTexts.Best(null, null));
-            Assert.AreEqual("55% trasy", GameTexts.Best(null, 0.55f), "no escape yet → farthest progress");
+            Assert.AreEqual("55%", GameTexts.Best(null, 0.55f), "no escape yet → farthest progress, just the percent");
             Assert.AreEqual("2:05.0", GameTexts.Best(125f, 0.55f), "an escape time beats any percent");
         }
 
@@ -76,11 +76,12 @@ namespace ToTheStars.Tests.EditMode.Game
         }
 
         [Test]
-        public void ResultText_MentionsTheImmortality()
+        public void MenuResult_IsJustThePercentOrTheTime()
         {
-            StringAssert.Contains("nie wliczono do rekordu", GameTexts.Result(RunResult.Escaped(100f), wasRecord: false, assisted: true));
-            StringAssert.Contains("nowy rekord", GameTexts.Result(RunResult.Escaped(100f), wasRecord: true, assisted: false));
-            StringAssert.Contains("nowy rekord", GameTexts.Result(RunResult.Crashed(0.4f, 20f), wasRecord: true, assisted: false));
+            // minimalizm: w menu sama wartość, bez „Rozbity na … trasy — nowy rekord!”
+            Assert.AreEqual("1%", GameTexts.ResultValue(RunResult.Crashed(0.012f, 5f)));
+            Assert.AreEqual("42%", GameTexts.ResultValue(RunResult.Crashed(0.424f, 30f)));
+            Assert.AreEqual("1:35.0", GameTexts.ResultValue(RunResult.Escaped(95f)));
         }
 
         [Test]
@@ -121,6 +122,19 @@ namespace ToTheStars.Tests.EditMode.Game
         public void HudNote_SaysTheRunIsNotCounted()
         {
             StringAssert.Contains("nie liczy się do rekordu", GameTexts.NotCountedNote);
+        }
+
+        [Test]
+        public void HasRecord_OnlyWhenThereIsSomethingToClear()
+        {
+            var scores = new ScoreKeeper(new MemoryStore());
+            Assert.IsFalse(scores.HasRecord);
+            scores.Record(RunResult.Crashed(0.2f, 10f));
+            Assert.IsTrue(scores.HasRecord, "a percent record");
+            scores.ResetRecords();
+            Assert.IsFalse(scores.HasRecord);
+            scores.Record(RunResult.Escaped(100f), assisted: true);
+            Assert.IsFalse(scores.HasRecord, "an assisted run sets no record");
         }
     }
 }

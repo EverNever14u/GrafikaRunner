@@ -80,7 +80,7 @@ namespace ToTheStars.Tests.PlayMode
             Create(menu: true);
             yield return null;
 
-            StringAssert.Contains("Rozbity na 42% trasy", director.Menu.ResultText);
+            Assert.AreEqual("42%", director.Menu.ResultText, "just the value — minimal");
         }
 
         [UnityTest]
@@ -284,16 +284,16 @@ namespace ToTheStars.Tests.PlayMode
             new ScoreKeeper(store).Record(RunResult.Crashed(0.42f, 20f));
             Create(menu: true);
             yield return null;
-            Assert.AreEqual("42% trasy", director.Menu.BestText);
+            Assert.AreEqual("42%", director.Menu.BestText);
         }
 
         [UnityTest]
-        public IEnumerator StartScreen_AssistedRun_SaysItWasNotCounted()
+        public IEnumerator StartScreen_AssistedRun_IsShown_ButNotTheRecord()
         {
             new ScoreKeeper(store).Record(RunResult.Escaped(100f), assisted: true);
             Create(menu: true);
             yield return null;
-            StringAssert.Contains("nie wliczono do rekordu", director.Menu.ResultText);
+            Assert.AreEqual(GameTexts.Time(100f), director.Menu.ResultText);
             Assert.AreEqual("—", director.Menu.BestText);
         }
 
@@ -359,6 +359,120 @@ namespace ToTheStars.Tests.PlayMode
             Assert.AreEqual(1, music.RunTrackIndex, "second track after the first ended");
             Assert.IsTrue(music.RunPlaying);
             Assert.AreEqual(player.SimulationTime - 1f, music.RunTime, 0.3f, "second track time = run time − first track length");
+        }
+
+        [UnityTest]
+        public IEnumerator Options_ResetRecord_IsDisabled_WhenThereIsNoRecord()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            Assert.IsFalse(director.Menu.ResetRecordsInteractable, "nothing to clear");
+            director.Menu.PressResetRecords();
+            Assert.IsFalse(director.Menu.ResetRecordsConfirmPending, "no confirmation for an empty record");
+        }
+
+        [UnityTest]
+        public IEnumerator Options_ResetRecord_IsDisabled_RightAfterClearing()
+        {
+            new ScoreKeeper(store).Record(RunResult.Crashed(0.3f, 10f));
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            Assert.IsTrue(director.Menu.ResetRecordsInteractable);
+            director.Menu.PressResetRecords();
+            director.Menu.PressResetRecords();
+            director.Menu.CloseOptions();
+            director.Menu.OpenOptions();
+            Assert.IsFalse(director.Menu.ResetRecordsInteractable, "already cleared — cannot clear again");
+        }
+
+        [UnityTest]
+        public IEnumerator Options_MusicVolumeSlider_SavesAndShowsTheVolume()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            Assert.IsTrue(director.Menu.HasMusicSlider);
+            Assert.AreEqual(1f, director.Menu.MusicSlider.value, 1e-4f, "full volume by default");
+
+            director.Menu.MusicSlider.value = 0.3f;
+            Assert.AreEqual(0.3f, new GameOptions(store).MusicVolume, 1e-4f, "saved");
+            Assert.AreEqual("30%", director.Menu.MusicVolumeText);
+        }
+
+        [UnityTest]
+        public IEnumerator Options_MusicVolume_IsAppliedToTheMusic()
+        {
+            Create(menu: true);
+            var menuClip = AudioClip.Create("menu", 44100 * 20, 1, 44100, false);
+            musicGo = new GameObject("Music");
+            var music = musicGo.AddComponent<MusicDirector>();
+            music.Configure(director, player, menuClip, new AudioClip[0], volume: 0.8f, fadeTime: 0f);
+            yield return null;
+            Assert.AreEqual(0.8f, music.VolumeScale, 1e-4f);
+
+            director.Menu.OpenOptions();
+            director.Menu.MusicSlider.value = 0.5f;
+            yield return null;
+            Assert.AreEqual(0.4f, music.VolumeScale, 1e-4f, "master × option");
+        }
+
+
+        [UnityTest]
+        public IEnumerator Options_AreCentred_ControlsLeft_NamesRight()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            var rows = director.Menu.OptionRows;
+            Assert.AreEqual(2, rows.Length, "music and immortality");
+            foreach (var (controlRight, labelLeft) in rows)
+            {
+                Assert.That(controlRight, Is.InRange(-80f, -10f), "control ends just left of the centre");
+                Assert.That(labelLeft, Is.InRange(10f, 80f), "name to the right of the control");
+            }
+        }
+
+
+        [UnityTest]
+        public IEnumerator Options_ImmortalityToggle_ThinRingWhenOff_TurquoiseDotWhenOn()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            Assert.IsTrue(director.Menu.CheatIsSwitch);
+            Assert.AreEqual("Nieśmiertelność (K)", director.Menu.CheatDescription, "a short name, no description");
+            StringAssert.DoesNotContain("—", director.Menu.CheatDescription);
+            Assert.IsTrue(director.Menu.CheatUsesCircles, "a circle, not a square box");
+
+            director.Menu.CheatToggle.isOn = false;
+            float t = Time.unscaledTime + 0.5f;
+            while (Time.unscaledTime < t) yield return null;
+            Assert.Less(director.Menu.CheatDotFill, 0.05f, "off — just the thin ring");
+
+            director.Menu.CheatToggle.isOn = true;
+            t = Time.unscaledTime + 0.5f;
+            while (Time.unscaledTime < t) yield return null;
+            Assert.Greater(director.Menu.CheatDotFill, 0.95f, "on — a turquoise dot");
+        }
+
+        [UnityTest]
+        public IEnumerator Options_MusicSlider_IsAThinLine_LikeTheHudBars_WithAThinIndicator()
+        {
+            Create(menu: true);
+            yield return null;
+            director.Menu.OpenOptions();
+            var style = director.Menu.MusicSliderStyle;
+            Assert.AreEqual(2f, style.lineHeight, 1e-3f, "same 2-unit line as the progress and teleport bars");
+            Assert.AreEqual(Ui.Accent, style.fillColor, "turquoise fill");
+            Assert.LessOrEqual(style.indicatorWidth, 3f, "a thin vertical indicator");
+            Assert.That(style.indicatorHeight, Is.InRange(style.lineHeight * 3f, 10f), "a short indicator");
+
+            director.Menu.MusicSlider.value = 0.25f;
+            yield return null;
+            float w = director.Menu.MusicSliderWidth;
+            Assert.AreEqual(-0.25f * w, director.Menu.MusicIndicatorX, 3f, "indicator at 25% of the line");
         }
     }
 }

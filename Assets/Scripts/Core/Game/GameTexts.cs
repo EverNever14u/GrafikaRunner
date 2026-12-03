@@ -17,26 +17,20 @@ namespace ToTheStars.Core.Game
             return minutes.ToString(Inv) + ":" + rest.ToString("00.0", Inv);
         }
 
-        public static string Result(RunResult result, bool wasRecord, bool assisted = false)
-        {
-            string text = result.Won
-                ? $"Ucieczka udana! Czas: {Time(result.Time)}"
-                : $"Rozbity na {Percent(result.Progress)}% trasy";
-            if (assisted) return text + " — nie wliczono do rekordu";
-            return text + (wasRecord ? " — nowy rekord!" : "");
-        }
+        /// <summary>Ostatni wynik w menu — sama wartość (minimalizm): czas ucieczki albo przejechany % trasy.</summary>
+        public static string ResultValue(RunResult result) => result.Won ? Time(result.Time) : Percent(result.Progress) + "%";
 
         static string Percent(float progress) => Math.Round(progress * 100f).ToString(Inv);
 
-        /// <summary>Rekord na ekranie startowym: czas ucieczki, a dopóki nie ma żadnej ucieczki — najdalej przejechany % trasy.</summary>
+        /// <summary>Rekord na ekranie startowym (sama wartość): czas ucieczki, a dopóki nie ma żadnej ucieczki — najdalej przejechany %.</summary>
         public static string Best(float? bestTime, float? bestProgress)
         {
             if (bestTime.HasValue) return Time(bestTime.Value);
-            if (bestProgress.HasValue) return Percent(bestProgress.Value) + "% trasy";
+            if (bestProgress.HasValue) return Percent(bestProgress.Value) + "%";
             return "—";
         }
 
-        /// <summary>Biały napis w HUD pod „Nieśmiertelność” po kodzie O — zostaje także po wyłączeniu nieśmiertelności.</summary>
+        /// <summary>Biały napis w HUD pod „Nieśmiertelność” po kodzie K — zostaje także po wyłączeniu nieśmiertelności.</summary>
         public const string NotCountedNote = "Wynik nie liczy się do rekordu";
 
         /// <summary>Komunikat pod czasem na końcu gry: nowy rekord albo przejazd z nieśmiertelnością (nie liczy się).</summary>
@@ -49,7 +43,9 @@ namespace ToTheStars.Core.Game
         /// <summary>Czas ucieczki pod podziękowaniem w napisach końcowych.</summary>
         public static string YourTime(float seconds) => "Twój czas: " + Time(seconds);
 
-        public static string BestTime(float? seconds) => "Rekord: " + (seconds.HasValue ? Time(seconds.Value) : "—");
+
+        /// <summary>Głośność w opcjach: „35%”.</summary>
+        public static string Volume(float volume) => Percent(volume) + "%";
 
         public static string Speed(float metresPerSecond) => Math.Round(metresPerSecond * 3.6f).ToString(Inv) + " km/h";
     }

@@ -102,13 +102,20 @@ namespace ToTheStars.Runtime.Game
             return t;
         }
 
-        /// <summary>Mała etykieta: Medium, wersaliki, szeroki odstęp liter, przygaszona.</summary>
+        /// <summary>
+        /// Wyłącza kerning (dosuwanie par liter) — przy rozstrzelonych wersalikach nic nie daje, a tabela kerningu Manrope w atlasie
+        /// dynamicznym ma za mocne pary (np. K-O, O-R): w „REKORD” litery nachodziły na siebie.
+        /// </summary>
+        public static void NoKerning(TMP_Text t) => t.fontFeatures = new System.Collections.Generic.List<UnityEngine.TextCore.OTL_FeatureTag>();
+
+        /// <summary>Mała etykieta: Medium, wersaliki, szeroki odstęp liter, przygaszona (bez kerningu).</summary>
         public static TextMeshProUGUI Label(Transform parent, string name, string text, float size, Vector2 anchor, Vector2 position,
             Vector2 box, TextAlignmentOptions alignment = TextAlignmentOptions.Center)
         {
             var t = Text(parent, name, text, size, anchor, position, box, alignment, UiWeight.Medium);
             t.fontStyle = FontStyles.UpperCase;
             t.characterSpacing = LabelTracking;
+            NoKerning(t);
             t.color = Muted;
             return t;
         }
@@ -143,6 +150,7 @@ namespace ToTheStars.Runtime.Game
                 alignment, weight);
             text.fontStyle = FontStyles.UpperCase;
             text.characterSpacing = weight == UiWeight.Light ? 14f : LabelTracking;
+            NoKerning(text);
             text.textWrappingMode = TextWrappingModes.NoWrap;
 
             // główny przycisk (krój Light) — mały turkusowy znacznik; drugorzędne — bez linii, neutralna linia po najechaniu
@@ -165,6 +173,72 @@ namespace ToTheStars.Runtime.Game
             image.color = fill;
             image.raycastTarget = false;
             return fillRect;
+        }
+
+        /// <summary>Cienki okrąg (przełącznik wyłączony) — Resources/UI/Ring (Tools → To The Stars → Bake UI Sprites).</summary>
+        public static Sprite RingSprite => Resources.Load<Sprite>("UI/Ring");
+        /// <summary>Pełna kropka (przełącznik włączony) — Resources/UI/Dot.</summary>
+        public static Sprite DotSprite => Resources.Load<Sprite>("UI/Dot");
+
+        /// <summary>Grubość linii pasków w stylu gry (postęp, teleport, suwak głośności) [j. UI].</summary>
+        public const float LineHeight = 2f;
+
+        /// <summary>
+        /// Suwak w stylu pasków z HUD (postęp, teleport): cienka linia — tło biel 16%, wypełnienie turkusem do wartości —
+        /// i cienki pionowy biały wskaźnik w miejscu wartości. Klikanie i przeciąganie na całej wysokości. Zakres 0–1.
+        /// </summary>
+        public static UnityEngine.UI.Slider Slider(Transform parent, string name, Vector2 anchor, Vector2 position, float width)
+        {
+            const float indicatorWidth = 2f, indicatorHeight = 8f; // niski, subtelny wskaźnik
+            var hit = Panel(parent, name, anchor, position, new Vector2(width, 28f), Color.clear);
+            hit.raycastTarget = true; // cała wysokość łapie kliknięcia, nie tylko cienka linia
+            var root = hit.rectTransform;
+
+            Panel(root, "Rail", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, LineHeight), Faint);
+
+            var fillArea = Rect(root, "Fill Area", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, LineHeight));
+            var fill = Panel(fillArea, "Fill", Vector2.zero, Vector2.zero, Vector2.zero, Accent);
+            fill.rectTransform.anchorMin = Vector2.zero;
+            fill.rectTransform.anchorMax = new Vector2(0f, 1f);
+            fill.rectTransform.pivot = new Vector2(0f, 0.5f);
+            fill.rectTransform.sizeDelta = Vector2.zero;
+
+            var handleArea = Rect(root, "Handle Slide Area", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, indicatorHeight));
+            var indicator = Panel(handleArea, "Indicator", new Vector2(0f, 0.5f), Vector2.zero,
+                new Vector2(indicatorWidth, indicatorHeight), Ink);
+
+            var slider = hit.gameObject.AddComponent<UnityEngine.UI.Slider>();
+            slider.transition = Selectable.Transition.None;
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = indicator.rectTransform;
+            slider.targetGraphic = indicator;
+            slider.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            slider.value = 1f;
+            return slider;
+        }
+
+        /// <summary>
+        /// Przełącznik: cienki biały okrąg (wyłączony), włączony płynnie wypełnia się turkusową kropką (<see cref="UiSwitch"/>).
+        /// Zwraca <see cref="Toggle"/>.
+        /// </summary>
+        public static Toggle Switch(Transform parent, string name, Vector2 anchor, Vector2 position)
+        {
+            const float size = 20f;
+            var hit = Panel(parent, name, anchor, position, new Vector2(size + 8f, size + 8f), Color.clear);
+            hit.raycastTarget = true;
+            var ring = Panel(hit.transform, "Ring", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size), Ink);
+            ring.sprite = RingSprite;
+            var dot = Panel(hit.transform, "Dot", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size), Accent);
+            dot.sprite = DotSprite;
+
+            var toggle = hit.gameObject.AddComponent<Toggle>();
+            toggle.transition = Selectable.Transition.None;
+            toggle.targetGraphic = hit;
+            toggle.graphic = null; // stan pokazuje kropka (UiSwitch, płynnie)
+            hit.gameObject.AddComponent<UiSwitch>().Setup(ring, dot, Ink, Accent);
+            return toggle;
         }
 
         /// <summary>Kwadratowa ramka z cienkich linii (np. pole przełącznika).</summary>

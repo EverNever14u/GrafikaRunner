@@ -167,7 +167,7 @@ namespace ToTheStars.Runtime.Game
             if (machine.State == GameState.Playing)
             {
                 var keyboard = Keyboard.current;
-                if (keyboard != null && keyboard.oKey.wasPressedThisFrame) ActivateInvincibility();
+                if (keyboard != null && keyboard.kKey.wasPressedThisFrame) ActivateInvincibility(); // K, nie O — O łatwo pomylić z zerem
                 if (!player.IsCrashed && FinaleOptions.IsFinishReached(player.State.Z, terrain.FieldSettings.trackLength))
                     BeginFinale();
                 return;
@@ -183,7 +183,7 @@ namespace ToTheStars.Runtime.Game
         }
 
         /// <summary>
-        /// Kod testowy (klawisz O): włącza / wyłącza samą nieśmiertelność, bez przeniesienia — do testowania przeszkód na trasie.
+        /// Kod testowy (klawisz K): włącza / wyłącza samą nieśmiertelność, bez przeniesienia — do testowania przeszkód na trasie.
         /// Działa tylko w trakcie jazdy i gdy kody są włączone; gdy choć raz włączona, przejazd nie liczy się do rekordu. Zwraca true, gdy kod zadziałał.
         /// </summary>
         public bool ActivateInvincibility()

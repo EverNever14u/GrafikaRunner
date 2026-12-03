@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ToTheStars.Runtime.Game
 {
     /// <summary>
-    /// HUD w trakcie jazdy: prędkość, pasek postępu do góry, naładowanie teleportu, nieśmiertelność (kod O).
+    /// HUD w trakcie jazdy: prędkość, pasek postępu do góry, naładowanie teleportu, nieśmiertelność (kod K).
     /// Interfejs to zwykłe obiekty w scenie (UI → Hud); domyślny układ tworzy <see cref="BuildDefaultUi"/>.
     /// Paski: obiekt „Fill” skalowany w poziomie (pivot po lewej).
     /// </summary>

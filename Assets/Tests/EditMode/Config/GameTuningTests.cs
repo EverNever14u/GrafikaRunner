@@ -94,5 +94,26 @@ namespace ToTheStars.Tests.EditMode.Config
                     $"{path}: lateral speed keeps up with the top speed");
             }
         }
+
+        /// <summary>Przy pełnym przechyle koniec skrzydła nie może schodzić pod piasek (wcześniej przy 28° „zatapiał się”).</summary>
+        [Test]
+        public void TuningAssetsInProject_MaxBank_KeepsTheWingTipsAboveTheSand()
+        {
+            var parts = ToTheStars.Core.Ship.ShipMeshBuilder.Build(1f);
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            foreach (var part in new[] { parts.Hull, parts.Accent, parts.Canopy, parts.Engines })
+                if (part != null) vertices.AddRange(part.vertices);
+
+            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(GameTuning)))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var s = AssetDatabase.LoadAssetAtPath<GameTuning>(path).ShipVisual;
+                var roll = Quaternion.Euler(0f, 0f, s.maxBankAngle);
+                float lowest = float.MaxValue;
+                foreach (var v in vertices) lowest = Mathf.Min(lowest, (roll * v).y);
+                float aboveSand = s.hoverHeight - s.bobAmplitude + lowest; // najniższy punkt przy najniższym bujaniu
+                Assert.GreaterOrEqual(aboveSand, 0.12f, $"{path}: wing tip {aboveSand:F2} m above flat sand at {s.maxBankAngle}°");
+            }
+        }
     }
 }

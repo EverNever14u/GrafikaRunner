@@ -39,13 +39,23 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] string resetRecordsText = "Wyczyść rekord";
         [SerializeField] string resetRecordsConfirmText = "Na pewno? Kliknij ponownie";
         [SerializeField] string resetRecordsDoneText = "Rekord wyczyszczony";
+        [SerializeField] string resetRecordsNoneText = "Brak rekordu";
+
+        [Header("Opcje: głośność muzyki")]
+        [SerializeField] UnityEngine.UI.Slider musicSlider;
+        [SerializeField] TMP_Text musicValueText;
+        [SerializeField] TMP_Text musicLabel;
 
         [Header("Wyjście z gry")]
         [SerializeField] Button exitButton;
 
         [Header("Teksty opcji")]
-        [SerializeField] string cheatOnText = "Kod testowy: O — włącz / wyłącz nieśmiertelność (przejazd nie liczy się do rekordu)";
-        [SerializeField] string cheatOffText = "Kod testowy (O): wyłączony w tej wersji gry";
+        [SerializeField] string cheatOnText = DefaultCheatOnText;
+        [SerializeField] string cheatOffText = DefaultCheatOffText;
+
+        /// <summary>Nazwa przełącznika w opcjach — krótko: tryb i klawisz.</summary>
+        public const string DefaultCheatOnText = "Nieśmiertelność (K)";
+        public const string DefaultCheatOffText = "Nieśmiertelność (niedostępna)";
 
         GameOptions options;
         ScoreKeeper scores;
@@ -61,6 +71,30 @@ namespace ToTheStars.Runtime.Game
         public string ResultText => resultText != null ? resultText.text : "";
         public string BestText => bestText != null ? bestText.text : "";
         public bool HasResetRecordsButton => resetRecordsButton != null;
+        public bool ResetRecordsInteractable => resetRecordsButton != null && resetRecordsButton.interactable;
+        public bool HasMusicSlider => musicSlider != null;
+        public UnityEngine.UI.Slider MusicSlider => musicSlider;
+        public string MusicVolumeText => musicValueText != null ? musicValueText.text : "";
+        public bool CheatIsSwitch => cheatToggle != null && cheatToggle.GetComponent<UiSwitch>() != null;
+        public string CheatDescription => cheatLabel != null ? cheatLabel.text : "";
+        public float CheatDotFill => cheatToggle != null && cheatToggle.TryGetComponent(out UiSwitch s) ? s.DotFill : 0f;
+        public bool CheatUsesCircles => cheatToggle != null && cheatToggle.TryGetComponent(out UiSwitch s) && s.UsesCircles;
+        public float MusicSliderWidth => musicSlider != null ? ((RectTransform)musicSlider.transform).rect.width : 0f;
+        /// <summary>Położenie wskaźnika głośności względem środka suwaka [j. UI].</summary>
+        public float MusicIndicatorX => musicSlider != null && musicSlider.handleRect != null
+            ? musicSlider.transform.InverseTransformPoint(musicSlider.handleRect.position).x : 0f;
+        /// <summary>Wygląd suwaka: grubość linii, kolor wypełnienia, wymiary wskaźnika.</summary>
+        public (float lineHeight, Color fillColor, float indicatorWidth, float indicatorHeight) MusicSliderStyle =>
+            musicSlider == null || musicSlider.fillRect == null || musicSlider.handleRect == null ? (0f, Color.clear, 0f, 0f) :
+            (((RectTransform)musicSlider.fillRect.parent).rect.height, musicSlider.fillRect.GetComponent<Graphic>().color,
+             musicSlider.handleRect.rect.width, musicSlider.handleRect.rect.height);
+
+        /// <summary>Wiersze opcji: (prawa krawędź kontrolki, lewa krawędź nazwy) względem środka ekranu — kontrolka z lewej, nazwa z prawej.</summary>
+        public (float controlRight, float labelLeft)[] OptionRows => new[]
+        {
+            (musicSlider != null ? Right((RectTransform)musicSlider.transform) : 0f, musicLabel != null ? Left(musicLabel.rectTransform) : 0f),
+            (cheatToggle != null ? Right((RectTransform)cheatToggle.transform) : 0f, cheatLabel != null ? Left(cheatLabel.rectTransform) : 0f)
+        };
         /// <summary>Kliknięto „Wyczyść rekord” raz — czeka na potwierdzenie (drugie kliknięcie). Zamknięcie opcji anuluje.</summary>
         public bool ResetRecordsConfirmPending { get; private set; }
         public string HelpGoalText => helpGoalText != null ? helpGoalText.text : "";
@@ -88,6 +122,7 @@ namespace ToTheStars.Runtime.Game
             optionsButton.onClick.AddListener(OpenOptions);
             backButton.onClick.AddListener(CloseOptions);
             cheatToggle.onValueChanged.AddListener(v => { if (options != null) options.CheatEnabled = v; });
+            if (musicSlider != null) musicSlider.onValueChanged.AddListener(SetMusicVolume);
             if (helpButton != null) helpButton.onClick.AddListener(OpenHelp);
             if (helpBackButton != null) helpBackButton.onClick.AddListener(CloseHelp);
             if (exitButton != null) exitButton.onClick.AddListener(PressExit);
@@ -108,7 +143,7 @@ namespace ToTheStars.Runtime.Game
             if (helpPanel != null) helpPanel.SetActive(false);
 
             var last = scores.LastResult;
-            resultText.text = last.HasValue ? GameTexts.Result(last.Value, scores.LastWasRecord, scores.LastWasAssisted) : "";
+            resultText.text = last.HasValue ? GameTexts.ResultValue(last.Value) : ""; // sama wartość — minimalizm
             if (resultCaption != null) resultCaption.gameObject.SetActive(last.HasValue);
             // rekord: czas ucieczki, a dopóki nie ma żadnej ucieczki — najdalej przejechany % trasy
             bestText.text = GameTexts.Best(scores.BestTime, scores.BestProgress);
@@ -151,16 +186,33 @@ namespace ToTheStars.Runtime.Game
             mainPanel.SetActive(false);
             optionsPanel.SetActive(true);
             cheatToggle.SetIsOnWithoutNotify(options == null || options.CheatEnabled);
+            if (cheatToggle.TryGetComponent(out UiSwitch view)) view.Snap(); // od razu w swoim stanie, bez animacji od zera
             cheatToggle.interactable = cheatAllowedByPreset;
             cheatLabel.text = cheatAllowedByPreset ? cheatOnText : cheatOffText;
             ResetRecordsConfirmPending = false;
-            SetResetRecordsButton(resetRecordsText, interactable: true);
+            // nie ma czego czyścić (rekord pusty / już wyczyszczony) — przycisk nieaktywny
+            bool hasRecord = scores != null && scores.HasRecord;
+            SetResetRecordsButton(hasRecord ? resetRecordsText : resetRecordsNoneText, interactable: hasRecord);
+            if (musicSlider != null) musicSlider.SetValueWithoutNotify(options != null ? options.MusicVolume : 1f);
+            ShowMusicVolume(musicSlider != null ? musicSlider.value : 1f);
+        }
+
+        /// <summary>Suwak głośności muzyki: zapis w opcjach (MusicDirector czyta ją na bieżąco) i wartość w %.</summary>
+        void SetMusicVolume(float value)
+        {
+            if (options != null) options.MusicVolume = value;
+            ShowMusicVolume(value);
+        }
+
+        void ShowMusicVolume(float value)
+        {
+            if (musicValueText != null) musicValueText.text = GameTexts.Volume(value);
         }
 
         /// <summary>Opcje → „Wyczyść rekord”: kasuje najlepszy czas i najdalszy %, odświeża rekord na ekranie startowym.</summary>
         public void PressResetRecords()
         {
-            if (scores == null || !OptionsOpen) return;
+            if (scores == null || !OptionsOpen || !scores.HasRecord) return; // pustego rekordu nie czyścimy
             // pierwsze kliknięcie tylko pyta — rekord kasuje dopiero drugie (potwierdzenie)
             if (!ResetRecordsConfirmPending)
             {
@@ -241,16 +293,11 @@ namespace ToTheStars.Runtime.Game
             header.characterSpacing = 16f;
             Ui.Hairline(opt, "HeaderLine", center, new Vector2(0f, 112f), new Vector2(56f, 2f), Ui.Accent);
 
-            var box = Ui.Frame(opt, "CheatToggle", center, new Vector2(-520f, 0f), 26f, new Color(1f, 1f, 1f, 0.6f));
-            var check = Ui.Panel(box.transform, "Checkmark", center, Vector2.zero, new Vector2(12f, 12f), Ui.Accent);
-            cheatToggle = box.gameObject.AddComponent<Toggle>();
-            cheatToggle.transition = Selectable.Transition.None;
-            cheatToggle.targetGraphic = box;
-            cheatToggle.graphic = check;
-            cheatLabel = Ui.Text(opt, "CheatLabel", cheatOnText, 24f, center, new Vector2(24f, 0f), new Vector2(1032f, 80f),
+            // przełącznik trybu nieśmiertelności, suwak głośności i „Wyczyść rekord” dokłada AddMissingUi (wspólny układ z OptionsLayout)
+            cheatLabel = Ui.Text(opt, "CheatLabel", cheatOnText, 24f, center, OptionsLayout.CheatLabel, OptionsLayout.LabelSize,
                 TextAlignmentOptions.Left);
 
-            backButton = Ui.TextButton(opt, "BackButton", "Wróć", 17f, UiWeight.Medium, center, new Vector2(0f, -170f),
+            backButton = Ui.TextButton(opt, "BackButton", "Wróć", 17f, UiWeight.Medium, center, OptionsLayout.Back,
                 new Vector2(300f, 50f), TextAlignmentOptions.Center, 90f);
             optionsPanel.SetActive(false);
 
@@ -266,7 +313,114 @@ namespace ToTheStars.Runtime.Game
         {
             AddHelpUi();
             AddExitUi();
+            AddOptionsUi();
             AddResetRecordsUi();
+        }
+
+        /// <summary>Układ panelu opcji (środek ekranu): głośność muzyki, tryb nieśmiertelności, „Wyczyść rekord”, „Wróć”.</summary>
+        static class OptionsLayout
+        {
+            // dwie kolumny wokół środka ekranu: kontrolki po lewej (do prawej krawędzi przy środku), nazwy po prawej (od lewej)
+            public const float Gutter = 40f;
+            public const float LabelWidth = 500f;
+            public static readonly Vector2 LabelSize = new Vector2(LabelWidth, 40f);
+            public static float LabelX => Gutter + LabelWidth * 0.5f;
+            public const float SliderWidth = 240f;
+
+            public const float MusicY = 44f, CheatY = -28f;
+            public static readonly Vector2 MusicLabel = new Vector2(LabelX, MusicY);
+            public static readonly Vector2 MusicSlider = new Vector2(-Gutter - SliderWidth * 0.5f, MusicY);
+            public static readonly Vector2 MusicValue = new Vector2(-Gutter - SliderWidth - 20f - 50f, MusicY); // wartość z lewej suwaka
+            public static readonly Vector2 CheatLabel = new Vector2(LabelX, CheatY);
+            public static readonly Vector2 CheatSwitch = new Vector2(-Gutter - 14f, CheatY); // okrąg 28 j. (z marginesem) do −40
+            public static readonly Vector2 Reset = new Vector2(0f, -130f);
+            public static readonly Vector2 Back = new Vector2(0f, -210f);
+
+            // dawne domyślne miejsca — tylko elementy stojące tam przesuwamy (zrobienie miejsca / nowy układ)
+            public static readonly Vector2 OldCheatBox = new Vector2(-520f, 0f);
+            public static readonly Vector2[] OldCheatLabel = { new Vector2(24f, 0f), new Vector2(24f, -48f), new Vector2(-290f, -28f) };
+            public static readonly Vector2[] OldMusicLabel = { new Vector2(-290f, 44f) };
+            public static readonly Vector2[] OldMusicSlider = { new Vector2(160f, 44f) };
+            public static readonly Vector2[] OldMusicValue = { new Vector2(354f, 44f) };
+            public static readonly Vector2[] OldCheatSwitch = { new Vector2(54f, -28f) };
+            public static readonly Vector2[] OldReset = { new Vector2(0f, -85f), new Vector2(0f, -140f) };
+            public static readonly Vector2[] OldBack = { new Vector2(0f, -170f), new Vector2(0f, -220f) };
+        }
+
+        /// <summary>
+        /// Dokłada do istniejących opcji (tylko brakujące): wiersz „Muzyka” z paskiem segmentów i przełącznik trybu
+        /// nieśmiertelności w ramce (<see cref="Ui.Switch"/>). Stary kwadratowy przełącznik nie jest kasowany — zostaje w scenie
+        /// ukryty (można go usunąć ręcznie), a referencja przechodzi na nowy. Elementy stojące w dawnych domyślnych miejscach
+        /// (opis trybu, „Wyczyść rekord”, „Wróć”) przechodzą do wyśrodkowanego układu. Używane przez Create Game UI i domyślny układ.
+        /// </summary>
+        public void AddOptionsUi()
+        {
+            if (root == null || optionsPanel == null) return;
+            var opt = optionsPanel.transform;
+            var center = new Vector2(0.5f, 0.5f);
+
+            // wiersz „Muzyka”: każdy element dokładany tylko, jeśli go brakuje
+            if (musicLabel == null)
+                musicLabel = Ui.Text(opt, "MusicLabel", "Muzyka", 24f, center, OptionsLayout.MusicLabel, OptionsLayout.LabelSize,
+                    TextAlignmentOptions.Left);
+            if (musicSlider == null)
+            {
+                musicSlider = Ui.Slider(opt, "MusicSlider", center, OptionsLayout.MusicSlider, OptionsLayout.SliderWidth);
+                if (wired) musicSlider.onValueChanged.AddListener(SetMusicVolume);
+            }
+            if (musicValueText == null)
+            {
+                musicValueText = Ui.Label(opt, "MusicValue", "100%", 14f, center, OptionsLayout.MusicValue, new Vector2(100f, 26f),
+                    TextAlignmentOptions.Right);
+                musicValueText.color = Ui.Ink;
+            }
+
+            // układ: kontrolka z lewej strony środka, nazwa z prawej — przesuwamy tylko elementy stojące w dawnych domyślnych miejscach
+            MoveLabelIfAt(musicLabel, OptionsLayout.OldMusicLabel, OptionsLayout.MusicLabel);
+            MoveLabelIfAt(cheatLabel, OptionsLayout.OldCheatLabel, OptionsLayout.CheatLabel);
+            if (musicSlider != null) MoveIfAt((RectTransform)musicSlider.transform, OptionsLayout.OldMusicSlider, OptionsLayout.MusicSlider);
+            if (musicValueText != null && MoveIfAt(musicValueText.rectTransform, OptionsLayout.OldMusicValue, OptionsLayout.MusicValue))
+                musicValueText.alignment = TextAlignmentOptions.Right;
+            if (cheatToggle != null && cheatToggle.GetComponent<UiSwitch>() != null)
+                MoveIfAt((RectTransform)cheatToggle.transform, OptionsLayout.OldCheatSwitch, OptionsLayout.CheatSwitch);
+            if (resetRecordsButton != null) MoveIfAt((RectTransform)resetRecordsButton.transform, OptionsLayout.OldReset, OptionsLayout.Reset);
+            if (backButton != null) MoveIfAt((RectTransform)backButton.transform, OptionsLayout.OldBack, OptionsLayout.Back);
+
+            if (cheatToggle == null || cheatToggle.GetComponent<UiSwitch>() == null)
+            {
+                var old = cheatToggle;
+                var position = OptionsLayout.CheatSwitch;
+                if (old != null && Vector2.Distance(((RectTransform)old.transform).anchoredPosition, OptionsLayout.OldCheatBox) > 0.5f)
+                    position = ((RectTransform)old.transform).anchoredPosition; // stary przełącznik przesunięty ręcznie — nowy w tym miejscu
+                cheatToggle = Ui.Switch(opt, "CheatSwitch", center, position);
+                if (old != null)
+                {
+                    cheatToggle.isOn = old.isOn;
+                    old.gameObject.SetActive(false); // nie kasujemy — zostaje w scenie ukryty
+                }
+                if (wired) cheatToggle.onValueChanged.AddListener(v => { if (options != null) options.CheatEnabled = v; });
+            }
+        }
+
+        /// <summary>Nazwa opcji w prawej kolumnie: przesunięta z dawnego miejsca, wyrównana do lewej (od środka ekranu).</summary>
+        static void MoveLabelIfAt(TMP_Text label, Vector2[] oldPositions, Vector2 newPosition)
+        {
+            if (label == null || !MoveIfAt(label.rectTransform, oldPositions, newPosition)) return;
+            label.rectTransform.sizeDelta = OptionsLayout.LabelSize;
+            label.alignment = TextAlignmentOptions.Left;
+        }
+
+        /// <summary>Przesuwa element, jeśli stoi w którymś z dawnych domyślnych miejsc (nie rusza ustawionych ręcznie).</summary>
+        static bool MoveIfAt(RectTransform rect, Vector2[] oldPositions, Vector2 newPosition)
+        {
+            if (rect == null) return false;
+            foreach (var old in oldPositions)
+                if (Vector2.Distance(rect.anchoredPosition, old) < 0.5f)
+                {
+                    rect.anchoredPosition = newPosition;
+                    return true;
+                }
+            return false;
         }
 
         /// <summary>Przycisk „Wyczyść rekord” w opcjach, pod przełącznikiem kodów testowych — tylko jeśli go brakuje.</summary>
@@ -274,7 +428,7 @@ namespace ToTheStars.Runtime.Game
         {
             if (root == null || optionsPanel == null || resetRecordsButton != null) return;
             resetRecordsButton = Ui.TextButton(optionsPanel.transform, "ResetRecordsButton", resetRecordsText, 17f, UiWeight.Medium,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, -85f), new Vector2(500f, 50f), TextAlignmentOptions.Center, 90f);
+                new Vector2(0.5f, 0.5f), OptionsLayout.Reset, new Vector2(500f, 50f), TextAlignmentOptions.Center, 90f);
             if (wired) resetRecordsButton.onClick.AddListener(PressResetRecords); // UI dołożone już po podpięciu przycisków
         }
 
