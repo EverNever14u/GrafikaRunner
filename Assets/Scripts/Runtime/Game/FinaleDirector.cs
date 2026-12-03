@@ -201,7 +201,8 @@ namespace ToTheStars.Runtime.Game
         {
             if (!machine.ReachFinish()) return;
             player.Freeze();
-            Scores?.Record(RunResult.Escaped(player.SimulationTime));
+            escapeTime = player.SimulationTime;
+            Scores?.Record(RunResult.Escaped(escapeTime));
             if (hud != null) hud.Hide();
             var s = player.State;
             launch = new LaunchSequence(player.transform.position, new Vector3(s.VX, s.VY, s.VZ), FinaleOptions);
@@ -215,13 +216,15 @@ namespace ToTheStars.Runtime.Game
         void OnStateChanged(GameState state)
         {
             if (state != GameState.Credits || credits == null) return;
-            credits.Begin(FinaleOptions.creditsSpeed);
+            credits.Begin(FinaleOptions.creditsSpeed, escapeTime);
             machine.SetCreditsDuration(credits.Duration);
         }
 
         // ---------- wygląd finału ----------
 
         float launchStartY;
+        /// <summary>Czas ucieczki (zapamiętany przy starcie finału) — pokazywany w napisach końcowych.</summary>
+        float escapeTime;
         bool cameraReleased;
 
         /// <summary>Czy kamera przestała już jechać za statkiem i tylko patrzy, jak odlatuje.</summary>

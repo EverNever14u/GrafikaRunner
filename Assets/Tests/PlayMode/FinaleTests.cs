@@ -116,8 +116,38 @@ namespace ToTheStars.Tests.PlayMode
 
             Assert.AreEqual(GameState.Finished, director.State);
             Assert.IsTrue(director.Credits.IsRunning);
-            StringAssert.Contains("Dziękujemy za grę!", director.Credits.FullText);
             StringAssert.Contains("TO THE STARS", director.Credits.FullText);
+            StringAssert.Contains("Kamil Lewandowski", director.Credits.FullText);
+            StringAssert.Contains("Unity", director.Credits.FullText);
+            StringAssert.DoesNotContain("URP", director.Credits.FullText);
+            StringAssert.DoesNotContain("Unity 6", director.Credits.FullText);
+            StringAssert.Contains("Dziękuję za grę!", director.Credits.ThanksText);
+            Assert.AreEqual(GameTexts.YourTime(player.SimulationTime), director.Credits.TimeText, "escape time under the thanks");
+
+            // podziękowanie stoi na środku ekranu, napisy pojechały dalej — za górną krawędź
+            Assert.AreEqual(Ui.ReferenceHeight * 0.5f, director.Credits.ThanksCentreY, 1f, "thanks centred");
+            Assert.GreaterOrEqual(director.Credits.RollBottomY, Ui.ReferenceHeight, "rest of the credits left the screen");
+
+            // czas pojawia się razem z „Naciśnij dowolny klawisz”
+            float shown = Time.time + 1.5f;
+            while (Time.time < shown) yield return null;
+            Assert.Greater(director.Credits.TimeAlpha, 0.9f, "time shown with the hint at the end");
+        }
+
+        [UnityTest]
+        public IEnumerator Credits_TimeIsHidden_WhileTheCreditsRoll()
+        {
+            director.FinaleOptions.creditsDelay = 0.2f;
+            yield return null;
+            director.BeginFinale();
+
+            float until = Time.time + 5f;
+            while (!director.Credits.IsRunning && Time.time < until) yield return null;
+            yield return null;
+
+            Assert.IsTrue(director.Credits.IsRunning);
+            Assert.IsFalse(director.Credits.IsFinished);
+            Assert.AreEqual(0f, director.Credits.TimeAlpha, 1e-4f, "time waits for the end of the credits");
         }
 
         [UnityTest]

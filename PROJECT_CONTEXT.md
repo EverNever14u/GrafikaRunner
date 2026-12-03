@@ -933,6 +933,21 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
   w runnerze). Kamera zostaje z `Anti-aliasing: None`.
 - Test: `AntiAliasingTests` (EditMode) pilnuje 4× / 2×.
 
+### Etap 9j — Nowe napisy końcowe (TDD) ✅
+- Kolejność: **TO THE STARS** → AUTOR: Kamil Lewandowski → STWORZONE W: Unity (bez wersji i URP) → **Dziękuję za grę!**
+  z czasem ucieczki pod spodem („Twój czas: m:ss.d”, `GameTexts.YourTime`).
+- Czas ucieczki jest ukryty w trakcie przewijania i **pojawia się razem z „Naciśnij dowolny klawisz”** (`CreditsRoll.EndFade`).
+- `CreditsRoll` (Core) liczy dwa bloki: napisy jadą ze stałą prędkością i **odjeżdżają za górną krawędź**, a podziękowanie
+  (po odstępie `gap`, domyślnie 420 j. UI) **zatrzymuje się środkiem na środku ekranu**. Koniec (`Duration`) = podziękowanie
+  stoi i napisów już nie widać — wtedy pojawia się podpowiedź o powrocie na start.
+- Scena: UI → Credits → `Roll` (treść napisów), `Thanks` (podziękowanie) i `Thanks/Time` (czas wpisywany przez grę).
+  `CreditsRoller.AddMissingUi` dokłada tylko brakujące `Thanks`/`Time`, istniejących obiektów ani treści nie rusza, i działa
+  wyłącznie w edytorze (Tools → To The Stars → Create Game UI) — nigdy w trakcie gry (§4.1). Zmiana treści napisów w scenie
+  to jednorazowa, punktowa edycja tekstu `Roll` (jak ręcznie w Inspectorze). Czas zapamiętuje `FinaleDirector` przy starcie
+  finału (`escapeTime`).
+- Testy: `CreditsRollTests` (EditMode, 7), `FinaleTests.Credits_RollIn_AndEndWithThanks` + `Credits_TimeIsHidden_WhileTheCreditsRoll` (PlayMode: treść, czas razem z podpowiedzią, podziękowanie
+  na środku, reszta za ekranem).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

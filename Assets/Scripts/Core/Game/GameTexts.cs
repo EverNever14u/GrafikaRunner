@@ -24,6 +24,9 @@ namespace ToTheStars.Core.Game
             return $"Ucieczka udana! Czas: {Time(result.Time)}" + (wasRecord ? " — nowy rekord!" : "");
         }
 
+        /// <summary>Czas ucieczki pod podziękowaniem w napisach końcowych.</summary>
+        public static string YourTime(float seconds) => "Twój czas: " + Time(seconds);
+
         public static string BestTime(float? seconds) => "Rekord: " + (seconds.HasValue ? Time(seconds.Value) : "—");
 
         public static string Speed(float metresPerSecond) => Math.Round(metresPerSecond * 3.6f).ToString(Inv) + " km/h";

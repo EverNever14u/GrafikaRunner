@@ -35,6 +35,7 @@ namespace ToTheStars.EditorTools
             if (!hud.HasUi) hud.BuildDefaultUi(canvas.transform);
             if (!menu.HasUi) menu.BuildDefaultUi(canvas.transform);
             if (!credits.HasUi) credits.BuildDefaultUi(canvas.transform);
+            credits.AddMissingUi(); // podziękowanie z czasem dokładane do istniejących napisów
             if (menu.HasUi) menu.AddMissingUi(); // nowe elementy menu (Jak grać, Wyjdź) dokładane do istniejącej sceny
 
             var so = new SerializedObject(director);
