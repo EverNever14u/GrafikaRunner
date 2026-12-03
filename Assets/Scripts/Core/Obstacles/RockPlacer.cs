@@ -8,12 +8,13 @@ namespace ToTheStars.Core.Obstacles
     public readonly struct WallSpec
     {
         public readonly float Z;
-        public readonly float GapCenter;
+        /// <summary>Środki przerw w ścianie (rosnąco po x) — po jednej w każdym pasie toru, żeby najbliższa była zawsze w zasięgu.</summary>
+        public readonly IReadOnlyList<float> GapCenters;
         public readonly float GapWidth;
 
-        public WallSpec(float z, float gapCenter, float gapWidth)
+        public WallSpec(float z, IReadOnlyList<float> gapCenters, float gapWidth)
         {
-            Z = z; GapCenter = gapCenter; GapWidth = gapWidth;
+            Z = z; GapCenters = gapCenters; GapWidth = gapWidth;
         }
     }
 
@@ -118,12 +119,23 @@ namespace ToTheStars.Core.Obstacles
                 if (InBlindZone(z, blindZones)) continue;
                 if (!IsClearInZ(z - w.clearance, z + w.clearance) || !IsGentleBand(z, w.maxSlope)) continue;
 
+                // tor dzielony na pasy, w każdym jedna przerwa (z losowym przesunięciem) — z każdego miejsca najbliższa
+                // przerwa jest w zasięgu skrętu; przy jednej przerwie przy krawędzi bywało to nie do zdążenia
                 float gap = Math.Max(w.gapWidth, s.minPassGap);
-                float gapCenter = Range(-halfWidth + gap * 0.5f, halfWidth - gap * 0.5f);
-                AddWallSegment(-halfWidth, gapCenter - gap * 0.5f, z, w);
-                AddWallSegment(gapCenter + gap * 0.5f, halfWidth, z, w);
+                int count = Math.Max(1, w.gapCount);
+                float lane = 2f * halfWidth / count;
+                float jitter = Math.Max(0f, (lane - gap) * 0.5f * w.gapJitter);
+                var centers = new float[count];
+                float from = -halfWidth;
+                for (int i = 0; i < count; i++)
+                {
+                    centers[i] = -halfWidth + lane * (i + 0.5f) + Range(-jitter, jitter);
+                    AddWallSegment(from, centers[i] - gap * 0.5f, z, w);
+                    from = centers[i] + gap * 0.5f;
+                }
+                AddWallSegment(from, halfWidth, z, w);
 
-                walls.Add(new WallSpec(z, gapCenter, gap));
+                walls.Add(new WallSpec(z, centers, gap));
                 reserved.Add((z - w.clearance, z + w.clearance));
                 return true;
             }

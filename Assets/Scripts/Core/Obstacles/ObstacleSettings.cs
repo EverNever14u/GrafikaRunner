@@ -11,7 +11,9 @@ namespace ToTheStars.Core.Obstacles
         [Tooltip("Gęstość skał na początku trasy: liczba na 10 000 m² (przy mnożniku sekcji = 1).")]
         public float rocksPer10000m2Start = 4f;
         [Tooltip("Gęstość skał na końcu trasy — rośnie płynnie z postępem (im dalej, tym więcej skał).")]
-        public float rocksPer10000m2End = 10f;
+        public float rocksPer10000m2End = 18f;
+        [Tooltip("Kształt rampy trudności (skały, drony, crawlery): postęp^wykładnik. 1 = liniowo, 2 = łagodny początek i środek, ostra końcówka.")]
+        [Min(0.1f)] public float difficultyExponent = 2f;
         public int attemptsPerRock = 30;
         [Tooltip("Pas bez przeszkód na starcie [m].")]
         public float startClearance = 50f;
@@ -63,11 +65,18 @@ namespace ToTheStars.Core.Obstacles
             Require(2f * radiusMax + minPassGap <= 2f * trackHalfWidth, "track is too narrow for the biggest rock plus minPassGap");
         }
 
+        /// <summary>Rampa trudności: t^wykładnik (t przycięte do [0, 1]) — przy 2 połowa trasy to dopiero ćwierć przyrostu.</summary>
+        public static float Ramp(float progress, float exponent)
+        {
+            float t = Math.Min(Math.Max(progress, 0f), 1f);
+            return (float)Math.Pow(t, Math.Max(0.1f, exponent));
+        }
+
         /// <summary>Gęstość skał dla postępu t ∈ [0, 1] wzdłuż strefy przeszkód.</summary>
         public float DensityAt(float progress)
         {
             float t = Math.Min(Math.Max(progress, 0f), 1f);
-            return rocksPer10000m2Start + (rocksPer10000m2End - rocksPer10000m2Start) * t;
+            return rocksPer10000m2Start + (rocksPer10000m2End - rocksPer10000m2Start) * Ramp(t, difficultyExponent);
         }
 
         static void Require(bool condition, string message)

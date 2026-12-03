@@ -72,7 +72,8 @@ MonoBehaviour:
     farDuneBlend: 80
   obstacles:
     rocksPer10000m2Start: 5
-    rocksPer10000m2End: 12
+    rocksPer10000m2End: 20
+    difficultyExponent: 2
     attemptsPerRock: 30
     startClearance: 50
     sectionDensityMin: 0.6
@@ -104,11 +105,11 @@ MonoBehaviour:
         crawlerCanyon: 2.5
         mixed: 1.5
       weightsAtEnd:
-        calm: 0.3
+        calm: 0.1
         rockField: 2
         droneZone: 2.5
         crawlerCanyon: 2.5
-        mixed: 4
+        mixed: 5
       calm:
         rocks: 0.4
         walls: 0
@@ -136,6 +137,8 @@ MonoBehaviour:
         crawlers: 0.7
     walls:
       gapWidth: 12
+      gapCount: 2
+      gapJitter: 0.6
       pieceRadiusMin: 4
       pieceRadiusMax: 7
       radiusZMin: 2
@@ -147,7 +150,7 @@ MonoBehaviour:
       minDistanceAfterRidge: 45
     drones:
       per100mStart: 2.6
-      per100mEnd: 4
+      per100mEnd: 7
       radius: 1.6
       visualScale: 1.5
       altitudeMin: 3.2
@@ -156,13 +159,18 @@ MonoBehaviour:
       driftY: 0.4
       periodMin: 2
       periodMax: 4
-      crestBias: 0.75
+      crestBias: 0.85
       minSpacing: 14
       blockLength: 14
       cableLength: 2.5
+      flightSpeedFactor: 0.9
+      ridgeShare: 0.8
+      flightOverlapMin: 0.5
+      flightOverlapMax: 2
+      flightGroundClearance: 2
     crawlers:
       per100mStart: 2.2
-      per100mEnd: 3.5
+      per100mEnd: 5.5
       radius: 2
       height: 1.8
       visualScale: 1.5

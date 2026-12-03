@@ -57,6 +57,8 @@ namespace ToTheStars.Runtime.Obstacles
         public ObstacleField Field { get; private set; }
         public ObstacleSettings Settings => tuning?.Current != null ? tuning.Current.Obstacles : fallbackRocks;
         public EncounterSettings Encounters => tuning?.Current != null ? tuning.Current.Encounters : fallbackEncounters;
+        /// <summary>Grawitacja modelu ruchu — do przewidywania skoków (drony na torze lotu).</summary>
+        float Gravity => tuning?.Current != null ? tuning.Current.Motion.gravity : 20f;
 
         /// <summary>Rodzic aktywnych (widocznych) obiektów skał.</summary>
         public Transform RocksRoot => rocksRoot;
@@ -166,7 +168,7 @@ namespace ToTheStars.Runtime.Obstacles
             var settings = Settings;
             var field = terrain.Field;
             Layout = overrideLayout ?? new ObstacleLayoutGenerator(settings, Encounters, field,
-                settings.startClearance, terrain.FieldSettings.DuneZoneEnd, field.Seed).Generate();
+                settings.startClearance, terrain.FieldSettings.DuneZoneEnd, field.Seed, Gravity).Generate();
             Field = Layout.ToField();
             spawnedSnapshot = JsonUtility.ToJson(settings) + JsonUtility.ToJson(Encounters);
 

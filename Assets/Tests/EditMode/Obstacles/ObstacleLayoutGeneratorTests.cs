@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using ToTheStars.Core.Obstacles;
+using ToTheStars.Core.Player;
 using ToTheStars.Core.Terrain;
 
 namespace ToTheStars.Tests.EditMode.Obstacles
@@ -101,7 +102,7 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         }
 
         [Test]
-        public void Walls_BlockTheTrack_ExceptForTheirGap()
+        public void Walls_BlockTheTrack_ExceptForTheirGaps()
         {
             foreach (var (seed, layout, _) in Many())
                 foreach (var w in layout.Walls)
@@ -110,8 +111,31 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                     var intervals = layout.Rocks.Where(r => Math.Abs(r.Z - w.Z) <= r.RadiusZ)
                         .Select(r => (r.X - r.Radius, r.X + r.Radius)).ToList();
                     float gap = DuneLayoutGenerator.MaxFreeGap(intervals, -T.trackHalfWidth, T.trackHalfWidth);
-                    Assert.That(gap, Is.InRange(R.minPassGap - 1e-3f, w.GapWidth + 0.5f), $"seed={seed} wall z={w.Z}: only the gap is free");
+                    Assert.That(gap, Is.InRange(R.minPassGap - 1e-3f, w.GapWidth + 0.5f), $"seed={seed} wall z={w.Z}: only the gaps are free");
+                    // każda przerwa jest naprawdę wolna
+                    foreach (float c in w.GapCenters)
+                        Assert.IsFalse(intervals.Any(i => i.Item1 < c && c < i.Item2), $"seed={seed} wall z={w.Z}: gap at x={c} blocked");
                 }
+        }
+
+        [Test]
+        public void Walls_HaveTwoGaps_SoTheNearestIsAlwaysWithinReach()
+        {
+            // jedna przerwa przy krawędzi bywała nie do osiągnięcia z drugiego końca toru — dwie, po jednej w każdej połowie
+            int walls = 0;
+            foreach (var (seed, layout, _) in Many())
+                foreach (var w in layout.Walls)
+                {
+                    walls++;
+                    Assert.AreEqual(2, w.GapCenters.Count, $"seed={seed}");
+                    Assert.Greater(Math.Abs(w.GapCenters[1] - w.GapCenters[0]), w.GapWidth + 4f, "two separate gaps");
+                    for (float x = -T.trackHalfWidth; x <= T.trackHalfWidth; x += 1f)
+                    {
+                        float nearest = w.GapCenters.Min(c => Math.Abs(c - x));
+                        Assert.LessOrEqual(nearest, 0.75f * T.trackHalfWidth, $"seed={seed} wall z={w.Z} x={x}");
+                    }
+                }
+            Assert.Greater(walls, 0, "some walls in the sample");
         }
 
         [Test]
@@ -140,7 +164,7 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                     for (int i = 1; i < pieces.Count; i++)
                     {
                         var a = pieces[i - 1]; var b = pieces[i];
-                        bool sameSideOfGap = (a.X < w.GapCenter) == (b.X < w.GapCenter);
+                        bool sameSideOfGap = !w.GapCenters.Any(c => a.X < c && c < b.X);
                         if (!sameSideOfGap) continue;
                         float visualReach = (a.Radius * a.VisualScaleX + b.Radius * b.VisualScaleX) * R.rockVisualScale;
                         Assert.Greater(visualReach, (b.X - a.X) * 1.2f, $"seed={seed} wall z={w.Z}");
@@ -153,13 +177,14 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         {
             foreach (var (seed, layout, _) in Many())
                 foreach (var w in layout.Walls)
+                foreach (float c in w.GapCenters)
                 {
                     var pieces = layout.Rocks.Where(r => Math.Abs(r.Z - w.Z) < 1e-3f).ToList();
-                    var left = pieces.Where(r => r.X < w.GapCenter).OrderByDescending(r => r.X).FirstOrDefault();
-                    var right = pieces.Where(r => r.X > w.GapCenter).OrderBy(r => r.X).FirstOrDefault();
-                    float leftEdge = pieces.Any(r => r.X < w.GapCenter) ? left.X + left.Radius * left.VisualScaleX * R.rockVisualScale : -T.trackHalfWidth;
-                    float rightEdge = pieces.Any(r => r.X > w.GapCenter) ? right.X - right.Radius * right.VisualScaleX * R.rockVisualScale : T.trackHalfWidth;
-                    Assert.GreaterOrEqual(rightEdge - leftEdge, R.minPassGap * 0.6f, $"seed={seed} wall z={w.Z}: visible gap");
+                    var left = pieces.Where(r => r.X < c).OrderByDescending(r => r.X).FirstOrDefault();
+                    var right = pieces.Where(r => r.X > c).OrderBy(r => r.X).FirstOrDefault();
+                    float leftEdge = pieces.Any(r => r.X < c) ? left.X + left.Radius * left.VisualScaleX * R.rockVisualScale : -T.trackHalfWidth;
+                    float rightEdge = pieces.Any(r => r.X > c) ? right.X - right.Radius * right.VisualScaleX * R.rockVisualScale : T.trackHalfWidth;
+                    Assert.GreaterOrEqual(rightEdge - leftEdge, R.minPassGap * 0.6f, $"seed={seed} wall z={w.Z} gap x={c}: visible gap");
                 }
         }
 
@@ -339,6 +364,76 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                     Assert.GreaterOrEqual(crawlers[i].Z - crawlers[i - 1].Z,
                         E.crawlers.minSpacingZ * pace.Scale(crawlers[i - 1].Z) - 1e-3f, $"seed {seed}");
             }
+        }
+
+        // ---------- Etap 10c: drony na torze lotu, trudniejsza końcówka ----------
+
+        const float Gravity = 20f;
+
+        /// <summary>Czy dron przecina przewidziany lot statku za najbliższym grzbietem przed nim.</summary>
+        static bool OnFlightPath(DroneSpec d, DuneField field, TrackPace pace, out PredictedJump jump)
+        {
+            jump = default;
+            var ridge = field.Features.Where(f => f.Kind == DuneKind.Ridge && f.CrestZ < d.Z && d.Z - f.CrestZ < 250f)
+                .OrderByDescending(f => f.CrestZ).FirstOrDefault();
+            if (ridge == null) return false;
+            float speed = pace.SpeedAt(ridge.CrestZ) * E.drones.flightSpeedFactor;
+            if (!JumpPredictor.TryFind(field, d.CenterX, ridge.MinZ - 20f, ridge.CrestZ + 250f, speed, Gravity, out jump,
+                    launchNotBefore: ridge.MinZ, minFlight: 8f))
+                return false;
+            if (d.Z <= jump.LaunchZ || d.Z >= jump.LandZ) return false;
+            float plate = jump.HeightAt(d.Z) + R.shipClearance;
+            float highestBottom = d.BaseAltitude + d.DriftY - d.Radius;
+            return plate >= highestBottom && plate + R.shipHeight <= highestBottom + d.ColumnHeight;
+        }
+
+        [Test]
+        public void Drones_StandInTheFlightPath_BehindRidges()
+        {
+            int total = 0, onPath = 0;
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var pace = new TrackPace(30f, 75f, T.trackLength);
+                var field = new DuneField(T, seed, pace);
+                var layout = new ObstacleLayoutGenerator(R, E, field, R.startClearance, T.DuneZoneEnd, seed).Generate();
+                foreach (var d in layout.Drones)
+                {
+                    total++;
+                    if (!OnFlightPath(d, field, pace, out _)) continue;
+                    onPath++;
+                    // zawsze da się uciec nurkowaniem: spód drona nad statkiem jadącym po ziemi
+                    float lowestBottom = d.BaseAltitude - d.DriftY - d.Radius;
+                    Assert.Greater(lowestBottom, field.Height(d.CenterX, d.Z) + R.shipClearance + R.shipHeight + 0.5f - 1e-3f,
+                        $"seed={seed} drone z={d.Z}: no room to dive under");
+                }
+            }
+            Assert.Greater(total, 0);
+            Assert.GreaterOrEqual(onPath, total * 0.35f, $"only {onPath}/{total} drones in a flight path — they barely matter");
+        }
+
+        [Test]
+        public void End_IsMuchHarder_PerSecond()
+        {
+            float a = R.startClearance, b = T.DuneZoneEnd, part = 0.2f * (b - a);
+            double early = 0, late = 0;
+            for (int seed = 0; seed < 6; seed++)
+            {
+                var layout = Paced(seed, out var pace);
+                var zs = layout.Rocks.Select(r => r.Z).Concat(layout.Drones.Select(d => d.Z)).Concat(layout.Crawlers.Select(c => c.Z)).ToList();
+                // przeszkody na sekundę = liczba / czas przejazdu odcinka
+                early += zs.Count(z => z < a + part) / (part / pace.SpeedAt(a + 0.5f * part));
+                late += zs.Count(z => z > b - part) / (part / pace.SpeedAt(b - 0.5f * part));
+            }
+            Assert.GreaterOrEqual(late, 2.0 * early, "the last 20% must be much harder than the first 20%");
+        }
+
+        [Test]
+        public void Difficulty_RampsLate_StartAndMiddleStayApproachable()
+        {
+            Assert.AreEqual(0f, ObstacleSettings.Ramp(0f, 2f), 1e-5f);
+            Assert.AreEqual(0.25f, ObstacleSettings.Ramp(0.5f, 2f), 1e-5f, "half way only a quarter of the ramp");
+            Assert.AreEqual(1f, ObstacleSettings.Ramp(1f, 2f), 1e-5f);
+            Assert.AreEqual(0.5f, ObstacleSettings.Ramp(0.5f, 1f), 1e-5f, "exponent 1 = linear (old behaviour)");
         }
     }
 }

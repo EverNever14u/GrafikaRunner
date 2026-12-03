@@ -982,6 +982,26 @@ do tego przy większej prędkości skok jest dłuższy, a lądowanie trafiało w
 - Testy: `ShipHitboxTests` (4): bok statku dalej zahacza, nos 0.5 m przed skałą już nie, płytka mieści się pod blokiem drona,
   wartości domyślne.
 
+### Etap 10c — Trudniej: drony na torze lotu, ściany z dwiema przerwami, ostra końcówka (TDD) ✅
+Uwagi z gry: za łatwo, drony „mało robią”, ściana z jedną przerwą przy krawędzi bywa nie do zdążenia (jedyny trudny,
+ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generatorze proceduralnym (bez ręcznych presetów układów).
+- **`JumpPredictor`** (Core/Player): przewiduje skok statku jadącego prosto — na ziemi vy = v·∂h/∂z, oderwanie według tej
+  samej `LaunchRule` co w grze, dalej rzut ukośny do lądowania (`PredictedJump.HeightAt(z)`). Krótkie podskoki na drobnych
+  nierównościach podjazdu (lot < `minFlight`) są pomijane.
+- **Drony na torze lotu**: dron „nad wydmą” (`crestBias` 0.85, z czego `ridgeShare` 0.8 za grzbietem — przez grzbiet skacze
+  każdy) stoi w środkowej części przewidzianego lotu (prędkość z tempa × `flightSpeedFactor` 0.9), a płytka zderzenia statku
+  wchodzi w kolumnę od spodu o `flightOverlapMin–Max` (0.5–2 m). Spód zostaje ≥ `flightGroundClearance` (2 m) nad terenem —
+  unik: skręt albo nurkowanie (Spacja) pod drona. Bez skoku (wolno, łagodna wydma) — za grzbietem jak wcześniej.
+- **Ściany: 2 przerwy** (`gapCount`), po jednej w każdej połowie toru z losowym przesunięciem (`gapJitter` 0.6) — z każdego
+  miejsca najbliższa przerwa ≤ ~25 m (wcześniej nawet 60 m). `WallSpec.GapCenters`.
+- **Ostra końcówka**: rampa trudności `postęp^difficultyExponent` (2 — połowa trasy = ćwierć przyrostu) dla skał, dronów
+  i crawlerów; wyższe wartości końcowe: skały 10 → 18 / 10 000 m² (Fast 20), drony 3.5 → 6 / 100 m (Fast 7), crawlery
+  3 → 5 (Fast 5.5); sekcje na końcu: spokój 0.3 → 0.1, mieszane 4 → 5. Ostatnie 20% trasy ≥ 2× więcej przeszkód na sekundę
+  niż pierwsze 20%.
+- Generator dostaje grawitację z presetu (`ObstacleSpawner.Gravity`).
+- Testy: `JumpPredictorTests` (5), `ObstacleLayoutGeneratorTests`: dwie przerwy w zasięgu, przerwy wolne, ≥ 35% dronów na
+  torze lotu i zawsze miejsce na nurkowanie, końcówka ≥ 2× trudniejsza, rampa trudności.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

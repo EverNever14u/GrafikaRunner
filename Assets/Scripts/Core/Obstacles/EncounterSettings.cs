@@ -64,7 +64,7 @@ namespace ToTheStars.Core.Obstacles
         [Tooltip("Wagi typów sekcji na początku trasy.")]
         public SectionWeights weightsAtStart = new SectionWeights(0.4f, 3f, 2.5f, 2.5f, 1.5f);
         [Tooltip("Wagi typów sekcji na końcu trasy (pomiędzy — interpolacja wg postępu).")]
-        public SectionWeights weightsAtEnd = new SectionWeights(0.3f, 2f, 2.5f, 2.5f, 4f);
+        public SectionWeights weightsAtEnd = new SectionWeights(0.1f, 2f, 2.5f, 2.5f, 5f);
 
         [Header("Zawartość sekcji")]
         public SectionMix calm = new SectionMix(0.4f, 0f, 0f, 0f);
@@ -94,6 +94,10 @@ namespace ToTheStars.Core.Obstacles
     {
         [Tooltip("Szerokość przerwy w ścianie [m] (co najmniej minPassGap).")]
         public float gapWidth = 12f;
+        [Tooltip("Liczba przerw w ścianie — po jednej w każdym pasie toru (2 = zawsze jest przerwa w zasięgu skrętu).")]
+        [Min(1)] public int gapCount = 2;
+        [Tooltip("Losowe przesunięcie przerwy w jej pasie (0 = na środku pasa, 1 = do krawędzi pasa).")]
+        [Range(0f, 1f)] public float gapJitter = 0.6f;
         public float pieceRadiusMin = 4f;
         public float pieceRadiusMax = 7f;
         public float radiusZMin = 2f;
@@ -112,7 +116,7 @@ namespace ToTheStars.Core.Obstacles
     {
         [Tooltip("Drony na 100 m sekcji (przy mnożniku sekcji = 1) — na początku i na końcu trasy.")]
         public float per100mStart = 2.2f;
-        public float per100mEnd = 3.5f;
+        public float per100mEnd = 6f;
         [Tooltip("Promień zderzenia [m].")]
         public float radius = 1.6f;
         [Tooltip("Model jest o tyle większy od strefy zderzenia (zderzenie mniejsze niż model).")]
@@ -125,12 +129,23 @@ namespace ToTheStars.Core.Obstacles
         public float periodMin = 2f;
         public float periodMax = 4f;
         [Tooltip("Szansa, że dron zostanie postawiony nad grzbietem wydmy (tam, gdzie statek wyskakuje).")]
-        [Range(0f, 1f)] public float crestBias = 0.75f;
+        [Range(0f, 1f)] public float crestBias = 0.85f;
         public float minSpacing = 14f;
         [Tooltip("Długość bloku wiszącego pod dronem [m] — razem z liną i dronem tworzy wysoką kolumnę, nad którą nie da się przeskoczyć (0 = sam dron).")]
         public float blockLength = 14f;
         [Tooltip("Długość liny między blokiem a dronem [m] (lina też jest częścią strefy zderzenia).")]
         public float cableLength = 2.5f;
+
+        [Header("Drony na torze lotu (za wydmą, przez którą statek przeskakuje)")]
+        [Tooltip("Ułamek prędkości docelowej, z którą przewidujemy skok (pod górę statek lekko zwalnia).")]
+        [Range(0.5f, 1f)] public float flightSpeedFactor = 0.9f;
+        [Tooltip("Szansa, że dron „nad wydmą” trafi za grzbiet (nieomijalny — przeskakuje go każdy), a nie za pojedynczą wydmę.")]
+        [Range(0f, 1f)] public float ridgeShare = 0.8f;
+        [Tooltip("O ile płytka zderzenia statku wchodzi w kolumnę drona od spodu [m] — min i max.")]
+        public float flightOverlapMin = 0.5f;
+        public float flightOverlapMax = 2f;
+        [Tooltip("Spód drona na torze lotu co najmniej tyle nad terenem [m] — da się zanurkować pod niego.")]
+        public float flightGroundClearance = 2f;
 
         /// <summary>Wysokość kolumny zderzenia: blok + lina + dron.</summary>
         public float ColumnHeight => blockLength > 0f ? blockLength + cableLength + radius : 2f * radius;
@@ -140,7 +155,7 @@ namespace ToTheStars.Core.Obstacles
     public class CrawlerSettings
     {
         public float per100mStart = 1.8f;
-        public float per100mEnd = 3f;
+        public float per100mEnd = 5f;
         [Tooltip("Promień zderzenia [m].")]
         public float radius = 2f;
         [Tooltip("Wysokość strefy zderzenia [m].")]
@@ -171,6 +186,8 @@ namespace ToTheStars.Core.Obstacles
         {
             Require(sections.sectionLengthMin > 0f && sections.sectionLengthMin <= sections.sectionLengthMax, "invalid section lengths");
             Require(walls.gapWidth >= rocks.minPassGap, "wall gap must be at least minPassGap");
+            Require(walls.gapCount >= 1 && walls.gapCount * (walls.gapWidth + 2f * walls.pieceRadiusMin) <= 2f * trackHalfWidth,
+                "too many wall gaps for the track width");
             Require(walls.pieceRadiusMin > 0f && walls.pieceRadiusMin <= walls.pieceRadiusMax, "invalid wall piece radius");
             Require(walls.heightMin > 0f && walls.heightMin <= walls.heightMax && walls.radiusZMin > 0f && walls.radiusZMin <= walls.radiusZMax,
                 "invalid wall sizes");
@@ -179,6 +196,9 @@ namespace ToTheStars.Core.Obstacles
             Require(drones.altitudeMin - drones.driftY > rocks.shipClearance + rocks.shipHeight + 0.5f,
                 "drones must fly above a ship riding on the ground (altitudeMin − driftY > shipClearance + shipHeight + 0.5)");
             Require(drones.driftX + drones.radius < trackHalfWidth, "drone drift is wider than the track");
+            Require(drones.flightOverlapMin >= 0f && drones.flightOverlapMin <= drones.flightOverlapMax, "invalid drone flight overlap");
+            Require(drones.flightGroundClearance > rocks.shipClearance + rocks.shipHeight + 0.5f,
+                "drones in the flight path must leave room to dive under (flightGroundClearance > shipClearance + shipHeight + 0.5)");
             Require(crawlers.radius > 0f && crawlers.height > 0f && crawlers.amplitudeMin >= 0f && crawlers.amplitudeMin <= crawlers.amplitudeMax,
                 "invalid crawler settings");
             Require(crawlers.amplitudeMax + crawlers.radius <= trackHalfWidth, "crawler patrol is wider than the track");

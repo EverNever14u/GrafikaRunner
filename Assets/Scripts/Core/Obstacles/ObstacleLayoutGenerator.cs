@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ToTheStars.Core.Player;
 using ToTheStars.Core.Terrain;
 
 namespace ToTheStars.Core.Obstacles
@@ -41,16 +42,17 @@ namespace ToTheStars.Core.Obstacles
         readonly float zStart, zEnd, halfWidth;
         readonly int seed;
         readonly TrackPace pace;
+        readonly float gravity;
         readonly Random rng;
 
         public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, DuneField field,
-            float zStart, float zEnd, int seed)
-            : this(rocks, encounters, field, field?.Features, zStart, zEnd, seed, field?.Pace)
+            float zStart, float zEnd, int seed, float gravity = 20f)
+            : this(rocks, encounters, field, field?.Features, zStart, zEnd, seed, field?.Pace, gravity)
         {
         }
 
         public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, ITerrainField field,
-            IReadOnlyList<DuneFeature> dunes, float zStart, float zEnd, int seed, TrackPace pace = null)
+            IReadOnlyList<DuneFeature> dunes, float zStart, float zEnd, int seed, TrackPace pace = null, float gravity = 20f)
         {
             rockSettings = rocks ?? throw new ArgumentNullException(nameof(rocks));
             e = encounters ?? throw new ArgumentNullException(nameof(encounters));
@@ -60,6 +62,7 @@ namespace ToTheStars.Core.Obstacles
             this.zEnd = zEnd;
             this.seed = seed;
             this.pace = pace ?? TrackPace.Constant;
+            this.gravity = gravity > 0f ? gravity : 20f;
             halfWidth = field.TrackHalfWidth;
             rng = new Random(unchecked(seed * 69069 + 0x5eed));
         }
@@ -90,7 +93,8 @@ namespace ToTheStars.Core.Obstacles
             foreach (var s in sections)
             {
                 var mix = e.sections.MixFor(s.Type);
-                float progress = rocks.Progress(0.5f * (s.Start + s.End));
+                // rampa trudności: łagodny początek i środek, ostra końcówka (Etap 10c)
+                float progress = ObstacleSettings.Ramp(rocks.Progress(0.5f * (s.Start + s.End)), rockSettings.difficultyExponent);
                 PlaceCrawlers(s, mix.crawlers, progress, rocks, crawlers);
                 PlaceDrones(s, mix.drones, progress, drones);
             }
@@ -161,22 +165,29 @@ namespace ToTheStars.Core.Obstacles
             // tyle samo na sekundę jazdy, nie na metr — przy większej prędkości rzadziej (Etap 10a)
             int target = (int)Math.Round(per100m * s.Length / 100f * multiplier / pace.Scale(0.5f * (s.Start + s.End)));
 
-            var crests = new List<(float z, float x, bool single)>();
+            var crests = new List<DuneFeature>();
             foreach (var dune in dunes)
                 if (dune.CrestZ > s.Start + d.radius && dune.CrestZ < s.End - d.radius)
-                    crests.Add((dune.CrestZ, dune.CenterX, dune.Kind == DuneKind.Single));
+                    crests.Add(dune);
 
             int placed = 0;
             for (int attempt = 0; attempt < target * 30 && placed < target; attempt++)
             {
                 float z, x;
+                float? flightAltitude = null;
                 float maxCenter = halfWidth - d.driftX - d.radius;
                 if (crests.Count > 0 && rng.NextDouble() < d.crestBias)
                 {
-                    var crest = crests[rng.Next(crests.Count)];
-                    // za grzbietem — tam statek jest w powietrzu po wybiciu (z zapasem na reakcję: zanurkowanie lub unik w bok)
-                    z = crest.z + Range(10f, 25f) * pace.Scale(crest.z); // przy większej prędkości lot jest dłuższy
-                    x = crest.single ? Clamp(crest.x + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
+                    // grzbiety najczęściej — przez nie przeskakuje każdy (pojedyncze wydmy zwykle się omija)
+                    var ridges = crests.FindAll(c => c.Kind == DuneKind.Ridge);
+                    var crest = ridges.Count > 0 && rng.NextDouble() < d.ridgeShare
+                        ? ridges[rng.Next(ridges.Count)]
+                        : crests[rng.Next(crests.Count)];
+                    bool single = crest.Kind == DuneKind.Single;
+                    x = single ? Clamp(crest.CenterX + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
+                    // na torze lotu: przewidziany skok za grzbietem, dron przecina parabolę (unik: skręt albo nurkowanie)
+                    if (TryFlightDrone(crest, x, d, out z, out float onPath)) flightAltitude = onPath;
+                    else z = crest.CrestZ + Range(10f, 25f) * pace.Scale(crest.CrestZ); // brak skoku — za grzbietem jak wcześniej
                 }
                 else
                 {
@@ -197,12 +208,48 @@ namespace ToTheStars.Core.Obstacles
                 // wysokość od najwyższego terenu pod całym zasięgiem dryfu → statek na ziemi nigdy nie trafi drona
                 float reach = d.driftX + d.radius + rockSettings.shipRadius;
                 float highest = HighestGround(x - reach, x + reach, z - d.radius - rockSettings.shipRadius, z + d.radius + rockSettings.shipRadius);
-                float altitude = highest + Range(d.altitudeMin, d.altitudeMax) + d.driftY + d.radius;
+                float altitude = flightAltitude ?? highest + Range(d.altitudeMin, d.altitudeMax) + d.driftY + d.radius;
 
                 drones.Add(new DroneSpec(z, x, altitude, d.driftX, d.driftY, Range(d.periodMin, d.periodMax),
                     Range(0f, 2f * (float)Math.PI), d.radius, d.ColumnHeight));
                 placed++;
             }
+        }
+
+        /// <summary>
+        /// Dron na torze lotu: przewiduje skok statku przez wydmę (<see cref="JumpPredictor"/>, prędkość z tempa trasy) i stawia
+        /// drona w środkowej części lotu tak, żeby płytka zderzenia statku wchodziła w kolumnę od spodu o
+        /// flightOverlapMin–Max. Spód kolumny zostaje ≥ flightGroundClearance nad terenem — da się zanurkować pod drona.
+        /// </summary>
+        /// <summary>Krótsze podskoki (drobne nierówności podjazdu) to nie skok — dron stoi na torze prawdziwego wybicia.</summary>
+        const float MinFlight = 8f;
+
+        bool TryFlightDrone(DuneFeature dune, float x, DroneSettings d, out float z, out float altitude)
+        {
+            z = 0f; altitude = 0f;
+            float speed = pace.SpeedAt(dune.CrestZ) * d.flightSpeedFactor;
+            if (!JumpPredictor.TryFind(field, x, dune.MinZ - 20f, dune.CrestZ + 250f, speed, gravity, out var jump,
+                    launchNotBefore: dune.MinZ, minFlight: MinFlight))
+                return false;
+            float flight = jump.LandZ - jump.LaunchZ;
+            if (flight < MinFlight) return false;
+
+            float shipR = rockSettings.shipRadius;
+            float reach = d.driftX + d.radius + shipR;
+            for (int i = 0; i < 6; i++)
+            {
+                z = jump.LaunchZ + flight * Range(0.25f, 0.7f);
+                float plate = jump.HeightAt(z) + rockSettings.shipClearance;
+                float highestBottom = plate - Range(d.flightOverlapMin, d.flightOverlapMax);
+                float baseAltitude = highestBottom - d.driftY + d.radius;
+                float lowestBottom = baseAltitude - d.driftY - d.radius;
+                float ground = HighestGround(x - reach, x + reach, z - d.radius - shipR, z + d.radius + shipR);
+                if (lowestBottom < ground + d.flightGroundClearance) continue;          // nie da się zanurkować pod spód
+                if (highestBottom + d.ColumnHeight < plate + rockSettings.shipHeight) continue; // kolumna za niska
+                altitude = baseAltitude;
+                return true;
+            }
+            return false;
         }
 
         float HighestGround(float xMin, float xMax, float zMin, float zMax)
