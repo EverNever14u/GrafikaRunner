@@ -39,11 +39,11 @@ namespace ToTheStars.Core.Ship
         // --- punkty kształtu (prawa połowa) ---
         static readonly Vector3 WingRootFront = V(0.56f, 0.34f, 0.20f);
         static readonly Vector3 WingRootBack = V(0.48f, 0.35f, -1.35f);
-        static readonly Vector3 WingTipBackPoint = V(1.65f, 0.28f, -1.30f);
-        static readonly Vector3 WingTipFrontPoint = V(1.50f, 0.29f, -0.45f);
+        static readonly Vector3 WingTipBackPoint = V(1.65f, 0.28f, -1.60f);
+        static readonly Vector3 WingTipFrontPoint = V(1.50f, 0.29f, -0.95f); // mocno odchylona krawędź natarcia — sylwetka grotu
         const float WingThickness = 0.06f;
-        const float FinHeight = 0.75f;
-        const float FinSweep = 0.30f;
+        const float FinHeight = 0.38f;  // niskie, subtelne stateczniki
+        const float FinSweep = 0.45f;
         const float FinHalfThickness = 0.025f;
 
         public static ShipMeshParts Build(float scale = 1f)
@@ -79,7 +79,7 @@ namespace ToTheStars.Core.Ship
 
         static void BuildHull(Accumulator a)
         {
-            var N = V(0.00f, 0.32f, 2.45f);   // czubek dziobu
+            var N = V(0.00f, 0.32f, 2.75f);   // czubek dziobu (długi, ostry)
             var Tn = V(0.00f, 0.46f, 1.30f);  // grzbiet — przód
             var Tc = V(0.00f, 0.62f, -0.10f); // grzbiet — środek
             var Tb = V(0.00f, 0.55f, -1.70f); // grzbiet — tył

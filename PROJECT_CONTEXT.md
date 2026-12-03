@@ -866,6 +866,45 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
       przez Create Game UI (`StartMenu.AddMissingUi` → `AddHelpUi` + `AddExitUi`).
 - Testy: 341 EditMode + 75 PlayMode (+2: „Wyjdź” zamyka grę, nie działa przy otwartym panelu).
 
+### Etap 9g — Modele w stylu gry: jeden język materiałów (TDD)
+> **Decyzja (2026-12-03):** minimalistyczny, elegancki low poly — **gracz = światło** (kość słoniowa, przyciemniona kabina,
+> turkus tylko w dyszach), **przeciwnicy = ciemność** (matowy grafit + jedno ciepłe czerwone światło zagrożenia),
+> **skały = pustynia** (piaskowiec z koloru piasku). Bez konkurujących nasyconych kolorów. W dwóch krokach: 1) paleta,
+> 2) kształty.
+
+**Krok 1 — paleta ✅:**
+- [x] `Core/Game/ModelPalette` — jedno źródło kolorów modeli (`ShipHull/Accent/Canopy/Engine`, `EnemyBody/Accent`, `DroneBody`,
+      `EnemyLight` + `EnemyBlink`, `Sandstone(sand)` = kolor piasku ciemniejszy i spokojniejszy). Wcześniej: pomarańczowe skrzydła,
+      turkusowe drony z żółtymi pasami, żółto-czarne crawlery z czerwonymi i pomarańczowymi światłami, szaro-brązowe skały.
+- [x] **Tools → To The Stars → Apply Model Palette** (`ModelPaletteApplier`) wpisuje paletę do materiałów i do koloru
+      `BlinkingLight` w prefabach Drone / Crawler (częstotliwość i submesh zostają). Wypiekacze modeli też biorą kolory z palety
+      (ponowne wypieczenie nie cofa zmian); zapasowe materiały `ShipVisual` też.
+- Testy: `ModelPaletteTests` (+5 zasad: gracz jasny, przeciwnicy ciemni i matowi, jedno ciepłe światło, brak nasyconych
+  powierzchni, skały z piasku) + `ModelMaterialsTests` (+2: materiały i światła w prefabach mają kolory z palety).
+  348 EditMode + 75 PlayMode.
+- Obserwacja: za dnia ciemne sylwetki przeciwników są czytelne, **nocą giną** (światła to małe punkty u podstawy) →
+  w kroku 2 światło zagrożenia jako cienka świecąca linia wzdłuż całej bryły.
+
+**Krok 2 — kształty ✅:** kolizje bez zmian.
+- [x] `LowPolyBuilder.Frustum` — ścięty ostrosłup / graniastosłup (promień 0 = wierzchołek), baza dla nowych brył.
+- [x] `EnemyMeshBuilder` (przepisany): **monolit** (`HaulerDrone`) — lewitujący, fasetowany obelisk wypełniający kolumnę
+      kolizji: płaskie ostrze u dołu (≤ 0,3 m — pod blokiem da się przelecieć), trzon z 3 segmentów zwężający się ku górze,
+      piramida-czapka; **4 świecące linie** wzdłuż krawędzi (grubość ≥ 0,14 m, żeby z bloomem były widoczne z daleka nocą).
+      Kolizja to pionowy walec, a dron się obraca, więc **środek ściany** (apotema, nie krawędź) zakrywa walec do 0,6
+      wysokości kolumny; wyżej obelisk zwęża się swobodnie. Test sprawdza zakrycie w każdym kierunku co 5°. **Mały dron** = ostry odłamek
+      (rozciągnięty ośmiościan) ze świecącym pierścieniem. **Crawler** = niska sześciokątna skorupa z czapką na 4 cienkich
+      nogach, świecąca szczelina dookoła. Zamiast wirnika i liny.
+- [x] `RockMeshBuilder` — 5–7 cięć (większe ściany) i wspólne pochylenie „wiatrem” (ścinanie po normalizacji, potem
+      ponowna normalizacja x do ±1, więc rozmiar się nie zmienia).
+- [x] `ShipMeshBuilder` — smuklejszy grot: skrzydła odchylone do tyłu, niskie skośne stateczniki, dłuższy nos.
+- [x] Światło zagrożenia „oddycha” zamiast gasnąć: `ModelPalette.EnemyBlinkMinimum = 0.55` (`BlinkingLight.Minimum`,
+      ustawiane przez wypiekacz i Apply Model Palette).
+- **Naprawiony błąd:** emisja świateł przeciwników i dysz statku była po cichu wyłączona. URP przy walidacji materiału
+  (zapis/import) ustawia `_EMISSION` tylko, gdy `globalIlluminationFlags` jest emisyjna, a było `None`. `ModelPaletteApplier`
+  ustawia teraz `RealtimeEmissive`. Test `GlowingMaterials_HaveEmissionEnabled` pilnuje tego.
+- Modele wypieczone ponownie (Bake Ship / Rock / Enemy Models). Testy: +4 przeciwnicy, +1 skały, +2 statek, +1 emisja,
+  +progi grubości linii i minimalnej jasności. 353 EditMode + 75 PlayMode.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

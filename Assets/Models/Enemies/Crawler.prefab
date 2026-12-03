@@ -105,6 +105,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Obstacles.BlinkingLight
   submesh: 2
-  color: {r: 6, g: 2.6999998, b: 0.3, a: 6}
+  color: {r: 6, g: 1.08, b: 0.35999998, a: 6}
   frequency: 1.5
-  minimum: 0.15
+  minimum: 0.55

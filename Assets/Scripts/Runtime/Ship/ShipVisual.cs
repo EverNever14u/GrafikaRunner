@@ -82,10 +82,10 @@ namespace ToTheStars.Runtime.Ship
         static Material FallbackMaterial(int index)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var colors = new[]
+            var colors = new[] // te same kolory co gotowy model (ModelPalette)
             {
-                new Color(0.86f, 0.88f, 0.92f), new Color(0.95f, 0.4f, 0.15f),
-                new Color(0.1f, 0.18f, 0.3f), new Color(0.2f, 0.9f, 1f)
+                ToTheStars.Core.Game.ModelPalette.ShipHull.Base, ToTheStars.Core.Game.ModelPalette.ShipAccent.Base,
+                ToTheStars.Core.Game.ModelPalette.ShipCanopy.Base, ToTheStars.Core.Game.ModelPalette.ShipEngine.Base
             };
             var m = new Material(shader) { name = $"ShipFallback_{index}", color = colors[index] };
             if (index == EngineSubmesh) m.EnableKeyword("_EMISSION");

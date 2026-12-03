@@ -4,28 +4,36 @@ using UnityEngine;
 namespace ToTheStars.Core.Obstacles
 {
     /// <summary>
-    /// Modele low poly przeciwników. Każdy zwraca 3 części (submeshe): korpus, akcent (kolor ostrzegawczy), światło (emisja).
+    /// Modele low poly przeciwników w stylu gry (Etap 9g): ciemne, fasetowane, minimalistyczne bryły z cienkimi świecącymi
+    /// liniami (jedno ciepłe światło zagrożenia — czytelne także nocą). Każdy zwraca 3 części (submeshe):
+    /// korpus, akcent (zwieńczenie / detal), światło (emisja; pulsuje przez BlinkingLight).
     /// </summary>
     public static class EnemyMeshBuilder
     {
         public static readonly string[] PartNames = { "Body", "Accent", "Light" };
 
-        /// <summary>Dron: spłaszczony ośmiościan, 4 ramiona z wirnikami, światło pod spodem. Środek w (0, 0, 0).</summary>
+        /// <summary>
+        /// Mały dron (bez kolumny): lewitujący fasetowany odłamek ze świecącym pierścieniem w pasie. Środek w (0, 0, 0).
+        /// </summary>
         public static MeshData[] Drone(float radius)
         {
             var body = new LowPolyBuilder();
             var accent = new LowPolyBuilder();
             var light = new LowPolyBuilder();
-            AddDrone(body, accent, light, Vector3.zero, radius);
+
+            body.Octahedron(Vector3.zero, new Vector3(0.5f, 0.85f, 0.5f) * radius);
+            // ciemniejsze „ostrze” u dołu — subtelny detal
+            accent.Frustum(Vector3.down * 0.95f * radius, 0f, 0.12f * radius, 0.3f * radius, 4, Mathf.PI / 4f);
+            // świecący pierścień w pasie (widoczny z każdej strony)
+            light.Frustum(Vector3.down * 0.04f * radius, 0.53f * radius, 0.53f * radius, 0.08f * radius, 8);
+
             return new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
         }
 
-        /// <summary>Połowa wysokości korpusu drona (względem jego promienia) — wierzch drona jest tyle nad środkiem.</summary>
-        public const float DroneHalfHeight = 0.32f;
-
         /// <summary>
-        /// Dron z długim blokiem na linie (w metrach, początek układu na spodzie bloku). Blok jest szerszy niż strefa zderzenia,
-        /// wierzch drona ≈ szczyt kolumny zderzenia (blok + lina + promień).
+        /// Monolit: lewitujący, fasetowany obelisk wypełniający kolumnę zderzenia drona (początek układu na dole, wierzch ≈
+        /// blok + lina + promień zderzenia). Dolna część szersza niż strefa zderzenia, zwęża się ku górze; wzdłuż krawędzi
+        /// cienkie świecące linie (część „Light”), zwieńczenie — ostrosłup (część „Accent”).
         /// </summary>
         public static MeshData[] HaulerDrone(float collisionRadius, float visualScale, float blockLength, float cableLength)
         {
@@ -33,75 +41,76 @@ namespace ToTheStars.Core.Obstacles
             var accent = new LowPolyBuilder();
             var light = new LowPolyBuilder();
 
-            float droneRadius = collisionRadius * visualScale;
-            float half = Mathf.Max(collisionRadius, 0.75f * droneRadius);
-            float L = blockLength;
+            float height = blockLength + cableLength + collisionRadius;
+            const int sides = 4;                                     // romb: krawędź skierowana do kamery — smukła sylwetka
+            // Kolizja to pionowy walec, a dron się obraca: środek ŚCIANY (apotema), nie tylko krawędź, musi zakrywać walec
+            // w osiągalnej części kolumny (do 0.6 wysokości). Wyżej obelisk zwęża się już swobodnie.
+            float apothem = Mathf.Max(collisionRadius * 1.1f, 0.75f * collisionRadius * visualScale);
+            float waist = apothem / Mathf.Cos(Mathf.PI / sides);     // promień (do krawędzi) na wysokości 0.6 kolumny
+            float radius = waist * 1.2f;                             // u podstawy
+            float tip = Mathf.Min(0.3f, height * 0.02f);             // płaskie ostrze — pod blokiem da się przelecieć
+            float cap = height * 0.12f;                              // zwieńczenie
+            float shaftTop = height - cap;
+            float waistY = height * 0.6f;
+            float RadiusAt(float y) => y <= waistY
+                ? Mathf.Lerp(radius, waist, Mathf.InverseLerp(tip, waistY, y))
+                : Mathf.Lerp(waist, waist * 0.6f, Mathf.InverseLerp(waistY, shaftTop, y));
 
-            // blok: kolumna z pasami ostrzegawczymi i światłem na spodzie
-            body.Box(new Vector3(0f, L * 0.5f, 0f), new Vector3(2f * half, L, 2f * half), Quaternion.identity);
-            foreach (float t in new[] { 0.12f, 0.5f, 0.88f })
-                accent.Box(new Vector3(0f, L * t, 0f), new Vector3(2.08f * half, Mathf.Min(1.2f, L * 0.08f), 2.08f * half), Quaternion.identity);
-            // światła ostrzegawcze na czterech ścianach, tuż nad spodem bloku
-            for (int i = 0; i < 4; i++)
+            body.Frustum(Vector3.zero, 0f, radius, tip, sides);
+            // trzon w kilku segmentach (fasety na różnych wysokościach) — liniowe zwężenie, krawędzie proste
+            float[] rings = { tip, Mathf.Lerp(tip, waistY, 0.4f), waistY, shaftTop };
+            for (int i = 0; i < rings.Length - 1; i++)
+                body.Frustum(new Vector3(0f, rings[i], 0f), RadiusAt(rings[i]), RadiusAt(rings[i + 1]), rings[i + 1] - rings[i], sides);
+            accent.Frustum(new Vector3(0f, shaftTop, 0f), RadiusAt(shaftTop), 0f, cap, sides);
+
+            // świecące linie wzdłuż czterech pionowych krawędzi trzonu (lekko na zewnątrz)
+            float seam = Mathf.Max(0.14f, radius * 0.08f); // dość gruba, by z bloomem była widoczna z daleka (nocą)
+            for (int i = 0; i < sides; i++)
             {
-                var rotation = Quaternion.Euler(0f, i * 90f, 0f);
-                light.Box(rotation * new Vector3(0f, 0f, half) + Vector3.up * 0.6f, new Vector3(0.5f, 0.5f, 0.2f) * half, rotation);
+                float a = i * Mathf.PI * 2f / sides;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 EdgeAt(float y) => dir * (RadiusAt(y) + seam * 0.5f) + Vector3.up * y;
+                // dwa odcinki: krawędź łamie się w talii
+                foreach (var (y0, y1) in new[] { (tip, waistY), (waistY, shaftTop) })
+                {
+                    Vector3 from = EdgeAt(y0), to = EdgeAt(y1);
+                    light.Box((from + to) * 0.5f, new Vector3(seam, seam, Vector3.Distance(from, to)),
+                        Quaternion.LookRotation(to - from, dir));
+                }
             }
-
-            // dron na górze: wierzch = blok + lina + promień zderzenia
-            float top = L + cableLength + collisionRadius;
-            var droneCenter = new Vector3(0f, top - DroneHalfHeight * droneRadius, 0f);
-            AddDrone(body, accent, light, droneCenter, droneRadius);
-
-            // lina od bloku do spodu drona
-            float cableBottom = L, cableTop = droneCenter.y;
-            if (cableTop > cableBottom)
-                body.Prism(new Vector3(0f, cableBottom, 0f), 0.12f * half, cableTop - cableBottom, 6);
 
             var parts = new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
             ClampToGround(parts);
             return parts;
         }
 
-        static void AddDrone(LowPolyBuilder body, LowPolyBuilder accent, LowPolyBuilder light, Vector3 center, float radius)
-        {
-            body.Octahedron(center, new Vector3(0.55f, DroneHalfHeight, 0.55f) * radius);
-            for (int i = 0; i < 4; i++)
-            {
-                float angle = 45f + i * 90f;
-                var rotation = Quaternion.Euler(0f, angle, 0f);
-                Vector3 dir = rotation * Vector3.forward;
-                body.Box(center + dir * 0.45f * radius, new Vector3(0.12f, 0.08f, 0.5f) * radius, rotation);
-                accent.Prism(center + dir * 0.78f * radius + Vector3.up * 0.04f * radius, 0.2f * radius, 0.05f * radius, 6);
-            }
-            light.Octahedron(center + Vector3.down * 0.3f * radius, new Vector3(0.14f, 0.14f, 0.14f) * radius);
-        }
-
-        /// <summary>Crawler: sześciokątny korpus na 6 nogach, pas ostrzegawczy, światło na grzbiecie. Stopy na y = 0.</summary>
+        /// <summary>
+        /// Crawler: niska, fasetowana skorupa (sześciokąt) na czterech cienkich nogach, świecąca szczelina dookoła skorupy,
+        /// zwieńczenie — płaski ostrosłup. Stopy na y = 0.
+        /// </summary>
         public static MeshData[] Crawler(float radius, float height)
         {
             var body = new LowPolyBuilder();
             var accent = new LowPolyBuilder();
             var light = new LowPolyBuilder();
 
-            float bodyBottom = height * 0.35f, bodyHeight = height * 0.38f;
-            body.Prism(new Vector3(0f, bodyBottom, 0f), radius * 0.72f, bodyHeight, 6, Mathf.PI / 6f);
-            accent.Prism(new Vector3(0f, bodyBottom + bodyHeight, 0f), radius * 0.55f, height * 0.08f, 6, Mathf.PI / 6f);
+            float shellBottom = height * 0.35f, shellHeight = height * 0.38f;
+            float shellRadius = radius * 0.8f, shellTopRadius = radius * 0.45f;
+            body.Frustum(new Vector3(0f, shellBottom, 0f), shellRadius, shellTopRadius, shellHeight, 6);
+            accent.Frustum(new Vector3(0f, shellBottom + shellHeight, 0f), shellTopRadius, 0f, height * 0.22f, 6);
+            // świecąca szczelina wokół dolnej krawędzi skorupy
+            light.Frustum(new Vector3(0f, shellBottom - height * 0.03f, 0f), shellRadius * 1.03f, shellRadius * 1.03f,
+                height * 0.05f, 6);
 
-            for (int i = 0; i < 6; i++)
+            // cztery cienkie, skośne nogi
+            for (int i = 0; i < 4; i++)
             {
-                float angle = i * 60f;
-                var rotation = Quaternion.Euler(0f, angle, 0f);
-                Vector3 dir = rotation * Vector3.forward;
-                // noga: skośna belka od korpusu do ziemi
-                Vector3 hip = dir * radius * 0.6f + Vector3.up * bodyBottom;
-                Vector3 foot = dir * radius * 0.95f;
-                Vector3 mid = (hip + foot) * 0.5f;
-                float length = Vector3.Distance(hip, foot);
+                var dir = Quaternion.Euler(0f, 45f + i * 90f, 0f) * Vector3.forward;
+                Vector3 hip = dir * radius * 0.55f + Vector3.up * shellBottom;
+                Vector3 foot = dir * radius * 1.0f;
                 var legRotation = Quaternion.LookRotation(foot - hip, Vector3.up);
-                body.Box(mid, new Vector3(0.14f * radius, 0.14f * radius, length), legRotation);
+                body.Box((hip + foot) * 0.5f, new Vector3(0.07f * radius, 0.07f * radius, Vector3.Distance(hip, foot)), legRotation);
             }
-            light.Prism(new Vector3(0f, bodyBottom + bodyHeight + height * 0.08f, 0f), radius * 0.16f, height * 0.12f, 6);
 
             var parts = new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
             ClampToGround(parts);
@@ -122,7 +131,7 @@ namespace ToTheStars.Core.Obstacles
             return builder.ToMeshData();
         }
 
-        /// <summary>Końce nóg mogą lekko schodzić pod ziemię (grubość belki) — przesuwamy model, by stopy były na y = 0.</summary>
+        /// <summary>Najniższy punkt modelu na y = 0 (np. końce nóg, ostrze monolitu).</summary>
         static void ClampToGround(MeshData[] parts)
         {
             float minY = float.MaxValue;

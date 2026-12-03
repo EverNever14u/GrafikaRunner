@@ -66,6 +66,34 @@ namespace ToTheStars.Core.Obstacles
             }
         }
 
+        /// <summary>
+        /// Ścięty ostrosłup o podstawie n-kąta foremnego, oś pionowa (y): promień zmienia się od <paramref name="bottomRadius"/>
+        /// do <paramref name="topRadius"/>. Promień 0 = czubek (ostrosłup ostrzem w dół lub w górę).
+        /// </summary>
+        public void Frustum(Vector3 baseCenter, float bottomRadius, float topRadius, float height, int sides, float angleOffset = 0f)
+        {
+            const float eps = 1e-5f;
+            var bottom = new Vector3[sides];
+            var top = new Vector3[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = angleOffset + i * Mathf.PI * 2f / sides;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                bottom[i] = baseCenter + dir * bottomRadius;
+                top[i] = baseCenter + dir * topRadius + Vector3.up * height;
+            }
+            Vector3 center = baseCenter + Vector3.up * height * 0.5f;
+            if (bottomRadius > eps) Face(Vector3.down, bottom);
+            if (topRadius > eps) Face(Vector3.up, top);
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                if (bottomRadius <= eps) FaceAwayFrom(center, baseCenter, top[j], top[i]);
+                else if (topRadius <= eps) FaceAwayFrom(center, bottom[i], bottom[j], top[i]);
+                else FaceAwayFrom(center, bottom[i], bottom[j], top[j], top[i]);
+            }
+        }
+
         /// <summary>Ośmiościan (spłaszczony wg <paramref name="scale"/>).</summary>
         public void Octahedron(Vector3 center, Vector3 scale)
         {

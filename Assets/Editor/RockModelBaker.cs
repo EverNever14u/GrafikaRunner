@@ -78,8 +78,11 @@ namespace ToTheStars.EditorTools
             var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (material != null) return material;
             material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            material.SetColor("_BaseColor", new Color(0.47f, 0.38f, 0.33f));
-            material.SetFloat("_Smoothness", 0.1f);
+            // piaskowiec z koloru piasku (ModelPalette) — skały należą do pustyni
+            var sand = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Sand.mat");
+            Color sandColor = sand != null ? sand.GetColor("_BaseColor") : new Color(0.81f, 0.55f, 0.26f);
+            ModelPaletteApplier.Apply(material,
+                new Core.Game.ModelMaterial(Core.Game.ModelPalette.Sandstone(sandColor), Core.Game.ModelPalette.SandstoneSmoothness));
             AssetDatabase.CreateAsset(material, MaterialPath);
             return material;
         }

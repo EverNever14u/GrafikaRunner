@@ -17,11 +17,22 @@ namespace ToTheStars.Runtime.Obstacles
         MaterialPropertyBlock block;
         float phase;
 
+        /// <summary>Kolor pulsowania (HDR).</summary>
+        public Color Emission => color;
+        /// <summary>Najniższa jasność pulsowania (0–1).</summary>
+        public float Minimum => minimum;
+
         public void Configure(int submeshIndex, Color emission, float hz)
         {
             submesh = submeshIndex;
             color = emission;
             frequency = hz;
+        }
+
+        public void Configure(int submeshIndex, Color emission, float hz, float minimumBrightness)
+        {
+            Configure(submeshIndex, emission, hz);
+            minimum = Mathf.Clamp01(minimumBrightness);
         }
 
         void Awake()

@@ -76,15 +76,27 @@ namespace ToTheStars.Tests.EditMode.Ship
         }
 
         [Test]
-        public void Fins_AreTall_AndSitOnWingTips()
+        public void Fins_AreLowAndSwept_AndSitOnWingTips()
         {
+            // Etap 9g: elegantsza, smuklejsza sylwetka — niskie, mocno odchylone do tyłu stateczniki (wcześniej wysokie, ≥ 0.6)
             var p = Build();
 
-            Assert.GreaterOrEqual(p.FinTip.y - p.FinBaseFront.y, 0.6f, "fins must be clearly visible");
+            float finHeight = p.FinTip.y - p.FinBaseFront.y;
+            Assert.That(finHeight, Is.InRange(0.25f, 0.5f), "subtle fins");
+            Assert.Less(p.FinTip.z, p.FinBaseBack.z, "fin tip swept back behind its base");
             // podstawa statecznika leży na krawędzi końca skrzydła (górna powierzchnia) — nie wisi w powietrzu
             foreach (var basePoint in new[] { p.FinBaseFront, p.FinBaseBack })
                 Assert.Less(DistanceToSegment(basePoint, p.WingTipFront, p.WingTipBack), 0.02f, $"fin base {basePoint}");
             Assert.GreaterOrEqual(Vector3.Distance(p.FinBaseFront, p.FinBaseBack), 0.5f, "fin base spans the wing tip");
+        }
+
+        [Test]
+        public void Wings_AreSweptBack_LikeAnArrowhead()
+        {
+            var p = Build();
+            Assert.Less(p.WingTipFront.z, -0.7f, "the wing's leading edge sweeps far back — arrowhead silhouette");
+            var v = AllVertices(p);
+            Assert.GreaterOrEqual(v.Max(q => q.z), 2.6f, "long, sharp nose");
         }
 
         static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b)

@@ -57,6 +57,25 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         }
 
         [Test]
+        public void Rocks_AreWindCarved_AllLeaningTheSameWay()
+        {
+            // Etap 9g: ventyfakty — górna część przesunięta z wiatrem (+x), dolna szeroka; wspólny kierunek dla wszystkich skał
+            for (int seed = 0; seed < 10; seed++)
+            {
+                // środek zasięgu w x (sylwetka), a nie średnia wierzchołków — duże płaskie ściany mają ich nierówno dużo
+                var v = RockMeshBuilder.Build(seed).vertices;
+                float Mid(System.Func<Vector3, bool> where)
+                {
+                    var s = v.Where(where).ToArray();
+                    return 0.5f * (s.Min(p => p.x) + s.Max(p => p.x));
+                }
+                float top = Mid(p => p.y > 0.7f);
+                float bottom = Mid(p => p.y < 0.3f);
+                Assert.Greater(top, bottom + 0.05f, $"seed={seed}");
+            }
+        }
+
+        [Test]
         public void Rock_IsLowPoly()
         {
             Assert.That(RockMeshBuilder.Build(1).triangles.Length / 3, Is.InRange(24, 200));

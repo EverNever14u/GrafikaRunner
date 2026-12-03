@@ -27,8 +27,8 @@ namespace ToTheStars.Core.Obstacles
                 points[i] = Vector3.Scale(points[i].normalized * bump, stretch);
             }
 
-            // „ociosanie”: kilka losowych płaszczyzn ścina wierzchołki → duże, płaskie, nieregularne ściany
-            int cuts = rng.Next(3, 6);
+            // „ociosanie”: losowe płaszczyzny ścinają wierzchołki → duże, płaskie, nieregularne ściany (więcej cięć = mniej detalu)
+            int cuts = rng.Next(5, 8);
             for (int c = 0; c < cuts; c++)
             {
                 var normal = new Vector3(Range(rng, -1f, 1f), Range(rng, -0.2f, 1f), Range(rng, -1f, 1f)).normalized;
@@ -39,6 +39,8 @@ namespace ToTheStars.Core.Obstacles
                     if (d > offset) points[i] -= (d - offset) * normal;
                 }
             }
+
+            float lean = Range(rng, 0.5f, 0.65f);
 
             // płaski spód i normalizacja: osobno w x i z, żeby model sięgał dokładnie ±1 w obu osiach —
             // wtedy skala modelu odpowiada półosiom elipsy zderzenia (model nie jest węższy niż strefa zderzenia)
@@ -61,6 +63,20 @@ namespace ToTheStars.Core.Obstacles
             float cz = 0.5f * (minZ + maxZ), hz = 0.5f * (maxZ - minZ);
             for (int i = 0; i < points.Count; i++)
                 points[i] = new Vector3((points[i].x - cx) / hx, points[i].y / maxY, (points[i].z - cz) / hz);
+
+            // „wyrzeźbione przez wiatr” (ventyfakt): gotowa bryła pochylona z wiatrem (+x) — wspólny kierunek dla wszystkich
+            // skał; ścinanie, więc płaskie ściany zostają płaskie. Potem ponownie dokładnie ±1 w osi x (strefa zderzenia).
+            float sMinX = float.MaxValue, sMaxX = float.MinValue;
+            for (int i = 0; i < points.Count; i++)
+            {
+                var p = points[i];
+                p.x += lean * (p.y - 0.5f);
+                points[i] = p;
+                sMinX = Math.Min(sMinX, p.x); sMaxX = Math.Max(sMaxX, p.x);
+            }
+            float scx = 0.5f * (sMinX + sMaxX), shx = 0.5f * (sMaxX - sMinX);
+            for (int i = 0; i < points.Count; i++)
+                points[i] = new Vector3((points[i].x - scx) / shx, points[i].y, points[i].z);
 
             return FlatShaded(points, faces);
         }

@@ -1,4 +1,5 @@
 using System.IO;
+using ToTheStars.Core.Game;
 using ToTheStars.Core.Obstacles;
 using ToTheStars.Runtime;
 using ToTheStars.Runtime.Obstacles;
@@ -24,12 +25,12 @@ namespace ToTheStars.EditorTools
             if (!AssetDatabase.IsValidFolder("Assets/Models")) AssetDatabase.CreateFolder("Assets", "Models");
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Models", "Enemies");
 
-            var body = LitMaterial("EnemyBody", new Color(0.17f, 0.19f, 0.23f), 0.55f);
-            var accent = LitMaterial("EnemyAccent", new Color(1f, 0.72f, 0.08f), 0.3f);
-            // drony w innym kolorze niż naziemne crawlery — rozpoznawalne z daleka na tle piasku
-            var droneBody = LitMaterial("DroneBody", new Color(0.08f, 0.62f, 0.72f), 0.6f);
-            var droneLight = EmissiveMaterial("EnemyLightRed", new Color(1f, 0.12f, 0.05f));
-            var crawlerLight = EmissiveMaterial("EnemyLightOrange", new Color(1f, 0.45f, 0.05f));
+            // kolory z jednej palety (ModelPalette): ciemny grafit + jedno ciepłe czerwone światło zagrożenia
+            var body = PaletteMaterial("EnemyBody", ModelPalette.EnemyBody);
+            var accent = PaletteMaterial("EnemyAccent", ModelPalette.EnemyAccent);
+            var droneBody = PaletteMaterial("DroneBody", ModelPalette.DroneBody);
+            var droneLight = PaletteMaterial("EnemyLightRed", ModelPalette.EnemyLight);
+            var crawlerLight = PaletteMaterial("EnemyLightOrange", ModelPalette.EnemyLight);
             var shadow = ShadowMaterial();
 
             var defaults = new EncounterSettings();
@@ -45,9 +46,9 @@ namespace ToTheStars.EditorTools
             File.WriteAllText($"{Folder}/Crawler.obj", Core.Ship.ObjExporter.Export("Crawler", crawlerParts, EnemyMeshBuilder.PartNames));
 
             SavePrefab($"{Folder}/Drone.prefab", droneMesh, new[] { droneBody, accent, droneLight },
-                go => Ensure<BlinkingLight>(go).Configure(2, new Color(1f, 0.12f, 0.05f) * 6f, 2.5f));
+                go => Ensure<BlinkingLight>(go).Configure(2, ModelPalette.EnemyBlink, 2.5f, ModelPalette.EnemyBlinkMinimum));
             SavePrefab($"{Folder}/Crawler.prefab", crawlerMesh, new[] { body, accent, crawlerLight },
-                go => Ensure<BlinkingLight>(go).Configure(2, new Color(1f, 0.45f, 0.05f) * 6f, 1.5f));
+                go => Ensure<BlinkingLight>(go).Configure(2, ModelPalette.EnemyBlink, 1.5f, ModelPalette.EnemyBlinkMinimum));
             SavePrefab($"{Folder}/DroneShadow.prefab", shadowMesh, new[] { shadow }, go =>
             {
                 var r = go.GetComponent<MeshRenderer>();
@@ -60,32 +61,18 @@ namespace ToTheStars.EditorTools
             Debug.Log($"Enemy models baked in {Folder}");
         }
 
-        static Material LitMaterial(string name, Color color, float smoothness)
+        /// <summary>Materiał z palety: istniejący dostaje kolory z palety, brakujący jest tworzony (URP Lit).</summary>
+        static Material PaletteMaterial(string name, ModelMaterial p)
         {
             string path = $"Assets/Materials/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
-            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            m.SetColor("_BaseColor", color);
-            m.SetFloat("_Smoothness", smoothness);
-            AssetDatabase.CreateAsset(m, path);
+            bool isNew = m == null;
+            if (isNew) m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            ModelPaletteApplier.Apply(m, p);
+            if (isNew) AssetDatabase.CreateAsset(m, path);
+            else EditorUtility.SetDirty(m);
             return m;
         }
-
-        static Material EmissiveMaterial(string name, Color color)
-        {
-            string path = $"Assets/Materials/{name}.mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
-            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            m.SetColor("_BaseColor", color * 0.5f);
-            m.EnableKeyword("_EMISSION");
-            m.SetColor("_EmissionColor", color * 4f);
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            AssetDatabase.CreateAsset(m, path);
-            return m;
-        }
-
         /// <summary>Półprzezroczysty czarny (URP Unlit, Transparent) — cień drona na piasku.</summary>
         static Material ShadowMaterial()
         {
