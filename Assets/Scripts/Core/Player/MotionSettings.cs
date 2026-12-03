@@ -33,7 +33,7 @@ namespace ToTheStars.Core.Player
         [Tooltip("Powyżej tej prędkości do przodu skręt przyspiesza proporcjonalnie (szybciej lecisz → szybciej skręcasz) [m/s].")]
         public float lateralReferenceSpeed = 25f;
         [Tooltip("Maksymalny mnożnik przyspieszenia i prędkości bocznej przy dużej prędkości.")]
-        public float lateralMaxMultiplier = 2.2f;
+        public float lateralMaxMultiplier = 3f;
         [Tooltip("Jak mocno boczne nachylenie spycha statek (0 = wcale, 1 = pełna grawitacja).")]
         [Range(0f, 1f)] public float lateralSlopeInfluence = 0.3f;
         [Tooltip("Skuteczność skrętu w powietrzu (0..1).")]

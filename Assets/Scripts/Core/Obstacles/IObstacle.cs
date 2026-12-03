@@ -10,15 +10,20 @@ namespace ToTheStars.Core.Obstacles
         public readonly float BottomY;
         /// <summary>Wysokość kadłuba (od spodu do góry).</summary>
         public readonly float Height;
+        /// <summary>Promień kadłuba w przód/tył (głębokość) — końce „paska” statku są zaokrąglone tym promieniem.</summary>
         public readonly float Radius;
+        /// <summary>Półszerokość statku (w x) — ≥ <see cref="Radius"/>; statek = poziomy pasek o tej półszerokości.</summary>
+        public readonly float HalfWidth;
         /// <summary>Czas symulacji [s] — dla przeszkód ruchomych.</summary>
         public readonly float Time;
 
         public float TopY => BottomY + Height;
 
-        public ShipSweep(float x0, float z0, float x1, float z1, float bottomY, float height, float radius, float time)
+        public ShipSweep(float x0, float z0, float x1, float z1, float bottomY, float height, float radius, float time,
+            float halfWidth = 0f)
         {
             X0 = x0; Z0 = z0; X1 = x1; Z1 = z1; BottomY = bottomY; Height = height; Radius = radius; Time = time;
+            HalfWidth = Math.Max(halfWidth, radius);
         }
     }
 

@@ -42,7 +42,7 @@ namespace ToTheStars.Core.Player
             {
                 var next = model.Step(s, new PlayerInput(0f), dt);
                 var sweep = new ShipSweep(s.X, s.Z, next.X, next.Z, next.Y + ship.shipClearance, ship.shipHeight,
-                    ship.shipRadius, time + (i + 1) * dt);
+                    ship.shipDepth, time + (i + 1) * dt, ship.shipRadius);
                 if (obstacles.FirstHit(sweep) >= 0) return new DashPrediction(end, true);
                 s = next;
             }

@@ -206,7 +206,7 @@ namespace ToTheStars.Tests.EditMode.Terrain
         [Test]
         public void DefaultGame_IsLong()
         {
-            Assert.AreEqual(5000f, new DuneFieldSettings().trackLength, 1e-3f);
+            Assert.AreEqual(10000f, new DuneFieldSettings().trackLength, 1e-3f, "Etap 10a: ~3 min run");
         }
 
         [Test]

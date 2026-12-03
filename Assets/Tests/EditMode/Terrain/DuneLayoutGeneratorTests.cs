@@ -215,5 +215,57 @@ namespace ToTheStars.Tests.EditMode.Terrain
             Assert.AreEqual(14f, DuneLayoutGenerator.MaxFreeGap(intervals, -20f, 20f), 1e-5f);
             Assert.AreEqual(40f, DuneLayoutGenerator.MaxFreeGap(new List<(float, float)>(), -20f, 20f), 1e-5f);
         }
+
+        // ---------- tempo trasy (Etap 10a): odstępy w czasie reakcji ----------
+
+        static TrackPace Pace(DuneFieldSettings s) => new TrackPace(30f, 75f, s.trackLength);
+
+        [Test]
+        public void Ridges_FreeGapGrowsWithSpeed_SameReactionTime()
+        {
+            var pace = Pace(S);
+            bool sawWideGap = false;
+            for (int seed = 0; seed < SeedCount; seed++)
+            {
+                var ridges = new DuneLayoutGenerator(S, seed, pace).Generate()
+                    .Where(f => f.Kind == DuneKind.Ridge).OrderBy(f => f.CrestZ).ToList();
+                for (int i = 1; i < ridges.Count; i++)
+                {
+                    float from = ridges[i - 1].MaxZ, gap = ridges[i].MinZ - from;
+                    float scale = pace.Scale(from);
+                    Assert.GreaterOrEqual(gap, S.ridgeGapMin * scale - 0.05f, $"seed {seed}, z={from}: gap shorter than the reaction time");
+                    Assert.LessOrEqual(gap, S.ridgeGapMax * scale + 0.05f, $"seed {seed}, z={from}");
+                    if (gap > S.ridgeGapMax + 1f) sawWideGap = true;
+                }
+            }
+            Assert.IsTrue(sawWideGap, "far along the track gaps are wider than at the start");
+        }
+
+        [Test]
+        public void SingleDunes_GetSparser_WhereTheShipIsFaster()
+        {
+            // prawie bez grzbietów — żeby porównywać tę samą wolną powierzchnię na początku i na końcu
+            var s = new DuneFieldSettings { ridgeGapMin = 4000f, ridgeGapMax = 4000f };
+            var pace = Pace(s);
+            float mid = 0.5f * (s.startFlatLength + s.DuneZoneEnd);
+            int early = 0, late = 0;
+            for (int seed = 0; seed < SeedCount; seed++)
+                foreach (var f in new DuneLayoutGenerator(s, seed, pace).Generate().Where(f => f.Kind == DuneKind.Single))
+                    if (f.CrestZ < mid) early++; else late++;
+            // średnie tempo: pierwsza połowa ×1.375, druga ×2.125 → na metr ok. 0.65 tylu wydm
+            Assert.Less(late, early * 0.8f, "fewer small dunes per metre at high speed — same number per second");
+        }
+
+        [Test]
+        public void PacedLayout_KeepsAllRules()
+        {
+            var pace = Pace(S);
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var layout = new DuneLayoutGenerator(S, seed, pace).Generate();
+                Assert.IsTrue(layout.Any(f => f.Kind == DuneKind.Ridge));
+                AssertPassableGap(layout, S);
+            }
+        }
     }
 }

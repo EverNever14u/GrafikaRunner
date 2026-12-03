@@ -286,5 +286,59 @@ namespace ToTheStars.Tests.EditMode.Obstacles
             bad.drones.altitudeMin = 1f; // dron tak nisko trafiłby statek jadący po ziemi
             Assert.Throws<ArgumentException>(() => bad.Validate(T.trackHalfWidth, R));
         }
+
+        // ---------- tempo trasy (Etap 10a): przeszkody na sekundę, nie na metr ----------
+
+        static ObstacleLayout Paced(int seed, out TrackPace pace)
+        {
+            pace = new TrackPace(30f, 75f, T.trackLength);
+            var field = new DuneField(T, seed, pace);
+            return new ObstacleLayoutGenerator(R, E, field, R.startClearance, T.DuneZoneEnd, seed).Generate();
+        }
+
+        static float LateToEarly(IEnumerable<float> zs, float mid)
+        {
+            var list = zs.ToList();
+            float early = list.Count(z => z < mid), late = list.Count(z => z >= mid);
+            return late / Math.Max(1f, early);
+        }
+
+        [Test]
+        public void Pace_ThinsObstaclesOutWhereTheShipIsFaster()
+        {
+            float mid = 0.5f * (R.startClearance + T.DuneZoneEnd);
+            var metre = new List<float>();
+            var paced = new List<float>();
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var a = Generate(seed).layout;
+                metre.AddRange(a.Drones.Select(d => d.Z).Concat(a.Crawlers.Select(c => c.Z)).Concat(a.Rocks.Select(r => r.Z)));
+                var b = Paced(seed, out _);
+                paced.AddRange(b.Drones.Select(d => d.Z).Concat(b.Crawlers.Select(c => c.Z)).Concat(b.Rocks.Select(r => r.Z)));
+            }
+            Assert.Less(LateToEarly(paced, mid), 0.75f * LateToEarly(metre, mid),
+                "at high speed fewer obstacles per metre — difficulty grows gently per second, not twice over");
+        }
+
+        [Test]
+        public void Pace_KeepsDronesAndCrawlersApart_ByReactionTime()
+        {
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var layout = Paced(seed, out var pace);
+                var drones = layout.Drones;
+                for (int i = 0; i < drones.Count; i++)
+                    for (int j = i + 1; j < drones.Count; j++)
+                    {
+                        float dx = drones[i].CenterX - drones[j].CenterX, dz = drones[i].Z - drones[j].Z;
+                        float min = E.drones.minSpacing * pace.Scale(Math.Min(drones[i].Z, drones[j].Z));
+                        Assert.GreaterOrEqual(Math.Sqrt(dx * dx + dz * dz), min - 1e-3f, $"seed {seed}");
+                    }
+                var crawlers = layout.Crawlers;
+                for (int i = 1; i < crawlers.Count; i++)
+                    Assert.GreaterOrEqual(crawlers[i].Z - crawlers[i - 1].Z,
+                        E.crawlers.minSpacingZ * pace.Scale(crawlers[i - 1].Z) - 1e-3f, $"seed {seed}");
+            }
+        }
     }
 }

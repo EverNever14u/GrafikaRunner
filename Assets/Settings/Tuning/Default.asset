@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Default
   m_EditorClassIdentifier: ToTheStars.Runtime::ToTheStars.Runtime.Config.GameTuning
   terrain:
-    trackLength: 5000
+    trackLength: 10000
     trackHalfWidth: 36
     startFlatLength: 40
     blendLength: 30
@@ -42,8 +42,8 @@ MonoBehaviour:
     ridgeCurveWavelengthMax: 90
     ridgeExtraHalfWidth: 60
     ridgeEdgeFade: 20
-    singlesPer10000m2: 7
-    singleMinPer10000m2: 2.5
+    singlesPer10000m2: 3
+    singleMinPer10000m2: 1
     attemptsPerSingle: 30
     singleHalfWidthMin: 8
     singleHalfWidthMax: 18
@@ -89,8 +89,9 @@ MonoBehaviour:
     variantCount: 3
     rockVisualScale: 1.35
     shipRadius: 1.1
-    shipClearance: 0.3
-    shipHeight: 0.9
+    shipClearance: 0.65
+    shipHeight: 0.2
+    shipDepth: 0.15
   encounters:
     sections:
       firstSectionLength: 150
@@ -186,7 +187,7 @@ MonoBehaviour:
     lateralDamping: 4
     maxLateralSpeed: 16
     lateralReferenceSpeed: 25
-    lateralMaxMultiplier: 2.2
+    lateralMaxMultiplier: 3
     lateralSlopeInfluence: 0.3
     airControl: 0.5
     trackHalfWidth: 36

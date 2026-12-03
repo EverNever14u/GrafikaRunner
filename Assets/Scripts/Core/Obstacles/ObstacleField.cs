@@ -41,8 +41,35 @@ namespace ToTheStars.Core.Obstacles
                 }
         }
 
-        /// <summary>Indeks pierwszej trafionej przeszkody (−1 = brak).</summary>
+        /// <summary>Odstęp kółek, którymi próbkujemy szerokość statku [m] — dużo mniej niż najmniejszy wymiar przeszkody.</summary>
+        const float WidthSampleSpacing = 0.4f;
+
+        /// <summary>
+        /// Indeks pierwszej trafionej przeszkody (−1 = brak). Szeroki statek (<see cref="ShipSweep.HalfWidth"/> &gt; promień)
+        /// to poziomy pasek: sprawdzamy rząd małych kółek o promieniu głębokości rozłożonych na całą szerokość.
+        /// </summary>
         public int FirstHit(in ShipSweep sweep)
+        {
+            float half = sweep.HalfWidth - sweep.Radius;
+            if (half <= 1e-4f) return FirstHitSingle(sweep);
+
+            int samples = Math.Max(2, (int)Math.Ceiling(2f * half / WidthSampleSpacing) + 1);
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int k = 0; k < samples; k++)
+            {
+                float dx = -half + 2f * half * k / (samples - 1);
+                var part = new ShipSweep(sweep.X0 + dx, sweep.Z0, sweep.X1 + dx, sweep.Z1, sweep.BottomY, sweep.Height,
+                    sweep.Radius, sweep.Time);
+                int hit = FirstHitSingle(part);
+                if (hit < 0) continue;
+                float d = Math.Abs(0.5f * (all[hit].MinZ + all[hit].MaxZ) - sweep.Z0);
+                if (d < bestDistance) { bestDistance = d; best = hit; }
+            }
+            return best;
+        }
+
+        int FirstHitSingle(in ShipSweep sweep)
         {
             float zMin = Math.Min(sweep.Z0, sweep.Z1) - sweep.Radius, zMax = Math.Max(sweep.Z0, sweep.Z1) + sweep.Radius;
             int best = -1;

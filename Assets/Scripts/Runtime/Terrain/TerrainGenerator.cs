@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ToTheStars.Core.Game;
+using ToTheStars.Core.Player;
 using ToTheStars.Core.Terrain;
 using ToTheStars.Runtime.Config;
 using UnityEngine;
@@ -68,6 +69,7 @@ namespace ToTheStars.Runtime.Terrain
         // wartości domyślne, gdy w scenie nie ma GameConfig (np. w testach)
         [NonSerialized] readonly DuneFieldSettings fallbackTerrain = new DuneFieldSettings();
         [NonSerialized] readonly BankSettings fallbackBanks = new BankSettings();
+        [NonSerialized] readonly ProgressionSettings fallbackProgression = new ProgressionSettings();
         TuningBinding tuning;
 
         public DuneField Field { get; private set; }
@@ -76,6 +78,8 @@ namespace ToTheStars.Runtime.Terrain
         /// <summary>Ustawienia toru z aktywnego presetu — można je zmienić przed <see cref="Generate"/>.</summary>
         public DuneFieldSettings FieldSettings => tuning?.Current != null ? tuning.Current.Terrain : fallbackTerrain;
         public BankSettings BankSettings => tuning?.Current != null ? tuning.Current.Banks : fallbackBanks;
+        /// <summary>Krzywa prędkości — wyznacza tempo trasy (odstępy wydm i przeszkód w czasie reakcji).</summary>
+        public ProgressionSettings Progression => tuning?.Current != null ? tuning.Current.Progression : fallbackProgression;
 
         public int TotalChunkCount => columns * rows;
         public int ActiveChunkCount => chunks.Count;
@@ -115,7 +119,7 @@ namespace ToTheStars.Runtime.Terrain
 
         string generatedSnapshot;
 
-        string TerrainSnapshot() => JsonUtility.ToJson(FieldSettings) + JsonUtility.ToJson(BankSettings);
+        string TerrainSnapshot() => JsonUtility.ToJson(FieldSettings) + JsonUtility.ToJson(BankSettings) + JsonUtility.ToJson(Progression);
 
         public void SetStreamTarget(Transform target) => streamTarget = target;
 
@@ -127,7 +131,7 @@ namespace ToTheStars.Runtime.Terrain
         public void Generate(int seed)
         {
             var banks = BankSettings;
-            Field = new DuneField(FieldSettings, seed);
+            Field = new DuneField(FieldSettings, seed, TrackPace.From(Progression, FieldSettings.trackLength));
             // za rampą (gdy góra opadnie) dalekie wydmy na całej szerokości — tło dla startu w gwiazdy
             Surface = new BankedSurface(Field, banks, seed, Field.TrackEnd + FieldSettings.mountainBackLength);
             generatedSnapshot = TerrainSnapshot();

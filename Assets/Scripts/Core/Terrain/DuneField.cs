@@ -28,10 +28,13 @@ namespace ToTheStars.Core.Terrain
         public float MountainStart => s.MountainStart;
         public float PeakHeight => s.peakHeight;
         public IReadOnlyList<DuneFeature> Features => features;
+        /// <summary>Tempo trasy, z którym wygenerowano wydmy — przeszkody liczą odstępy tak samo.</summary>
+        public TrackPace Pace { get; private set; } = TrackPace.Constant;
 
-        public DuneField(DuneFieldSettings settings, int seed)
-            : this(settings, seed, GenerateLayout(settings, seed))
+        public DuneField(DuneFieldSettings settings, int seed, TrackPace pace = null)
+            : this(settings, seed, GenerateLayout(settings, seed, pace))
         {
+            Pace = pace ?? TrackPace.Constant;
         }
 
         public DuneField(DuneFieldSettings settings, int seed, IReadOnlyList<DuneFeature> features)
@@ -71,11 +74,11 @@ namespace ToTheStars.Core.Terrain
         /// <summary>Teren bez wydm (nierówności + góra).</summary>
         public float BaseHeight(float x, float z) => BaseSample(x, z).Height;
 
-        static IReadOnlyList<DuneFeature> GenerateLayout(DuneFieldSettings settings, int seed)
+        static IReadOnlyList<DuneFeature> GenerateLayout(DuneFieldSettings settings, int seed, TrackPace pace)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings));
             settings.Validate();
-            return new DuneLayoutGenerator(settings, seed).Generate();
+            return new DuneLayoutGenerator(settings, seed, pace).Generate();
         }
 
         /// <summary>Referencyjna implementacja bez indeksu — do testów.</summary>

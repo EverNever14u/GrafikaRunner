@@ -13,7 +13,7 @@ namespace ToTheStars.Core.Terrain
     {
         [Header("Tor")]
         [Tooltip("Długość trasy [m] — jedyny parametr do zmiany długości gry (góra, strefy wydm i skał, rytm gęstości wynikają z niej).")]
-        public float trackLength = 5000f;
+        public float trackLength = 10000f;
         [Tooltip("Połowa szerokości pasa jazdy. Jedyny parametr do zmiany przy poszerzaniu toru.")]
         public float trackHalfWidth = 36f;
         public float startFlatLength = 40f;
@@ -60,9 +60,9 @@ namespace ToTheStars.Core.Terrain
 
         [Header("Wydmy pojedyncze (omijalne)")]
         [Tooltip("Docelowa liczba wydm na 10 000 m² wolnego terenu (przy gęstości odcinka = 1).")]
-        public float singlesPer10000m2 = 7f;
+        public float singlesPer10000m2 = 3f;
         [Tooltip("Gwarantowane minimum wydm na 10 000 m² wolnego terenu.")]
-        public float singleMinPer10000m2 = 2.5f;
+        public float singleMinPer10000m2 = 1f;
         [Tooltip("Ile prób losowania przypada na jedną docelową wydmę.")]
         public int attemptsPerSingle = 30;
         public float singleHalfWidthMin = 8f;

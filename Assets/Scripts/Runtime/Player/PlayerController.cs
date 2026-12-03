@@ -184,7 +184,7 @@ namespace ToTheStars.Runtime.Player
 
             var o = Obstacles;
             var sweep = new ShipSweep(previous.X, previous.Z, state.X, state.Z,
-                state.Y + o.shipClearance, o.shipHeight, o.shipRadius, SimulationTime);
+                state.Y + o.shipClearance, o.shipHeight, o.shipDepth, SimulationTime, o.shipRadius);
             int hit = field.FirstHit(sweep);
             if (hit < 0) return;
 

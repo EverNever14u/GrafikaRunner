@@ -74,5 +74,25 @@ namespace ToTheStars.Tests.EditMode.Config
                 Assert.IsTrue(asset.IsValid(out string error), $"{path}: {error}");
             }
         }
+
+        /// <summary>Etap 10a: dłuższa, bardziej zręcznościowa trasa — mniej drobnych wydm, unik nadąża za prędkością.</summary>
+        [Test]
+        public void TuningAssetsInProject_AreArcadePaced()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(GameTuning)))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var t = AssetDatabase.LoadAssetAtPath<GameTuning>(path);
+
+                Assert.GreaterOrEqual(t.Terrain.trackLength, 9000f, $"{path}: a longer run (~3 min)");
+                Assert.LessOrEqual(t.Terrain.singlesPer10000m2, 4f, $"{path}: fewer small dunes");
+                Assert.LessOrEqual(t.Terrain.singleMinPer10000m2, 1.5f, $"{path}: fewer small dunes");
+
+                // prędkość boczna rośnie z prędkością do przodu aż do końca trasy — unik nie słabnie przy dużej prędkości
+                var m = t.Motion;
+                Assert.GreaterOrEqual(m.lateralMaxMultiplier, t.Progression.speedAtEnd / m.lateralReferenceSpeed - 1e-3f,
+                    $"{path}: lateral speed keeps up with the top speed");
+            }
+        }
     }
 }

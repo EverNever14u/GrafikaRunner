@@ -948,6 +948,40 @@ h(x, z) = B(x, z)                    — łagodny szum bazowy (1–2 m), nieregu
 - Testy: `CreditsRollTests` (EditMode, 7), `FinaleTests.Credits_RollIn_AndEndWithThanks` + `Credits_TimeIsHidden_WhileTheCreditsRoll` (PlayMode: treść, czas razem z podpowiedzią, podziękowanie
   na środku, reszta za ekranem).
 
+### Etap 10a — Tempo zręcznościowe: dłuższa trasa, odstępy w czasie reakcji (TDD) ✅
+Problem: wszystkie odstępy były w metrach, a gracz odczuwa je w sekundach. Przy 30→75 m/s przerwa między grzbietami
+(70–140 m) kurczyła się z 2,3–4,7 s do 1–2 s, a gęstość przeszkód dodatkowo rosła na metr — trudność rosła podwójnie;
+do tego przy większej prędkości skok jest dłuższy, a lądowanie trafiało w następny grzbiet.
+- **`TrackPace`** (Core/Terrain): prędkość docelowa w miejscu trasy (jak `ProgressiveSpeed`), `Scale(z)` = prędkość / prędkość
+  startowa. Odstępy w presecie = odstępy **na starcie**; dalej generatory mnożą je przez `Scale`, a gęstości dzielą przez `Scale`
+  (tyle samo na sekundę, nie na metr). `TrackPace.Constant` = stare zachowanie (metry) — domyślne, gdy tempa nie podano.
+- `TerrainGenerator` buduje `DuneField(settings, seed, TrackPace.From(Progression, trackLength))`; `DuneField.Pace` przejmuje
+  `ObstacleLayoutGenerator` (i `RockPlacer`). Zmiana krzywej prędkości w presecie regeneruje teren (snapshot).
+- Wydmy: przerwa między grzbietami × `Scale` (na końcu 175–350 m); wydmy pojedyncze ÷ `Scale`, także gwarantowane minimum
+  (liczone w każdym odcinku, żeby dokładanie brakujących nie wyrównywało gęstości).
+- Przeszkody: liczba dronów/crawlerów/skał ÷ `Scale`, minimalne odstępy dronów i crawlerów × `Scale`, dron „za grzbietem”
+  dalej za grzbietem (dłuższy lot).
+- Presety (Default/Fast) i wartości domyślne: **trasa 10 000 m** (~3 min), **wydmy pojedyncze 3 / 10 000 m²** (Fast 4,
+  wcześniej 7/9), minimum 1 (wcześniej 2,5).
+- **Prędkość boczna nadąża za prędkością do końca**: `lateralMaxMultiplier` = prędkość końcowa / `lateralReferenceSpeed`
+  (Default 3, Fast 3,8; wcześniej 2,2 — unik przestawał rosnąć przy ~55 m/s).
+- Testy: `TrackPaceTests` (5), `DuneLayoutGeneratorTests` (+3: przerwa = czas reakcji, rzadsze wydmy przy prędkości, reguły),
+  `ObstacleLayoutGeneratorTests` (+2: mniej przeszkód na metr przy prędkości, odstępy dronów/crawlerów × tempo),
+  `GameTuningTests.TuningAssetsInProject_AreArcadePaced`.
+- Do sprawdzenia w grze: czy 3 minuty to dobra długość, czy przerwy między grzbietami (2,3–4,7 s) nie są za długie/krótkie
+  — strojenie w presecie (`ridgeGapMin/Max`, `singlesPer10000m2`, gęstości przeszkód).
+
+### Etap 10b — Kolizja statku: szeroka, płytka i niska (TDD) ✅
+- Wcześniej statek był walcem r = 1.1 m, wysokość 0.9 m (spód 0.3 m nad terenem). Teraz to **poziomy pasek**:
+  półszerokość `shipRadius` = 1.1 m (bez zmian — unik w bok musi zmieścić cały statek), głębokość `shipDepth` = 0.15 m,
+  wysokość `shipHeight` = 0.2 m, płytka w połowie dawnego kadłuba (`shipClearance` 0.65 → środek 0.75 m jak wcześniej).
+  Otarcia nosem/tyłem i o wierzch/spód przeszkód są wybaczane — bardziej zręcznościowo.
+- `ShipSweep.HalfWidth` (≥ `Radius`, domyślnie = `Radius` — stare wywołania bez zmian); `ObstacleField.FirstHit` sprawdza
+  szeroki statek rzędem kółek o promieniu głębokości co ≤ 0.4 m na całej szerokości (przeszkody są dużo większe, więc nie
+  „przecisną się” między kółkami). Używają tego `PlayerController` i `DashPredictor` (podgląd teleportu).
+- Testy: `ShipHitboxTests` (4): bok statku dalej zahacza, nos 0.5 m przed skałą już nie, płytka mieści się pod blokiem drona,
+  wartości domyślne.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

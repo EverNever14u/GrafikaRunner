@@ -40,16 +40,17 @@ namespace ToTheStars.Core.Obstacles
         readonly IReadOnlyList<DuneFeature> dunes;
         readonly float zStart, zEnd, halfWidth;
         readonly int seed;
+        readonly TrackPace pace;
         readonly Random rng;
 
         public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, DuneField field,
             float zStart, float zEnd, int seed)
-            : this(rocks, encounters, field, field?.Features, zStart, zEnd, seed)
+            : this(rocks, encounters, field, field?.Features, zStart, zEnd, seed, field?.Pace)
         {
         }
 
         public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, ITerrainField field,
-            IReadOnlyList<DuneFeature> dunes, float zStart, float zEnd, int seed)
+            IReadOnlyList<DuneFeature> dunes, float zStart, float zEnd, int seed, TrackPace pace = null)
         {
             rockSettings = rocks ?? throw new ArgumentNullException(nameof(rocks));
             e = encounters ?? throw new ArgumentNullException(nameof(encounters));
@@ -58,6 +59,7 @@ namespace ToTheStars.Core.Obstacles
             this.zStart = zStart;
             this.zEnd = zEnd;
             this.seed = seed;
+            this.pace = pace ?? TrackPace.Constant;
             halfWidth = field.TrackHalfWidth;
             rng = new Random(unchecked(seed * 69069 + 0x5eed));
         }
@@ -65,7 +67,7 @@ namespace ToTheStars.Core.Obstacles
         public ObstacleLayout Generate()
         {
             var sections = new SectionPlanner(e.sections, zStart, zEnd, seed).Plan();
-            var rocks = new RockPlacer(rockSettings, field, zStart, zEnd, seed);
+            var rocks = new RockPlacer(rockSettings, field, zStart, zEnd, seed, pace);
             var drones = new List<DroneSpec>();
             var crawlers = new List<CrawlerSpec>();
 
@@ -112,7 +114,8 @@ namespace ToTheStars.Core.Obstacles
             if (multiplier <= 0f) return;
             var c = e.crawlers;
             float per100m = Lerp(c.per100mStart, c.per100mEnd, progress);
-            int target = (int)Math.Round(per100m * s.Length / 100f * multiplier);
+            // tyle samo na sekundę jazdy, nie na metr — przy większej prędkości rzadziej (Etap 10a)
+            int target = (int)Math.Round(per100m * s.Length / 100f * multiplier / pace.Scale(0.5f * (s.Start + s.End)));
 
             int placed = 0;
             for (int attempt = 0; attempt < target * 30 && placed < target; attempt++)
@@ -121,7 +124,8 @@ namespace ToTheStars.Core.Obstacles
                 if (z - c.radius < zStart || z + c.radius > zEnd) continue;
 
                 bool spaced = true;
-                foreach (var other in crawlers) if (Math.Abs(other.Z - z) < c.minSpacingZ) { spaced = false; break; }
+                foreach (var other in crawlers)
+                    if (Math.Abs(other.Z - z) < c.minSpacingZ * pace.Scale(Math.Min(other.Z, z))) { spaced = false; break; }
                 if (!spaced) continue;
                 if (!rocks.IsClearInZ(z - c.radius - c.rockClearance, z + c.radius + c.rockClearance)) continue;
 
@@ -154,7 +158,8 @@ namespace ToTheStars.Core.Obstacles
             if (multiplier <= 0f) return;
             var d = e.drones;
             float per100m = Lerp(d.per100mStart, d.per100mEnd, progress);
-            int target = (int)Math.Round(per100m * s.Length / 100f * multiplier);
+            // tyle samo na sekundę jazdy, nie na metr — przy większej prędkości rzadziej (Etap 10a)
+            int target = (int)Math.Round(per100m * s.Length / 100f * multiplier / pace.Scale(0.5f * (s.Start + s.End)));
 
             var crests = new List<(float z, float x, bool single)>();
             foreach (var dune in dunes)
@@ -170,7 +175,7 @@ namespace ToTheStars.Core.Obstacles
                 {
                     var crest = crests[rng.Next(crests.Count)];
                     // za grzbietem — tam statek jest w powietrzu po wybiciu (z zapasem na reakcję: zanurkowanie lub unik w bok)
-                    z = crest.z + Range(10f, 25f);
+                    z = crest.z + Range(10f, 25f) * pace.Scale(crest.z); // przy większej prędkości lot jest dłuższy
                     x = crest.single ? Clamp(crest.x + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
                 }
                 else
@@ -184,7 +189,8 @@ namespace ToTheStars.Core.Obstacles
                 foreach (var other in drones)
                 {
                     float dx = other.CenterX - x, dz = other.Z - z;
-                    if (dx * dx + dz * dz < d.minSpacing * d.minSpacing) { spaced = false; break; }
+                    float min = d.minSpacing * pace.Scale(Math.Min(other.Z, z));
+                    if (dx * dx + dz * dz < min * min) { spaced = false; break; }
                 }
                 if (!spaced) continue;
 

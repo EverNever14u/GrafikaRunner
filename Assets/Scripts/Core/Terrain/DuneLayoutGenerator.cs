@@ -19,6 +19,7 @@ namespace ToTheStars.Core.Terrain
         const float BucketSize = 25f;
 
         readonly DuneFieldSettings s;
+        readonly TrackPace pace;
         readonly Random rng;
         readonly List<DuneFeature> features = new List<DuneFeature>();
         // indeks przestrzenny po z — kandydat jest porównywany tylko z wydmami w pobliżu (długie i szerokie tory)
@@ -30,10 +31,13 @@ namespace ToTheStars.Core.Terrain
         /// <summary>Gwarantowana liczba wydm pojedynczych dla ostatnio wygenerowanego układu (z wolnej powierzchni).</summary>
         public int MinimumSingleCount { get; private set; }
 
-        public DuneLayoutGenerator(DuneFieldSettings settings, int seed)
+        /// <param name="pace">Tempo trasy: przerwy między grzbietami rosną, a gęstość wydm pojedynczych maleje z prędkością
+        /// (stały czas na reakcję). Brak = odstępy w metrach jak w ustawieniach.</param>
+        public DuneLayoutGenerator(DuneFieldSettings settings, int seed, TrackPace pace = null)
         {
             s = settings ?? throw new ArgumentNullException(nameof(settings));
             rng = new Random(seed);
+            this.pace = pace ?? TrackPace.Constant;
         }
 
         public IReadOnlyList<DuneFeature> Generate()
@@ -67,7 +71,8 @@ namespace ToTheStars.Core.Terrain
                 if (ridge.MaxZ > s.DuneZoneEnd) break;
 
                 AddFeature(ridge);
-                cursor = ridge.MaxZ + Math.Max(s.footprintGap, Range(s.ridgeGapMin, s.ridgeGapMax));
+                // wolna przerwa w czasie reakcji: na starcie jak w ustawieniach, dalej rośnie z prędkością
+                cursor = ridge.MaxZ + Math.Max(s.footprintGap, Range(s.ridgeGapMin, s.ridgeGapMax) * pace.Scale(ridge.MaxZ));
             }
         }
 
@@ -75,7 +80,7 @@ namespace ToTheStars.Core.Terrain
         {
             var free = FreeIntervalsBetweenRidges();
             float totalFree = TotalLength(free);
-            MinimumSingleCount = (int)Math.Ceiling(s.singleMinPer10000m2 * Area(totalFree) - 1e-6);
+            double minimum = 0.0;
 
             for (float sectionStart = s.startFlatLength; sectionStart < s.DuneZoneEnd; sectionStart += s.sectionLength)
             {
@@ -84,13 +89,18 @@ namespace ToTheStars.Core.Terrain
                 if (freeLength <= 0f) continue;
 
                 float density = Range(s.sectionDensityMin, s.sectionDensityMax);
-                int target = (int)Math.Round(s.singlesPer10000m2 * Area(freeLength) * density);
+                // tyle samo wydm na sekundę jazdy, nie na metr — przy większej prędkości rzadziej (także gwarantowane minimum,
+                // liczone w każdym odcinku, żeby dokładanie brakujących nie wyrównywało gęstości na całej trasie)
+                double pacedArea = Area(freeLength) / pace.Scale(sectionStart + 0.5f * s.sectionLength);
+                minimum += s.singleMinPer10000m2 * pacedArea;
+                int target = (int)Math.Round(Math.Max(s.singlesPer10000m2 * density, s.singleMinPer10000m2) * pacedArea);
                 int placed = 0;
                 for (int i = 0; i < target * s.attemptsPerSingle && placed < target; i++)
                     if (TryPlaceSingle(sectionFree, freeLength)) placed++;
             }
 
-            // gwarantowane minimum — rytm mógł wylosować same rzadkie odcinki
+            // gwarantowane minimum — gdyby w odcinkach zabrakło miejsca na wydmy
+            MinimumSingleCount = (int)Math.Ceiling(minimum - 1e-6);
             int missing = MinimumSingleCount - CountSingles();
             for (int i = 0; i < missing * s.attemptsPerSingle * 4 && CountSingles() < MinimumSingleCount && totalFree > 0f; i++)
                 TryPlaceSingle(free, totalFree);

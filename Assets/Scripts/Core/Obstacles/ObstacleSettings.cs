@@ -39,12 +39,14 @@ namespace ToTheStars.Core.Obstacles
         public float rockVisualScale = 1.35f;
 
         [Header("Zderzenie")]
-        [Tooltip("Promień zderzenia statku w poziomie [m].")]
+        [Tooltip("Półszerokość zderzenia statku (w bok) [m] — unik musi zmieścić całą szerokość.")]
         public float shipRadius = 1.1f;
         [Tooltip("Wysokość spodu statku nad punktem kontaktu z terenem [m] (statek unosi się nad piaskiem).")]
-        public float shipClearance = 0.3f;
-        [Tooltip("Wysokość kadłuba statku [m] (zderzenia z dronami).")]
-        public float shipHeight = 0.9f;
+        public float shipClearance = 0.65f;
+        [Tooltip("Wysokość płytki zderzenia [m] — bardzo niska (zręcznościowo: otarcia o wierzch wybaczane). Płytka leży w połowie wysokości kadłuba.")]
+        public float shipHeight = 0.2f;
+        [Tooltip("Głębokość zderzenia statku (promień w przód/tył) [m] — bardzo płytka: otarcia nosem/tyłem wybaczane.")]
+        public float shipDepth = 0.15f;
 
         public void Validate(float trackHalfWidth)
         {
@@ -56,6 +58,7 @@ namespace ToTheStars.Core.Obstacles
             Require(sectionDensityMin <= sectionDensityMax, "invalid section density");
             Require(minSpacing >= 0f && startClearance >= 0f && maxPlacementSlope > 0f, "invalid placement settings");
             Require(shipRadius > 0f && shipClearance >= 0f && shipHeight > 0f, "invalid ship collision settings");
+            Require(shipDepth > 0f && shipDepth <= shipRadius, "shipDepth must be in (0, shipRadius]");
             Require(minPassGap >= 2f * shipRadius + 0.5f, "minPassGap must leave room for the ship (≥ 2·shipRadius + 0.5)");
             Require(2f * radiusMax + minPassGap <= 2f * trackHalfWidth, "track is too narrow for the biggest rock plus minPassGap");
         }

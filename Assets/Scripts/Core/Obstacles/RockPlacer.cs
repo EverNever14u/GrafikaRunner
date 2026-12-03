@@ -34,6 +34,7 @@ namespace ToTheStars.Core.Obstacles
         readonly ITerrainField field;
         readonly float zStart, zEnd, halfWidth;
         readonly Random rng;
+        readonly TrackPace pace;
         readonly List<RockSpec> rocks = new List<RockSpec>();
         readonly List<WallSpec> walls = new List<WallSpec>();
         readonly List<(float min, float max)> reserved = new List<(float, float)>();
@@ -44,13 +45,15 @@ namespace ToTheStars.Core.Obstacles
         public IReadOnlyList<RockSpec> Rocks => rocks;
         public IReadOnlyList<WallSpec> Walls => walls;
 
-        public RockPlacer(ObstacleSettings settings, ITerrainField field, float zStart, float zEnd, int seed)
+        /// <param name="pace">Tempo trasy: gęstość skał liczona na sekundę jazdy (przy większej prędkości rzadziej). Brak = na metr.</param>
+        public RockPlacer(ObstacleSettings settings, ITerrainField field, float zStart, float zEnd, int seed, TrackPace pace = null)
         {
             s = settings ?? throw new ArgumentNullException(nameof(settings));
             this.field = field ?? throw new ArgumentNullException(nameof(field));
             this.zStart = zStart;
             this.zEnd = zEnd;
             halfWidth = field.TrackHalfWidth;
+            this.pace = pace ?? TrackPace.Constant;
             // inny strumień losowy niż teren (ten sam seed nie może dawać skorelowanych układów)
             rng = new Random(unchecked(seed * 486187739 + 0x0b5a1));
         }
@@ -80,7 +83,7 @@ namespace ToTheStars.Core.Obstacles
                 float b = Math.Min(a + RhythmLength, zMax);
                 double area = (b - a) * 2.0 * halfWidth / SquareMetersPerDensityUnit;
                 float rhythm = Range(s.sectionDensityMin, s.sectionDensityMax);
-                float density = s.DensityAt(Progress(0.5f * (a + b)));
+                float density = s.DensityAt(Progress(0.5f * (a + b))) / pace.Scale(0.5f * (a + b));
                 int target = (int)Math.Round(density * multiplier * area * rhythm);
 
                 int placed = 0;
