@@ -8,7 +8,9 @@ namespace ToTheStars.Core.Game
     public class VisualSettings
     {
         [Header("Noc → wschód słońca (czas od startu przejazdu)")]
-        [Tooltip("Ile sekund jazdy trwa noc (ekran startowy też jest nocą).")]
+        [Tooltip("Sekunda jazdy, w której środek słońca staje na horyzoncie (drop w muzyce). 0 = wyłączone, wtedy liczy się nightDuration.")]
+        public float sunHorizonTime = 0f;
+        [Tooltip("Ile sekund jazdy trwa noc (ekran startowy też jest nocą) — używane, gdy sunHorizonTime = 0.")]
         public float nightDuration = 6f;
         [Tooltip("Ile sekund trwa wschód słońca.")]
         public float sunriseDuration = 14f;
@@ -61,6 +63,12 @@ namespace ToTheStars.Core.Game
         public float fogStart = 220f;
         [Tooltip("...do tej — ukrywa krawędź świata.")]
         public float fogEnd = 650f;
+        [Tooltip("Koniec mgły w chwili wschodu (sunHorizonTime) — gęstsza mgła o wschodzie [m]. 0 albo ≥ fogEnd = brak efektu (mgła tylko gęstnieje).")]
+        public float fogSunriseEnd = 0f;
+        [Tooltip("Ile sekund przed wschodem mgła zaczyna gęstnieć.")]
+        public float fogSunriseBuild = 10f;
+        [Tooltip("Ile sekund po wschodzie mgła się rozwiewa.")]
+        public float fogSunriseClear = 12f;
 
         [Header("Cienie")]
         [Tooltip("Cienie sięgają tak daleko jak mgła (długie cienie wydm o wschodzie), ale nie dalej niż ta wartość [m] — wydajność.")]

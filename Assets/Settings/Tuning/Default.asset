@@ -246,6 +246,7 @@ MonoBehaviour:
     engineFullSpeed: 80
     engineColor: {r: 0.8, g: 3.6, b: 4, a: 4}
   visuals:
+    sunHorizonTime: 50
     nightDuration: 5
     sunriseDuration: 100
     sunPitchNight: -10
@@ -274,8 +275,12 @@ MonoBehaviour:
     sunDiscIntensity: 6
     sunHaloStrength: 0.6
     fogStart: 0
-    fogEnd: 320
+    fogEnd: 420
+    fogSunriseEnd: 180
+    fogSunriseBuild: 10
+    fogSunriseClear: 12
     shadowMaxDistance: 300
+    shadowNearCascade: 40
     dustPerSecondAtFullSpeed: 500
     dustFullSpeed: 60
     dustMaxHeight: 1.5

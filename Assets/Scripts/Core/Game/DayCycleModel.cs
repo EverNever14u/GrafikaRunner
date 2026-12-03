@@ -18,11 +18,57 @@ namespace ToTheStars.Core.Game
             s = settings ?? throw new ArgumentNullException(nameof(settings));
         }
 
+        /// <summary>
+        /// Kiedy zaczyna się wschód. Z <see cref="VisualSettings.sunHorizonTime"/> (drop w muzyce) liczone wstecz tak, żeby
+        /// środek słońca stanął na horyzoncie (wysokość 0°) dokładnie w tej sekundzie; bez niego — <see cref="VisualSettings.nightDuration"/>.
+        /// </summary>
+        float SunriseStart
+        {
+            get
+            {
+                if (s.sunHorizonTime <= 0f || s.sunriseDuration <= 0f) return s.nightDuration;
+                return s.sunHorizonTime - HorizonPhaseU() * s.sunriseDuration;
+            }
+        }
+
+        /// <summary>Moment (sekunda jazdy), w którym środek słońca jest na horyzoncie.</summary>
+        public float SunHorizonTime => s.sunHorizonTime > 0f ? s.sunHorizonTime : s.nightDuration + HorizonPhaseU() * s.sunriseDuration;
+
+        /// <summary>Postęp wschodu u ∈ [0, 1], przy którym Lerp(pitchNight, pitchDay, S(u)) = 0 — odwrotność smootherstepu (bisekcja).</summary>
+        float HorizonPhaseU()
+        {
+            float span = s.sunPitchDay - s.sunPitchNight;
+            if (Mathf.Abs(span) < 1e-5f) return 0f;
+            double target = Mathf.Clamp01(-s.sunPitchNight / span);
+            double lo = 0, hi = 1;
+            for (int i = 0; i < 40; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Smooth.Step(mid) < target) lo = mid; else hi = mid;
+            }
+            return (float)(0.5 * (lo + hi));
+        }
+
         /// <summary>0 = noc, 1 = dzień.</summary>
         public float Phase(float t)
         {
-            if (s.sunriseDuration <= 0f) return t >= s.nightDuration ? 1f : 0f;
-            return (float)Smooth.Step((t - s.nightDuration) / s.sunriseDuration);
+            float start = SunriseStart;
+            if (s.sunriseDuration <= 0f) return t >= start ? 1f : 0f;
+            return (float)Smooth.Step((t - start) / s.sunriseDuration);
+        }
+
+        /// <summary>
+        /// Koniec mgły w danej chwili: na co dzień <see cref="VisualSettings.fogEnd"/> (rzadka mgła), przed wschodem gęstnieje do
+        /// <see cref="VisualSettings.fogSunriseEnd"/> — najgęstsza, gdy słońce staje na horyzoncie — i rozwiewa się po nim.
+        /// </summary>
+        public float FogEnd(float t)
+        {
+            float thick = s.fogSunriseEnd;
+            if (thick <= 0f || thick >= s.fogEnd) return s.fogEnd;
+            float h = SunHorizonTime, amount;
+            if (t <= h) amount = s.fogSunriseBuild > 0f ? (float)Smooth.Step(1f - (h - t) / s.fogSunriseBuild) : (t >= h ? 1f : 0f);
+            else amount = s.fogSunriseClear > 0f ? (float)Smooth.Step(1f - (t - h) / s.fogSunriseClear) : 0f;
+            return Mathf.Lerp(s.fogEnd, thick, amount);
         }
 
         public float SunPitch(float t) => Mathf.Lerp(s.sunPitchNight, s.sunPitchDay, Phase(t));

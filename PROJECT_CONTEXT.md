@@ -1002,6 +1002,24 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
 - Testy: `JumpPredictorTests` (5), `ObstacleLayoutGeneratorTests`: dwie przerwy w zasięgu, przerwy wolne, ≥ 35% dronów na
   torze lotu i zawsze miejsce na nurkowanie, końcówka ≥ 2× trudniejsza, rampa trudności.
 
+### Etap 11 — Muzyka i wschód słońca na dropie (TDD) ✅
+- Utwory (`Assets/Music`): menu „Beyond the Last Orbit” (172 s, w pętli), gra „Beyond The Burning Horizon” (175 s, drop
+  w 48. sekundzie). Import: **Streaming** (bez rozpakowywania do pamięci), bez 3D.
+- **`MusicModel`** (Core): menu → utwór menu; jazda → utwór gry od pierwszej chwili czasu jazdy (w czasie dojazdu kamery
+  cisza); przez finał i napisy dalej utwór gry; zderzenie → wyciszenie. Czas utworu trzymany równo z czasem jazdy
+  (`NeedsResync`, tolerancja 0.15 s), więc drop zawsze trafia we wschód.
+- **`MusicDirector`** (Runtime, obiekt „Music” w scenie): dwa `AudioSource` 2D, utwory i głośność w Inspectorze, wyciszanie
+  `fadeTime`.
+- **Wschód na dropie**: `VisualSettings.sunHorizonTime` (Default 50 s — dobrane w grze, drop jest w 48. s; Fast 48 s) —
+  `DayCycleModel` liczy wstecz początek wschodu (odwrotność
+  smootherstepu), żeby środek słońca stanął na horyzoncie (0°) dokładnie w tej sekundzie, niezależnie od długości wschodu.
+  0 = stare zachowanie (`nightDuration`).
+- **Mgła**: ogólnie rzadsza (`fogEnd` 320 → 420 m, nadal od gracza), ale `DayCycleModel.FogEnd(t)` gęstnieje przez
+  `fogSunriseBuild` (10 s) przed wschodem do `fogSunriseEnd` (180 m) — najgęstsza, gdy słońce wychodzi — i rozwiewa się przez
+  `fogSunriseClear` (12 s). Teren buduje się do najdalszej mgły (`FogModel.VisibleDistance` = fogEnd).
+- Uwaga: utwór gry (175 s) jest krótszy niż przejazd (~190 s przy Default) — kończy się chwilę przed metą.
+- Testy: `SunriseDropTests` (6), `MusicModelTests` (6), `StartMenuTests.Music_MenuTrackInTheMenu_RunTrackFollowsTheRunClock`.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

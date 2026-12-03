@@ -20,7 +20,7 @@ namespace ToTheStars.Tests.PlayMode
             public PlayerInput Read() => new PlayerInput(0f);
         }
 
-        GameObject terrainGo, playerGo, flowGo, obstaclesGo;
+        GameObject terrainGo, playerGo, flowGo, obstaclesGo, musicGo;
         TerrainGenerator terrain;
         PlayerController player;
         FinaleDirector director;
@@ -51,7 +51,7 @@ namespace ToTheStars.Tests.PlayMode
         [TearDown]
         public void TearDown()
         {
-            foreach (var go in new[] { flowGo, playerGo, obstaclesGo, terrainGo, GameObject.Find("UI") })
+            foreach (var go in new[] { flowGo, playerGo, obstaclesGo, terrainGo, musicGo, GameObject.Find("UI") })
                 if (go != null) Object.Destroy(go);
             var es = Object.FindFirstObjectByType<EventSystem>();
             if (es != null) Object.Destroy(es.gameObject);
@@ -251,6 +251,31 @@ namespace ToTheStars.Tests.PlayMode
             while (Time.unscaledTime - t0 < 0.8f) yield return null;
             Assert.AreEqual(0f, light.intensity, 1e-3f, "off during the run");
             Assert.IsFalse(light.enabled, "disabled — no cost during the run");
+        }
+
+        [UnityTest]
+        public IEnumerator Music_MenuTrackInTheMenu_RunTrackFollowsTheRunClock()
+        {
+            Create(menu: true);
+            var menuClip = AudioClip.Create("menu", 44100 * 20, 1, 44100, false);
+            var runClip = AudioClip.Create("run", 44100 * 120, 1, 44100, false);
+            musicGo = new GameObject("Music");
+            var music = musicGo.AddComponent<MusicDirector>();
+            music.Configure(director, player, menuClip, runClip, volume: 0.5f, fadeTime: 0.2f);
+            yield return null;
+            yield return null;
+
+            Assert.IsTrue(music.MenuPlaying, "menu track in the menu");
+            Assert.IsFalse(music.RunPlaying);
+
+            director.Menu.PressStart();
+            float until = Time.unscaledTime + 10f;
+            while (player.SimulationTime < 1f && Time.unscaledTime < until) yield return null;
+            yield return null;
+
+            Assert.IsTrue(music.RunPlaying, "run track once the run clock ticks");
+            Assert.AreEqual(player.SimulationTime, music.RunTime, 0.25f, "track time = run time (drop = sunrise)");
+            Assert.IsFalse(music.MenuPlaying, "menu track faded out");
         }
     }
 }

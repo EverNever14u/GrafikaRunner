@@ -172,7 +172,7 @@ namespace ToTheStars.Runtime.Game
             RenderSettings.ambientLight = day.Ambient(t);
             RenderSettings.fogColor = day.FogColor(t);
             RenderSettings.fogStartDistance = s.fogStart;
-            RenderSettings.fogEndDistance = s.fogEnd;
+            RenderSettings.fogEndDistance = day.FogEnd(t); // rzadka mgła, gęstnieje przed wschodem (drop) i się rozwiewa
             if (skyInstance != null)
             {
                 skyInstance.SetColor(ZenithId, day.SkyZenith(t));
