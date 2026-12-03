@@ -370,26 +370,28 @@ namespace ToTheStars.Tests.EditMode.Obstacles
 
         const float Gravity = 20f;
 
-        /// <summary>Czy dron przecina przewidziany lot statku za najbliższym grzbietem przed nim.</summary>
-        static bool OnFlightPath(DroneSpec d, DuneField field, TrackPace pace, out PredictedJump jump)
+        /// <summary>Czy dron przecina przewidziany lot statku (prędkość = tempo × <paramref name="speedFactor"/>) za którąś wydmą przed nim.</summary>
+        static bool OnFlightPath(DroneSpec d, DuneField field, TrackPace pace, float speedFactor)
         {
-            jump = default;
-            var ridge = field.Features.Where(f => f.Kind == DuneKind.Ridge && f.CrestZ < d.Z && d.Z - f.CrestZ < 250f)
-                .OrderByDescending(f => f.CrestZ).FirstOrDefault();
-            if (ridge == null) return false;
-            float speed = pace.SpeedAt(ridge.CrestZ) * E.drones.flightSpeedFactor;
-            if (!JumpPredictor.TryFind(field, d.CenterX, ridge.MinZ - 20f, ridge.CrestZ + 250f, speed, Gravity, out jump,
-                    launchNotBefore: ridge.MinZ, minFlight: 8f))
-                return false;
-            if (d.Z <= jump.LaunchZ || d.Z >= jump.LandZ) return false;
-            float plate = jump.HeightAt(d.Z) + R.shipClearance;
-            float highestBottom = d.BaseAltitude + d.DriftY - d.Radius;
-            return plate >= highestBottom && plate + R.shipHeight <= highestBottom + d.ColumnHeight;
+            foreach (var dune in field.Features.Where(f => f.CrestZ < d.Z && d.Z - f.CrestZ < 250f))
+            {
+                float speed = pace.SpeedAt(dune.CrestZ) * speedFactor;
+                if (!JumpPredictor.TryFind(field, d.CenterX, dune.MinZ - 20f, dune.CrestZ + 250f, speed, Gravity, out var jump,
+                        launchNotBefore: dune.MinZ, minFlight: 8f))
+                    continue;
+                if (d.Z <= jump.LaunchZ || d.Z >= jump.LandZ) continue;
+                float plate = jump.HeightAt(d.Z) + R.shipClearance;
+                float highestBottom = d.BaseAltitude + d.DriftY - d.Radius;
+                if (plate >= highestBottom && plate + R.shipHeight <= highestBottom + d.ColumnHeight) return true;
+            }
+            return false;
         }
 
         [Test]
-        public void Drones_StandInTheFlightPath_BehindRidges()
+        public void Drones_StandInTheFlightPath_ForSlowerAndFasterJumps()
         {
+            // drony nie mogą stać tam, gdzie statek ląduje przed nimi i przejeżdża pod spodem — muszą być na torze lotu,
+            // także gdy statek jest wolniejszy (np. po uderzeniu w zbocze): 80% i 100% prędkości docelowej
             int total = 0, onPath = 0;
             for (int seed = 0; seed < 8; seed++)
             {
@@ -399,16 +401,15 @@ namespace ToTheStars.Tests.EditMode.Obstacles
                 foreach (var d in layout.Drones)
                 {
                     total++;
-                    if (!OnFlightPath(d, field, pace, out _)) continue;
-                    onPath++;
                     // zawsze da się uciec nurkowaniem: spód drona nad statkiem jadącym po ziemi
                     float lowestBottom = d.BaseAltitude - d.DriftY - d.Radius;
                     Assert.Greater(lowestBottom, field.Height(d.CenterX, d.Z) + R.shipClearance + R.shipHeight + 0.5f - 1e-3f,
                         $"seed={seed} drone z={d.Z}: no room to dive under");
+                    if (OnFlightPath(d, field, pace, 0.8f) && OnFlightPath(d, field, pace, 1f)) onPath++;
                 }
             }
             Assert.Greater(total, 0);
-            Assert.GreaterOrEqual(onPath, total * 0.35f, $"only {onPath}/{total} drones in a flight path — they barely matter");
+            Assert.GreaterOrEqual(onPath, total * 0.85f, $"only {onPath}/{total} drones hit both a slower and a faster jump");
         }
 
         [Test]

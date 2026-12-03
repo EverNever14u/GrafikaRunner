@@ -1030,6 +1030,26 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
   (`ShipPose.AdvanceBob`), więc przejście menu → jazda nie przeskakuje wysokości statku.
 - Testy: `DashPreviewRuleTests` (5), `ShipPoseTests` (+2), `DashHologramTests` (+2: brak w menu, przerwa po teleporcie).
 
+### Etap 11c — Drony: zawsze w zasięgu skoku, model zakrywa zderzenie; naprawiony niestabilny test (TDD) ✅
+- **Niestabilny test `Models_AreBiggerThanTheirColliders` — przyczyna**: mierzył `renderer.bounds`, czyli pudełko opisane
+  na obróconym pudełku siatki. Dron się obraca (90°/s), a przy 45° takie pudełko jest o 41% szersze od bryły — wynik zależał
+  od chwilowego obrotu (osobno test „przechodził”, w pełnym zestawie nie). Teraz test mierzy prawdziwą bryłę: najwęższy
+  zasięg wierzchołków w dowolnym kierunku poziomym.
+- Test ujawnił prawdziwy błąd: **mały dron (bez bloku) był węższy niż jego zderzenie** (~0.53 promienia). `EnemyMeshBuilder.Drone`:
+  pierścień w pasie ma apotemę = promień (zakrywa walec zderzenia w każdym kierunku), odłamek tuż w nim. W obecnych presetach
+  wszystkie drony mają blok (monolit sprawdzany osobnym testem), więc w grze nie było tego widać.
+- **Drony „za daleko” — przyczyna**: drony, dla których generator nie znalazł skoku, stawiał „za grzbietem jak dawniej”
+  (10–55 m za szczytem, spód ≥ 3.2 m nad terenem) — statek lądował przed nimi i przejeżdżał pod spodem; tak samo drony
+  losowe (15%). Do tego wolniejszy statek skacze krócej niż zakładane 90% prędkości.
+- Poprawka: drony **tylko na torze lotu** (bez skoku przy wydmie — próba przy innej; usunięty `crestBias`). Skok przewidywany
+  dla **dwóch prędkości** (`flightSpeedMin` 0.8, `flightSpeedMax` 1.0 prędkości docelowej); dron stoi w części lotu wspólnej
+  dla obu (15–75%), spód liczony od niższego toru, kolumna sięga ponad wyższy — trafia wolniejszy i szybszy statek.
+- Bez podanego tempa (testy) przewidywanie skoków używa domyślnej krzywej prędkości (30 → 75 m/s).
+- Wydajność: skok dla wydmy i pasa toru (co 2 m) liczony raz (pamięć podręczna), krok przewidywania 0.5 m, teren pod dronem
+  co 1 m z szybkim odrzuceniem — generowanie przeszkód ~0.1 s.
+- Testy: `Drones_StandInTheFlightPath_ForSlowerAndFasterJumps` (≥ 85% dronów trafia skok przy 80% i 100% prędkości, zawsze
+  miejsce na nurkowanie), `SmallDrone_CoversItsRadius_InEveryDirection`, poprawiony `Models_AreBiggerThanTheirColliders`.
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

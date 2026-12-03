@@ -180,7 +180,18 @@ namespace ToTheStars.Tests.PlayMode
             var crawlerRenderer = spawner.CrawlersRoot.GetChild(0).GetComponent<MeshRenderer>();
 
             Assert.Greater(rockRenderer.bounds.extents.x, rock.Radius, "rock model wider than its collider");
-            Assert.Greater(droneRenderer.bounds.extents.x, drone.Radius * 1.1f, "drone model bigger than its collider");
+            // dron się obraca: renderer.bounds to pudełko opisane na obróconym pudełku siatki (przy 45° o 41% za duże) — wynik
+            // zależał od chwilowego obrotu. Mierzymy prawdziwą bryłę: najwęższy zasięg wierzchołków w dowolnym kierunku poziomym.
+            var droneMesh = droneRenderer.GetComponent<MeshFilter>().sharedMesh;
+            float scale = droneRenderer.transform.lossyScale.x;
+            var vertices = droneMesh.vertices;
+            float narrowest = float.MaxValue;
+            for (int deg = 0; deg < 360; deg += 5)
+            {
+                var dir = new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad), 0f, Mathf.Sin(deg * Mathf.Deg2Rad));
+                narrowest = Mathf.Min(narrowest, vertices.Max(v => Vector3.Dot(v, dir)) * scale);
+            }
+            Assert.Greater(narrowest, drone.Radius * 1.1f, $"drone model ({droneMesh.name}) covers its collider in every direction");
             Assert.Greater(crawlerRenderer.bounds.extents.x, crawler.Radius * 1.1f, "crawler model bigger than its collider");
             Assert.Greater(crawlerRenderer.bounds.max.y - crawler.BaseY, crawler.Height, "crawler model taller than its collider");
         }

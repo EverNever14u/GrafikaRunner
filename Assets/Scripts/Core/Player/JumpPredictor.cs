@@ -32,7 +32,8 @@ namespace ToTheStars.Core.Player
     /// </summary>
     public static class JumpPredictor
     {
-        const float Step = 0.25f;
+        /// <summary>Krok przewidywania [m] — do planowania przeszkód wystarcza (krzywizna grzbietu zmienia się na metrach).</summary>
+        const float Step = 0.5f;
 
         public static bool TryFind(ITerrainField field, float x, float zFrom, float zTo, float speed, float gravity,
             out PredictedJump jump, float launchNotBefore = float.MinValue, float minFlight = 0f)

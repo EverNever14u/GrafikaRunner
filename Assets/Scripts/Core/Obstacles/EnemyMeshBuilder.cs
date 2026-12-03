@@ -21,11 +21,14 @@ namespace ToTheStars.Core.Obstacles
             var accent = new LowPolyBuilder();
             var light = new LowPolyBuilder();
 
-            body.Octahedron(Vector3.zero, new Vector3(0.5f, 0.85f, 0.5f) * radius);
+            // dron się obraca, a zderzenie to walec o tym promieniu — pierścień w pasie sięga promienia w KAŻDYM kierunku
+            // (apotema ośmiokąta = radius), odłamek tuż w nim (wcześniej bryła miała ~0.53 promienia — zderzenie z „niczym”)
+            float ring = radius / Mathf.Cos(Mathf.PI / 8f);
+            body.Octahedron(Vector3.zero, new Vector3(0.92f, 0.95f, 0.92f) * radius);
             // ciemniejsze „ostrze” u dołu — subtelny detal
             accent.Frustum(Vector3.down * 0.95f * radius, 0f, 0.12f * radius, 0.3f * radius, 4, Mathf.PI / 4f);
             // świecący pierścień w pasie (widoczny z każdej strony)
-            light.Frustum(Vector3.down * 0.04f * radius, 0.53f * radius, 0.53f * radius, 0.08f * radius, 8);
+            light.Frustum(Vector3.down * 0.04f * radius, ring, ring, 0.08f * radius, 8);
 
             return new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
         }

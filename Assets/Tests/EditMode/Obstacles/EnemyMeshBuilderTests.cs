@@ -40,6 +40,19 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         }
 
         [Test]
+        public void SmallDrone_CoversItsRadius_InEveryDirection()
+        {
+            // dron się obraca, a zderzenie to walec o promieniu radius: w każdym kierunku poziomym bryła sięga co najmniej
+            // do promienia (wcześniej tylko do ~0.53 promienia — zderzenie z „niczym”)
+            var v = EnemyMeshBuilder.Drone(radius: 1f).SelectMany(p => p.vertices).Where(p => Mathf.Abs(p.y) < 0.2f).ToArray();
+            for (int deg = 0; deg < 360; deg += 5)
+            {
+                var dir = new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad), 0f, Mathf.Sin(deg * Mathf.Deg2Rad));
+                Assert.GreaterOrEqual(v.Max(p => Vector3.Dot(p, dir)), 0.98f, $"{deg}°");
+            }
+        }
+
+        [Test]
         public void Monolith_FillsTheCollisionColumn_AndTapersUpwards()
         {
             // promień zderzenia 1.6, model ×1.5, kolumna: 14 m + 2.5 m + 1.6 m

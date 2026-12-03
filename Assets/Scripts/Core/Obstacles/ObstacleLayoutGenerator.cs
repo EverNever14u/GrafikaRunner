@@ -43,6 +43,8 @@ namespace ToTheStars.Core.Obstacles
         readonly int seed;
         readonly TrackPace pace;
         readonly float gravity;
+        /// <summary>Tempo do przewidywania skoków: prawdziwe tempo trasy, a bez niego domyślna krzywa prędkości (skok wymaga prędkości).</summary>
+        readonly TrackPace flightPace;
         readonly Random rng;
 
         public ObstacleLayoutGenerator(ObstacleSettings rocks, EncounterSettings encounters, DuneField field,
@@ -63,6 +65,7 @@ namespace ToTheStars.Core.Obstacles
             this.seed = seed;
             this.pace = pace ?? TrackPace.Constant;
             this.gravity = gravity > 0f ? gravity : 20f;
+            flightPace = ReferenceEquals(this.pace, TrackPace.Constant) ? TrackPace.From(new ProgressionSettings(), zEnd) : this.pace;
             halfWidth = field.TrackHalfWidth;
             rng = new Random(unchecked(seed * 69069 + 0x5eed));
         }
@@ -174,26 +177,18 @@ namespace ToTheStars.Core.Obstacles
             for (int attempt = 0; attempt < target * 30 && placed < target; attempt++)
             {
                 float z, x;
-                float? flightAltitude = null;
+                // drony stoją tylko na torze lotu za wydmą — dron „za grzbietem”, przed którym statek ląduje, jest nieszkodliwy
+                // (spód nad statkiem jadącym po ziemi); bez skoku przy danej wydmie próbujemy innej
+                if (crests.Count == 0) break;
                 float maxCenter = halfWidth - d.driftX - d.radius;
-                if (crests.Count > 0 && rng.NextDouble() < d.crestBias)
-                {
-                    // grzbiety najczęściej — przez nie przeskakuje każdy (pojedyncze wydmy zwykle się omija)
-                    var ridges = crests.FindAll(c => c.Kind == DuneKind.Ridge);
-                    var crest = ridges.Count > 0 && rng.NextDouble() < d.ridgeShare
-                        ? ridges[rng.Next(ridges.Count)]
-                        : crests[rng.Next(crests.Count)];
-                    bool single = crest.Kind == DuneKind.Single;
-                    x = single ? Clamp(crest.CenterX + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
-                    // na torze lotu: przewidziany skok za grzbietem, dron przecina parabolę (unik: skręt albo nurkowanie)
-                    if (TryFlightDrone(crest, x, d, out z, out float onPath)) flightAltitude = onPath;
-                    else z = crest.CrestZ + Range(10f, 25f) * pace.Scale(crest.CrestZ); // brak skoku — za grzbietem jak wcześniej
-                }
-                else
-                {
-                    z = Range(s.Start, s.End);
-                    x = Range(-maxCenter, maxCenter);
-                }
+                // grzbiety najczęściej — przez nie przeskakuje każdy (pojedyncze wydmy zwykle się omija)
+                var ridges = crests.FindAll(c => c.Kind == DuneKind.Ridge);
+                var crest = ridges.Count > 0 && rng.NextDouble() < d.ridgeShare
+                    ? ridges[rng.Next(ridges.Count)]
+                    : crests[rng.Next(crests.Count)];
+                x = crest.Kind == DuneKind.Single ? Clamp(crest.CenterX + Range(-4f, 4f), -maxCenter, maxCenter) : Range(-maxCenter, maxCenter);
+                x = Clamp(SnapToLane(x), -maxCenter, maxCenter); // pas co 2 m — skok dla tej pozycji liczony raz
+                if (!TryFlightDrone(crest, x, d, out z, out float flightAltitude)) continue;
                 if (z - d.radius < Math.Max(zStart, s.Start) || z + d.radius > Math.Min(zEnd, s.End)) continue;
 
                 bool spaced = true;
@@ -205,12 +200,8 @@ namespace ToTheStars.Core.Obstacles
                 }
                 if (!spaced) continue;
 
-                // wysokość od najwyższego terenu pod całym zasięgiem dryfu → statek na ziemi nigdy nie trafi drona
-                float reach = d.driftX + d.radius + rockSettings.shipRadius;
-                float highest = HighestGround(x - reach, x + reach, z - d.radius - rockSettings.shipRadius, z + d.radius + rockSettings.shipRadius);
-                float altitude = flightAltitude ?? highest + Range(d.altitudeMin, d.altitudeMax) + d.driftY + d.radius;
-
-                drones.Add(new DroneSpec(z, x, altitude, d.driftX, d.driftY, Range(d.periodMin, d.periodMax),
+                // wysokość z toru lotu; spód zawsze ≥ flightGroundClearance nad terenem — statek na ziemi przejedzie pod spodem
+                drones.Add(new DroneSpec(z, x, flightAltitude, d.driftX, d.driftY, Range(d.periodMin, d.periodMax),
                     Range(0f, 2f * (float)Math.PI), d.radius, d.ColumnHeight));
                 placed++;
             }
@@ -227,36 +218,61 @@ namespace ToTheStars.Core.Obstacles
         bool TryFlightDrone(DuneFeature dune, float x, DroneSettings d, out float z, out float altitude)
         {
             z = 0f; altitude = 0f;
-            float speed = pace.SpeedAt(dune.CrestZ) * d.flightSpeedFactor;
-            if (!JumpPredictor.TryFind(field, x, dune.MinZ - 20f, dune.CrestZ + 250f, speed, gravity, out var jump,
-                    launchNotBefore: dune.MinZ, minFlight: MinFlight))
+            // skok wolniejszego i szybszego statku — dron w części lotu wspólnej dla obu (trafia niezależnie od prędkości)
+            float target = flightPace.SpeedAt(dune.CrestZ);
+            if (!PredictJump(dune, x, target * d.flightSpeedMin, out var slow) || !PredictJump(dune, x, target * d.flightSpeedMax, out var fast))
                 return false;
-            float flight = jump.LandZ - jump.LaunchZ;
-            if (flight < MinFlight) return false;
+            float lo = Math.Max(slow.LaunchZ, fast.LaunchZ), hi = Math.Min(slow.LandZ, fast.LandZ);
+            if (hi - lo < MinFlight) return false;
 
             float shipR = rockSettings.shipRadius;
             float reach = d.driftX + d.radius + shipR;
             for (int i = 0; i < 6; i++)
             {
-                z = jump.LaunchZ + flight * Range(0.25f, 0.7f);
-                float plate = jump.HeightAt(z) + rockSettings.shipClearance;
-                float highestBottom = plate - Range(d.flightOverlapMin, d.flightOverlapMax);
+                z = lo + (hi - lo) * Range(0.15f, 0.75f);
+                float hSlow = slow.HeightAt(z), hFast = fast.HeightAt(z);
+                float plateLow = Math.Min(hSlow, hFast) + rockSettings.shipClearance;
+                float plateHigh = Math.Max(hSlow, hFast) + rockSettings.shipClearance + rockSettings.shipHeight;
+                float highestBottom = plateLow - Range(d.flightOverlapMin, d.flightOverlapMax);
                 float baseAltitude = highestBottom - d.driftY + d.radius;
                 float lowestBottom = baseAltitude - d.driftY - d.radius;
-                float ground = HighestGround(x - reach, x + reach, z - d.radius - shipR, z + d.radius + shipR);
-                if (lowestBottom < ground + d.flightGroundClearance) continue;          // nie da się zanurkować pod spód
-                if (highestBottom + d.ColumnHeight < plate + rockSettings.shipHeight) continue; // kolumna za niska
+                // szybkie odrzucenie po terenie pod środkiem, potem pełne sprawdzenie zasięgu dryfu (co 1 m — do planowania wystarcza)
+                if (lowestBottom < field.Height(x, z) + d.flightGroundClearance) continue;
+                float ground = HighestGround(x - reach, x + reach, z - d.radius - shipR, z + d.radius + shipR, step: 1f);
+                if (lowestBottom < ground + d.flightGroundClearance) continue; // nie da się zanurkować pod spód
+                if (highestBottom + d.ColumnHeight < plateHigh) continue;       // szybszy statek przeleciałby nad kolumną
                 altitude = baseAltitude;
                 return true;
             }
             return false;
         }
 
-        float HighestGround(float xMin, float xMax, float zMin, float zMax)
+        /// <summary>Pozycje dronów w poprzek toru co tyle metrów — skok dla danej wydmy i pozycji liczony raz (pamięć podręczna).</summary>
+        const float FlightLaneWidth = 2f;
+
+        readonly Dictionary<(DuneFeature, float, float), (bool ok, PredictedJump jump)> jumpCache =
+            new Dictionary<(DuneFeature, float, float), (bool, PredictedJump)>();
+
+        static float SnapToLane(float x) => (float)Math.Round(x / FlightLaneWidth) * FlightLaneWidth;
+
+        bool PredictJump(DuneFeature dune, float x, float speed, out PredictedJump jump)
+        {
+            var key = (dune, x, speed);
+            if (!jumpCache.TryGetValue(key, out var cached))
+            {
+                bool ok = JumpPredictor.TryFind(field, x, dune.MinZ - 20f, dune.CrestZ + 250f, speed, gravity, out var j,
+                    launchNotBefore: dune.MinZ, minFlight: MinFlight);
+                jumpCache[key] = cached = (ok, j);
+            }
+            jump = cached.jump;
+            return cached.ok;
+        }
+
+        float HighestGround(float xMin, float xMax, float zMin, float zMax, float step = 0.5f)
         {
             float highest = float.MinValue;
-            for (float x = xMin; x <= xMax + 1e-3f; x += 0.5f)
-            for (float z = zMin; z <= zMax + 1e-3f; z += 0.5f)
+            for (float x = xMin; x <= xMax + 1e-3f; x += step)
+            for (float z = zMin; z <= zMax + 1e-3f; z += step)
                 highest = Math.Max(highest, field.Height(x, z));
             return highest;
         }

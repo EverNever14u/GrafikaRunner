@@ -159,11 +159,11 @@ MonoBehaviour:
       driftY: 0.4
       periodMin: 2
       periodMax: 4
-      crestBias: 0.85
       minSpacing: 14
       blockLength: 14
       cableLength: 2.5
-      flightSpeedFactor: 0.9
+      flightSpeedMin: 0.8
+      flightSpeedMax: 1
       ridgeShare: 0.8
       flightOverlapMin: 0.5
       flightOverlapMax: 2
@@ -282,7 +282,7 @@ MonoBehaviour:
     fogSunriseClear: 12
     shadowMaxDistance: 300
     shadowNearCascade: 40
-    dustPerSecondAtFullSpeed: 500
+    dustPerSecondAtFullSpeed: 800
     dustFullSpeed: 60
     dustMaxHeight: 1.5
   finale:

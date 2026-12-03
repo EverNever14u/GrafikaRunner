@@ -128,8 +128,6 @@ namespace ToTheStars.Core.Obstacles
         public float driftY = 0.4f;
         public float periodMin = 2f;
         public float periodMax = 4f;
-        [Tooltip("Szansa, że dron zostanie postawiony nad grzbietem wydmy (tam, gdzie statek wyskakuje).")]
-        [Range(0f, 1f)] public float crestBias = 0.85f;
         public float minSpacing = 14f;
         [Tooltip("Długość bloku wiszącego pod dronem [m] — razem z liną i dronem tworzy wysoką kolumnę, nad którą nie da się przeskoczyć (0 = sam dron).")]
         public float blockLength = 14f;
@@ -137,8 +135,10 @@ namespace ToTheStars.Core.Obstacles
         public float cableLength = 2.5f;
 
         [Header("Drony na torze lotu (za wydmą, przez którą statek przeskakuje)")]
-        [Tooltip("Ułamek prędkości docelowej, z którą przewidujemy skok (pod górę statek lekko zwalnia).")]
-        [Range(0.5f, 1f)] public float flightSpeedFactor = 0.9f;
+        [Tooltip("Skok przewidujemy dla dwóch prędkości (ułamki prędkości docelowej): dron stoi w części lotu wspólnej dla obu, " +
+                 "więc trafia w niego i wolniejszy (np. po uderzeniu w zbocze), i szybszy statek.")]
+        [Range(0.5f, 1f)] public float flightSpeedMin = 0.8f;
+        [Range(0.5f, 1.2f)] public float flightSpeedMax = 1f;
         [Tooltip("Szansa, że dron „nad wydmą” trafi za grzbiet (nieomijalny — przeskakuje go każdy), a nie za pojedynczą wydmę.")]
         [Range(0f, 1f)] public float ridgeShare = 0.8f;
         [Tooltip("O ile płytka zderzenia statku wchodzi w kolumnę drona od spodu [m] — min i max.")]
@@ -197,6 +197,7 @@ namespace ToTheStars.Core.Obstacles
                 "drones must fly above a ship riding on the ground (altitudeMin − driftY > shipClearance + shipHeight + 0.5)");
             Require(drones.driftX + drones.radius < trackHalfWidth, "drone drift is wider than the track");
             Require(drones.flightOverlapMin >= 0f && drones.flightOverlapMin <= drones.flightOverlapMax, "invalid drone flight overlap");
+            Require(drones.flightSpeedMin > 0f && drones.flightSpeedMin <= drones.flightSpeedMax, "invalid drone flight speeds");
             Require(drones.flightGroundClearance > rocks.shipClearance + rocks.shipHeight + 0.5f,
                 "drones in the flight path must leave room to dive under (flightGroundClearance > shipClearance + shipHeight + 0.5)");
             Require(crawlers.radius > 0f && crawlers.height > 0f && crawlers.amplitudeMin >= 0f && crawlers.amplitudeMin <= crawlers.amplitudeMax,
