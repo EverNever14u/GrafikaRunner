@@ -113,16 +113,18 @@ namespace ToTheStars.Tests.EditMode.Obstacles
         }
 
         [Test]
-        public void Crawler_HasBodyLegsAndLight_StandsOnGround()
+        public void Crawler_IsALeglessShell_HoveringAboveTheGround()
         {
+            // bez nóg: skorupa unosi się nad piaskiem, więc drobne nierówności terenu w pasie patrolu nie są widoczne
+            // (stopy raz zapadały się w piasek, raz wisiały w powietrzu)
             var parts = EnemyMeshBuilder.Crawler(radius: 1.6f, height: 1.5f);
             AssertFlatShadedAndConsistent(parts);
             Assert.AreEqual(3, parts.Length);
 
             var v = parts.SelectMany(p => p.vertices).ToArray();
-            Assert.AreEqual(0f, v.Min(p => p.y), 1e-3f, "feet on the ground");
+            Assert.GreaterOrEqual(v.Min(p => p.y), 1.5f * 0.3f, "hovers: nothing touches the ground");
             Assert.LessOrEqual(v.Max(p => p.y), 1.5f + 1e-3f, "not taller than its collision height");
-            Assert.LessOrEqual(v.Max(p => Mathf.Sqrt(p.x * p.x + p.z * p.z)), 1.6f * 1.15f);
+            Assert.LessOrEqual(v.Max(p => Mathf.Sqrt(p.x * p.x + p.z * p.z)), 1.6f * 0.95f, "no legs sticking out of the shell");
         }
 
         [Test]

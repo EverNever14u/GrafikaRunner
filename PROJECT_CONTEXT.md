@@ -1135,6 +1135,16 @@ Uwaga z gry: za łatwo. Zmienione tylko presety (Default i Fast), prędkość be
 - Test: `GameTuningTests.TuningAssetsInProject_AreHard_FromTheStart` (gęstość startowa, rampa, mało spokojnych sekcji,
   szybsze crawlery, węższe przerwy, końcówka dalej ≥ 2× gęstsza od początku).
 
+### Etap 15 — Crawler bez nóg: unosząca się skorupa (TDD) ✅
+- Problem: crawler stoi na stałej wysokości `BaseY` przez cały patrol (do ±20 m w bok), a teren pod nim się zmienia —
+  nogi raz zapadały się w piasek, raz wisiały w powietrzu (typowo 0.2–0.6 m, rzadko do 3 m).
+- `EnemyMeshBuilder.Crawler`: bez nóg i bez dociskania do ziemi — skorupa (z szczeliną światła) unosi się nad piaskiem,
+  spód ok. 0.32 wysokości modelu nad terenem (w grze ~0.9 m), więc drobne nierówności nie są widoczne. Zderzenie bez zmian.
+  Skorupa szersza (0.8 → 0.9 promienia), żeby bez nóg nadal zakrywała strefę zderzenia z każdej strony.
+- Przepieczone: `Crawler.obj`, `CrawlerMesh.asset` (Tools → Bake Enemy Models). Model drona po przepieczeniu wychodził inny
+  (szerszy blok — siatka w projekcie pochodzi ze starszej wersji kodu), więc pliki drona przywrócone bez zmian.
+- Test: `EnemyMeshBuilderTests.Crawler_IsALeglessShell_HoveringAboveTheGround` (nic nie dotyka ziemi, brak nóg poza skorupą).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

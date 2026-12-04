@@ -88,8 +88,8 @@ namespace ToTheStars.Core.Obstacles
         }
 
         /// <summary>
-        /// Crawler: niska, fasetowana skorupa (sześciokąt) na czterech cienkich nogach, świecąca szczelina dookoła skorupy,
-        /// zwieńczenie — płaski ostrosłup. Stopy na y = 0.
+        /// Crawler: niska, fasetowana skorupa (sześciokąt) unosząca się nad piaskiem (bez nóg), świecąca szczelina dookoła
+        /// skorupy, zwieńczenie — płaski ostrosłup. y = 0 to teren; spód szczeliny ok. 0.32 wysokości nad nim.
         /// </summary>
         public static MeshData[] Crawler(float radius, float height)
         {
@@ -98,26 +98,17 @@ namespace ToTheStars.Core.Obstacles
             var light = new LowPolyBuilder();
 
             float shellBottom = height * 0.35f, shellHeight = height * 0.38f;
-            float shellRadius = radius * 0.8f, shellTopRadius = radius * 0.45f;
+            // skorupa szersza niż dawniej (0.8): bez nóg sama zakrywa strefę zderzenia z każdej strony (płaski bok = 0.87 promienia)
+            float shellRadius = radius * 0.9f, shellTopRadius = radius * 0.45f;
             body.Frustum(new Vector3(0f, shellBottom, 0f), shellRadius, shellTopRadius, shellHeight, 6);
             accent.Frustum(new Vector3(0f, shellBottom + shellHeight, 0f), shellTopRadius, 0f, height * 0.22f, 6);
             // świecąca szczelina wokół dolnej krawędzi skorupy
             light.Frustum(new Vector3(0f, shellBottom - height * 0.03f, 0f), shellRadius * 1.03f, shellRadius * 1.03f,
                 height * 0.05f, 6);
 
-            // cztery cienkie, skośne nogi
-            for (int i = 0; i < 4; i++)
-            {
-                var dir = Quaternion.Euler(0f, 45f + i * 90f, 0f) * Vector3.forward;
-                Vector3 hip = dir * radius * 0.55f + Vector3.up * shellBottom;
-                Vector3 foot = dir * radius * 1.0f;
-                var legRotation = Quaternion.LookRotation(foot - hip, Vector3.up);
-                body.Box((hip + foot) * 0.5f, new Vector3(0.07f * radius, 0.07f * radius, Vector3.Distance(hip, foot)), legRotation);
-            }
-
-            var parts = new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
-            ClampToGround(parts);
-            return parts;
+            // bez nóg i bez dociskania do ziemi: skorupa unosi się nad piaskiem (y = 0 to teren pod crawlerem) — drobne
+            // nierówności terenu w pasie patrolu nie są widoczne (nogi raz zapadały się w piasek, raz wisiały w powietrzu)
+            return new[] { body.ToMeshData(), accent.ToMeshData(), light.ToMeshData() };
         }
 
         /// <summary>Płaski krąg (cień drona na piasku), normalne w górę.</summary>
