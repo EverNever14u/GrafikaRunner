@@ -61,13 +61,29 @@ namespace ToTheStars.Core.Game
         /// Koniec mgły w danej chwili: na co dzień <see cref="VisualSettings.fogEnd"/> (rzadka mgła), przed wschodem gęstnieje do
         /// <see cref="VisualSettings.fogSunriseEnd"/> — najgęstsza, gdy słońce staje na horyzoncie — i rozwiewa się po nim.
         /// </summary>
-        public float FogEnd(float t)
+        public float FogEnd(float t) => Mathf.Min(SunriseFogEnd(t), WindFogEnd(t));
+
+        float SunriseFogEnd(float t)
         {
             float thick = s.fogSunriseEnd;
             if (thick <= 0f || thick >= s.fogEnd) return s.fogEnd;
             float h = SunHorizonTime, amount;
             if (t <= h) amount = s.fogSunriseBuild > 0f ? (float)Smooth.Step(1f - (h - t) / s.fogSunriseBuild) : (t >= h ? 1f : 0f);
             else amount = s.fogSunriseClear > 0f ? (float)Smooth.Step(1f - (t - h) / s.fogSunriseClear) : 0f;
+            return Mathf.Lerp(s.fogEnd, thick, amount);
+        }
+
+        /// <summary>
+        /// Mgła w czasie wiatru (2. drop): od początku okna gęstnieje przez <see cref="VisualSettings.fogWindBuild"/> s do
+        /// <see cref="VisualSettings.fogWindEnd"/>, trzyma się do końca wiatru i rozwiewa przez <see cref="VisualSettings.fogWindClear"/> s.
+        /// </summary>
+        float WindFogEnd(float t)
+        {
+            float thick = s.fogWindEnd;
+            if (thick <= 0f || thick >= s.fogEnd || s.windEnd <= s.windStart || t < s.windStart) return s.fogEnd;
+            float amount;
+            if (t <= s.windEnd) amount = s.fogWindBuild > 0f ? (float)Smooth.Step((t - s.windStart) / s.fogWindBuild) : 1f;
+            else amount = s.fogWindClear > 0f ? (float)Smooth.Step(1f - (t - s.windEnd) / s.fogWindClear) : 0f;
             return Mathf.Lerp(s.fogEnd, thick, amount);
         }
 

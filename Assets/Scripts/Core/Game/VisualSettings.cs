@@ -69,6 +69,12 @@ namespace ToTheStars.Core.Game
         public float fogSunriseBuild = 10f;
         [Tooltip("Ile sekund po wschodzie mgła się rozwiewa.")]
         public float fogSunriseClear = 12f;
+        [Tooltip("Koniec mgły w czasie wiatru (okno windStart–windEnd) [m] — gęstsza niż zwykle, rzadsza niż o wschodzie. 0 = bez zmiany.")]
+        public float fogWindEnd = 0f;
+        [Tooltip("Ile sekund od początku wiatru mgła gęstnieje.")]
+        public float fogWindBuild = 4f;
+        [Tooltip("Ile sekund po końcu wiatru mgła się rozwiewa.")]
+        public float fogWindClear = 6f;
 
         [Header("Cienie")]
         [Tooltip("Cienie sięgają tak daleko jak mgła (długie cienie wydm o wschodzie), ale nie dalej niż ta wartość [m] — wydajność.")]
@@ -82,5 +88,72 @@ namespace ToTheStars.Core.Game
         public float dustFullSpeed = 60f;
         [Tooltip("Powyżej tej wysokości nad terenem pył znika [m].")]
         public float dustMaxHeight = 1.5f;
+
+        [Header("Wiatr — piasek niesiony wiatrem (Journey)")]
+        [Tooltip("Intensywność całego efektu 0–1 (skaluje ilość i przezroczystość wszystkich warstw) — pokrętło pod drop w muzyce.")]
+        [Range(0f, 1f)] public float windSandIntensity = 1f;
+        [Tooltip("Wiatr tylko w tym oknie czasu przejazdu [s] (2. drop w muzyce: 1:51 = 111 s). Koniec ≤ początek = wiatr zawsze.")]
+        public float windStart = 111f;
+        [Tooltip("Koniec wiatru [s] (2:25 = 145 s) — po nim efektu nie ma wcale.")]
+        public float windEnd = 145f;
+        [Tooltip("Ekran startowy: tylko cienkie smugi wiatru (bez podmuchów i zasłon), wiejące tam, gdzie wskazuje dziób — ile na sekundę (0 = brak). Po starcie znikają.")]
+        public float windMenuStreaksPerSecond = 0.9f;
+        [Tooltip("Ile sekund wiatr narasta od początku okna.")]
+        public float windFadeIn = 2f;
+        [Tooltip("Ile sekund przed końcem okna wiatr gaśnie (do końca okna jest już całkiem cicho).")]
+        public float windFadeOut = 3f;
+        [Tooltip("Kierunek wiatru [°]: 0 = wzdłuż trasy, 90 = w prawo. Z boku (~60°) smugi przecinają ekran, a piasek zwiewa z grzbietów w profilu.")]
+        public float windYaw = 60f;
+        [Tooltip("Prędkość ziarenek niesionych wiatrem [m/s].")]
+        public float windSpeed = 10f;
+        [Tooltip("Turbulencja — jak mocno wiatr wygina wstęgi i smugi (0 = proste linie).")]
+        public float windTurbulence = 1.6f;
+        [Tooltip("O ile jaśniejszy od oświetlonego piasku (w tym samym kolorze piasek w powietrzu jest niewidoczny).")]
+        public float windSandBrightness = 1.3f;
+        [Tooltip("Bladość 0–1: kolor zmierza do ciepłej bieli zamiast przesycać się na żółto (podświetlony pył).")]
+        [Range(0f, 1f)] public float windSandPale = 0.65f;
+        [Tooltip("Światło księżyca 0–1: nocą piasek w powietrzu srebrzy się (chłodna, blada biel) zamiast ginąć w ciemności.")]
+        [Range(0f, 1f)] public float windSandNightLift = 0.55f;
+
+        [Tooltip("Podmuchy — wstęgi piasku podrywane z losowych plam na pustyni przed statkiem.")]
+        public bool sandGustsEnabled = true;
+        [Tooltip("Ile plam naraz (każda narasta, kilka sekund wyrzuca piasek i gaśnie, potem pojawia się nowa gdzie indziej).")]
+        public int gustPatches = 7;
+        [Tooltip("Ile wstęg na sekundę wyrzuca jedna plama w pełni siły.")]
+        public float gustRibbonsPerSecond = 16f;
+        [Tooltip("Promień plamy: od – do [m].")]
+        public float gustPatchRadiusMin = 3f;
+        public float gustPatchRadiusMax = 8f;
+        [Tooltip("Czas życia plamy: od – do [s].")]
+        public float gustPatchLifetimeMin = 2.5f;
+        public float gustPatchLifetimeMax = 5f;
+        [Tooltip("Jak daleko przed statkiem pojawiają się plamy [m].")]
+        public float gustRange = 140f;
+        [Tooltip("Szerokość wstęgi [m].")]
+        public float gustRibbonWidth = 2.5f;
+        [Range(0f, 1f)] public float gustAlpha = 0.8f;
+
+        [Tooltip("Smugi wiatru — długie cienkie linie przelatujące obok statku.")]
+        public bool windStreaksEnabled = true;
+        public float windStreaksPerSecond = 90f;
+        [Tooltip("Jak daleko przed statkiem rodzą się smugi [m].")]
+        public float windStreakRange = 80f;
+        [Tooltip("Wysokość smug nad piaskiem: od – do [m] (gęściej przy ziemi).")]
+        public float windStreakHeightMin = 0.4f;
+        public float windStreakHeightMax = 12f;
+        [Tooltip("Smugi lecą szybciej niż piasek z grzbietów (× prędkość wiatru).")]
+        public float windStreakSpeedFactor = 2.2f;
+        [Tooltip("Grubość smugi [m].")]
+        public float windStreakWidth = 0.35f;
+        [Range(0f, 1f)] public float windStreakAlpha = 0.7f;
+
+        [Tooltip("Zasłony piasku — duże miękkie kłęby sunące nad pustynią.")]
+        public bool sandVeilsEnabled = true;
+        public float sandVeilsPerSecond = 10f;
+        [Tooltip("Jak daleko przed statkiem rodzą się zasłony [m].")]
+        public float sandVeilRange = 150f;
+        public float sandVeilSizeMin = 10f;
+        public float sandVeilSizeMax = 24f;
+        [Range(0f, 1f)] public float sandVeilAlpha = 0.18f;
     }
 }

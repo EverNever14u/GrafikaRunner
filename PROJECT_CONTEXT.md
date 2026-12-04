@@ -1184,6 +1184,56 @@ Uwaga z gry: za łatwo. Zmienione tylko presety (Default i Fast), prędkość be
   deterministyczne), `TeleportEffectTests` (5 PlayMode: zdarzenie raz z pozycją startu, odcisk w starcie znika, iskry na obu
   końcach i wzdłuż skoku i szybko gasną, brak efektu przy zwykłym skręcie, hologramy subtelne).
 
+### Etap 19 — Piasek niesiony wiatrem, w stylu Journey (TDD) ✅ (do oceny w grze)
+- Druga próba wiatru (pierwsza — Etap 9c/7 — usunięta: smugi przy ziemi w kolorze piasku były niewidoczne i nie pasowały).
+- Wersja 1 (kropki z grzbietów + kropki przy ziemi) wyglądała „tanio i dziwnie”: pojedyncze punkty po prostych liniach,
+  pomarańczowe na pomarańczowym, z daleka mniejsze niż piksel. **Wersja 2 — trzy warstwy, sprawdzona zrzutami w grze:**
+  1. **Podmuchy z losowych plam** (`SandGusts`): w kilku (7) losowych plamach (promień 3–8 m) przed statkiem wiatr podrywa
+     piasek — plama narasta, 2.5–5 s wyrzuca ziarenka z długimi, zwężającymi się wstęgami (moduł **Trails**, szer. 2.5 m),
+     wyginanymi turbulencją (moduł **Noise**), i gaśnie (sin²); zgasłą (albo minięta) zastępuje nowa w innym miejscu.
+     (Najpierw wstęgi leciały z grzbietów wydm — wyglądało to dziwnie, autor wybrał losowe plamy.)
+  2. **Smugi wiatru** (`WindStreaks`): długie cienkie faliste linie w powietrzu (0.4–12 m nad piaskiem, ~2/3 nisko),
+     szybsze niż piasek (× 2.2), mocniejsza turbulencja → „widzialny wiatr”.
+  3. **Zasłony piasku** (`SandVeils`): duże (10–24 m) miękkie, prawie przezroczyste kłęby sunące nad pustynią, łagodnie
+     „przelewające się” przez grzbiety (wysokość dosuwana do terenu) → głębia i piaskowa mgiełka.
+- **Kolor**: oświetlony piasek, rozjaśniony i **blady** (`windSandPale` — zmierza do ciepłej bieli × jasność oświetlenia),
+  bo rozjaśniony pomarańcz przesycał się na żółto-zielono. Nocą ciemny (oświetlony), w dzień jak podświetlony pył.
+- **Wiatr z boku** (`windYaw` 60°): wzdłuż trasy smugi zbiegały się w punkt i wyglądały jak promienie; z boku przecinają
+  ekran.
+- **Wiatr tylko na 2. dropie: 1:51–2:25 czasu przejazdu** (`windStart` 111 s, `windEnd` 145 s — ten sam zegar co muzyka
+  i wschód; 1. drop = wschód słońca, 2. drop = wiatr). `WindSand.Window`: narasta przez `windFadeIn` (2 s), gaśnie przez
+  `windFadeOut` (3 s) tak, że o 2:25 jest już cicho; **poza oknem nie ma nic** — pozostałym ziarenkom (zasłony żyją do 8 s)
+  życie skracane do 0.6 s, dogasają przez krzywą przezroczystości; ślady wstęg i smug dogasają ~1 s (cząsteczka żyje,
+  dopóki jej ślad nie zniknie) — po ~2 s po 2:25 nie ma nic. Systemy cząsteczek symulują się zawsze (`AlwaysSimulate`):
+  domyślnie Unity wstrzymuje niewidoczne cząsteczki, które wtedy nie starzeją się (wychodziło w testach bez kamery).
+  W menu czas = 0, więc wiatru nie ma. Okno puste
+  (koniec ≤ początek) = wiatr zawsze (do oglądania). `windSandIntensity` (0–1) dodatkowo skaluje całość.
+- **Mgła w czasie wiatru** (`DayCycleModel.FogEnd` = min(mgła wschodu, mgła wiatru)): od 1:51 gęstnieje przez
+  `fogWindBuild` (4 s) do `fogWindEnd` (Default 280 m; zwykle 600 m, o wschodzie 180 m — gęstsza, ale nie aż tak),
+  trzyma się do 2:25 i rozwiewa przez `fogWindClear` (6 s). Fast: 450 m (zwykle 650, wschód 300).
+  Testy: `WindDropTests` (5), `WindSandEffectTests` (+3: nic przed dropem, wiatr w oknie, po końcu wszystko szybko znika).
+- **Wiatr w menu: tylko rzadkie cienkie smugi** (`windMenuStreaksPerSecond` 0.9/s — 20× mniej niż pierwsza wersja menu
+  z całym efektem na 20%; bez podmuchów i zasłon), wiejące **tam, gdzie wskazuje dziób statku** (`WindSand.MenuWindDirection`),
+  rodzą się **wokół statku** (kamera menu patrzy z boku). Po starcie: okno przejazdu = 0 aż do dropu, smugi dogasają ~1 s.
+  Słabszy wiatr na dropie (narastanie) = głównie mniej ziarenek, przezroczystość tylko pierwiastek z intensywności
+  (`WindSand.Visibility`). **Nocą piasek srebrzy się** (`windSandNightLift` 0.55 — im ciemniej, tym bliżej chłodnej,
+  bladej bieli), bo oświetlony piasek w nocy ginął. Testy: `WindDropTests.MenuWind_…`, `WindSandTests` (+3: nocne
+  srebrzenie, dzień bez zmian, widoczność), `WindSandEffectTests.Menu_…` (tylko smugi, kilka, w kierunku dziobu, wokół
+  statku, po starcie znikają).
+- **Rzadsza mgła na co dzień** (Default): nadal od statku (`fogStart` 0), ale `fogEnd` 420 → **600 m** (40 m od statku ~7%
+  mgły zamiast ~10%); dropy bez zmian (wschód 180 m, wiatr 280 m). Teren i przeszkody budują się do końca mgły (+ dodatek
+  ze sceny), więc zasięg świata urósł o 180 m. Testy: `GameTuningTests.DefaultPreset_FogIsThin_ButThickensForBothDrops`,
+  `VisualsTests.Fog_GoesBackToNormal_AfterBothDrops` (w grze: noc 600 → wschód 180 → 600 → wiatr 280 → 600, start od statku).
+- Krok emisji ograniczony do 0.1 s (długa klatka po wczytaniu sceny nie wyrzuca całej porcji naraz).
+- `Core/Game/WindSand`: kierunek wiatru, plamy podmuchów (`PatchSpawn`, `PatchStrength`, `PatchPoint`), prędkość wstęgi,
+  miejsca smug i zasłon, `Amount(full, intensity)`, `SandColor(…, pale)`.
+- Scena: obiekt `WindSand` (`WindSandEffect`, dzieci `SandGusts`, `WindStreaks`, `SandVeils`, materiał `SandDust`);
+  Setup Visuals dokłada go, jeśli brakuje. Ustawienia: preset → Oprawa → „Wiatr” (zmiany na żywo).
+- Testy: `WindSandTests` (12 EditMode), `WindSandEffectTests` (8 PlayMode: plamy przed statkiem, rozrzucone, wstęgi nisko
+  nad piaskiem, plamy gasną i przenoszą się, wstęgi mają
+  Trails + Noise, smugi w powietrzu wokół statku, zasłony duże / przezroczyste / nisko, intensywność 0 = nic, kolor
+  jaśniejszy od piasku, przełączniki).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

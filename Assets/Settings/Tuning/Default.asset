@@ -276,15 +276,54 @@ MonoBehaviour:
     sunDiscIntensity: 6
     sunHaloStrength: 0.6
     fogStart: 0
-    fogEnd: 420
+    fogEnd: 600
     fogSunriseEnd: 180
     fogSunriseBuild: 10
     fogSunriseClear: 12
+    fogWindEnd: 280
+    fogWindBuild: 4
+    fogWindClear: 6
     shadowMaxDistance: 300
     shadowNearCascade: 40
     dustPerSecondAtFullSpeed: 800
     dustFullSpeed: 60
     dustMaxHeight: 1.5
+    windSandIntensity: 1
+    windStart: 111
+    windEnd: 145
+    windMenuStreaksPerSecond: 0.9
+    windFadeIn: 2
+    windFadeOut: 3
+    windYaw: 60
+    windSpeed: 10
+    windTurbulence: 1.6
+    windSandBrightness: 1.3
+    windSandPale: 0.65
+    windSandNightLift: 0.55
+    sandGustsEnabled: 1
+    gustPatches: 7
+    gustRibbonsPerSecond: 16
+    gustPatchRadiusMin: 3
+    gustPatchRadiusMax: 8
+    gustPatchLifetimeMin: 2.5
+    gustPatchLifetimeMax: 5
+    gustRange: 140
+    gustRibbonWidth: 2.5
+    gustAlpha: 0.8
+    windStreaksEnabled: 1
+    windStreaksPerSecond: 90
+    windStreakRange: 80
+    windStreakHeightMin: 0.4
+    windStreakHeightMax: 12
+    windStreakSpeedFactor: 2.2
+    windStreakWidth: 0.35
+    windStreakAlpha: 0.7
+    sandVeilsEnabled: 1
+    sandVeilsPerSecond: 10
+    sandVeilRange: 150
+    sandVeilSizeMin: 10
+    sandVeilSizeMax: 24
+    sandVeilAlpha: 0.18
   finale:
     triggerBeforePeak: 5
     launchAcceleration: 40

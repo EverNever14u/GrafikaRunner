@@ -78,6 +78,17 @@ namespace ToTheStars.EditorTools
                 EditorUtility.SetDirty(teleport);
             }
 
+            // wiatr: piasek zwiewany z grzbietów i strużki przy ziemi — tylko jeśli go brakuje
+            if (Object.FindFirstObjectByType<WindSandEffect>(FindObjectsInactive.Include) == null)
+            {
+                var windGo = new GameObject("WindSand");
+                Undo.RegisterCreatedObjectUndo(windGo, "Setup Visuals");
+                var windSand = windGo.AddComponent<WindSandEffect>();
+                windSand.Bind(Object.FindFirstObjectByType<ToTheStars.Runtime.Terrain.TerrainGenerator>(), player);
+                windSand.BuildDefault(dust);
+                EditorUtility.SetDirty(windSand);
+            }
+
             SetupPostProcessing();
 
             EditorSceneManager.MarkSceneDirty(flow.scene);

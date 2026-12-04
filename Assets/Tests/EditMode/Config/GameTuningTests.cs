@@ -128,6 +128,20 @@ namespace ToTheStars.Tests.EditMode.Config
             }
         }
 
+        /// <summary>
+        /// Mgła w grze (Default): zaczyna się od statku, ale normalnie jest rzadka (koniec ≥ 600 m); na dropach gęstnieje
+        /// jak dotąd — najmocniej o wschodzie (180 m), słabiej przy wietrze (280 m).
+        /// </summary>
+        [Test]
+        public void DefaultPreset_FogIsThin_ButThickensForBothDrops()
+        {
+            var v = AssetDatabase.LoadAssetAtPath<GameTuning>("Assets/Settings/Tuning/Default.asset").Visuals;
+            Assert.AreEqual(0f, v.fogStart, "fog starts at the ship");
+            Assert.GreaterOrEqual(v.fogEnd, 600f, "thin fog the rest of the time");
+            Assert.AreEqual(180f, v.fogSunriseEnd, "sunrise drop unchanged");
+            Assert.AreEqual(280f, v.fogWindEnd, "wind drop unchanged");
+        }
+
         /// <summary>Po starcie chwila spokoju: pas bez przeszkód na co najmniej ~6 s jazdy z prędkością startową.</summary>
         [Test]
         public void TuningAssetsInProject_GiveAQuietStart_WithoutObstacles()

@@ -69,6 +69,29 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Fog_GoesBackToNormal_AfterBothDrops()
+        {
+            var day = CreateDayCycle();
+            var s = day.Settings;
+            s.fogStart = 0f; s.fogEnd = 600f; s.sunHorizonTime = 52f; s.fogSunriseEnd = 180f;
+            s.windStart = 111f; s.windEnd = 145f; s.fogWindEnd = 280f;
+
+            float At(float t) { day.TimeOverride = t; return RenderSettings.fogEndDistance; }
+            day.TimeOverride = 20f;
+            yield return null;
+            Assert.AreEqual(600f, RenderSettings.fogEndDistance, 0.5f, "thin fog at night");
+            At(52f); yield return null;
+            Assert.AreEqual(180f, RenderSettings.fogEndDistance, 0.5f, "thick at the sunrise drop");
+            At(90f); yield return null;
+            Assert.AreEqual(600f, RenderSettings.fogEndDistance, 0.5f, "back to normal after the sunrise");
+            At(130f); yield return null;
+            Assert.AreEqual(280f, RenderSettings.fogEndDistance, 0.5f, "thicker during the wind");
+            At(160f); yield return null;
+            Assert.AreEqual(600f, RenderSettings.fogEndDistance, 0.5f, "back to normal after the wind");
+            Assert.AreEqual(0f, RenderSettings.fogStartDistance, 0.5f, "still starts at the ship");
+        }
+
+        [UnityTest]
         public IEnumerator Run_StartsAtNight_WithStarsAndFog()
         {
             var day = CreateDayCycle();
