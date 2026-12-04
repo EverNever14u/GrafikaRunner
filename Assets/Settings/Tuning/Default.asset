@@ -75,7 +75,7 @@ MonoBehaviour:
     rocksPer10000m2End: 26
     difficultyExponent: 1.2
     attemptsPerRock: 30
-    startClearance: 50
+    startClearance: 200
     sectionDensityMin: 0.6
     sectionDensityMax: 1
     minSpacing: 5

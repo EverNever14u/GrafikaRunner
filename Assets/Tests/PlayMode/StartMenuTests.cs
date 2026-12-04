@@ -46,7 +46,11 @@ namespace ToTheStars.Tests.PlayMode
         }
 
         [SetUp]
-        public void SetUp() => store = new FinaleTests.MemoryStore();
+        public void SetUp()
+        {
+            store = new FinaleTests.MemoryStore();
+            ScreenFader.FadeInOnNextLoad = false;
+        }
 
         [TearDown]
         public void TearDown()
@@ -55,6 +59,79 @@ namespace ToTheStars.Tests.PlayMode
                 if (go != null) Object.Destroy(go);
             var es = Object.FindFirstObjectByType<EventSystem>();
             if (es != null) Object.Destroy(es.gameObject);
+            ScreenFader.FadeInOnNextLoad = false;
+        }
+
+        // ---------- przejście do ekranu startowego po rozbiciu ----------
+
+        IEnumerator CrashIntoARock()
+        {
+            obstaclesGo = new GameObject("Obstacles");
+            var spawner = obstaclesGo.AddComponent<ObstacleSpawner>();
+            spawner.Initialize(terrain);
+            spawner.UseRocks(new[] { new RockSpec(0f, 40f, terrain.Field.Height(0f, 40f), 2f, 3f, 0, 0f) });
+            player.SetObstacles(spawner);
+            yield return null;
+            for (int i = 0; i < 300 && !player.IsCrashed; i++) yield return new WaitForFixedUpdate();
+        }
+
+        [UnityTest]
+        public IEnumerator Crash_FirstShowsTheCrash_ThenFadesToBlack_ThenReloads()
+        {
+            Create(menu: false);
+            director.ReturnToMenuAfterCrash = true;
+            director.CrashReturnDelay = 0.3f;
+            int reloads = 0;
+            float alphaAtReload = -1f;
+            director.ReloadAction = () => { reloads++; alphaAtReload = director.Fader.Alpha; };
+
+            yield return CrashIntoARock();
+            Assert.IsTrue(player.IsCrashed);
+            Assert.AreEqual(0f, director.Fader.Alpha, 1e-3f, "the crash itself is visible first");
+
+            float waited = 0f;
+            bool sawHalfway = false;
+            while (reloads == 0 && waited < 4f)
+            {
+                if (director.Fader.Alpha > 0.2f && director.Fader.Alpha < 0.8f) sawHalfway = true;
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            Assert.AreEqual(1, reloads, "the scene reloads once");
+            Assert.IsTrue(sawHalfway, "a gradual fade, not a cut");
+            Assert.GreaterOrEqual(alphaAtReload, 0.99f, "reload happens behind a black screen");
+            Assert.IsTrue(ScreenFader.FadeInOnNextLoad, "the next scene starts black and fades in");
+
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.AreEqual(1, reloads, "no second reload");
+        }
+
+        [UnityTest]
+        public IEnumerator AfterACrash_TheStartScreen_FadesInFromBlack()
+        {
+            ScreenFader.FadeInOnNextLoad = true;
+            Create(menu: true);
+            yield return null;
+
+            Assert.IsTrue(director.Menu.IsVisible);
+            Assert.Greater(director.Fader.Alpha, 0.9f, "starts black — no flash of the menu");
+            Assert.IsFalse(ScreenFader.FadeInOnNextLoad, "used once");
+
+            float waited = 0f;
+            while (director.Fader.Alpha > 0f && waited < 4f) { waited += Time.unscaledDeltaTime; yield return null; }
+            Assert.AreEqual(0f, director.Fader.Alpha, 1e-3f, "fully faded in");
+            Assert.Greater(waited, 0.5f, "a smooth fade, not a cut");
+            Assert.IsFalse(director.Fader.BlocksInput, "clicks reach the menu once it is visible");
+        }
+
+        [UnityTest]
+        public IEnumerator FirstLaunch_StartScreen_HasNoFade()
+        {
+            Create(menu: true);
+            yield return null;
+            Assert.AreEqual(0f, director.Fader.Alpha, 1e-3f);
+            Assert.IsFalse(director.Fader.BlocksInput);
         }
 
         [UnityTest]

@@ -128,6 +128,31 @@ namespace ToTheStars.Tests.EditMode.Config
             }
         }
 
+        /// <summary>Po starcie chwila spokoju: pas bez przeszkód na co najmniej ~6 s jazdy z prędkością startową.</summary>
+        [Test]
+        public void TuningAssetsInProject_GiveAQuietStart_WithoutObstacles()
+        {
+            const float quietSeconds = 6f;
+            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(GameTuning)))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var t = AssetDatabase.LoadAssetAtPath<GameTuning>(path);
+                float needed = t.Progression.speedAtStart * quietSeconds;
+                Assert.GreaterOrEqual(t.Obstacles.startClearance, needed,
+                    $"{path}: no obstacles for the first {quietSeconds} s ({needed} m at {t.Progression.speedAtStart} m/s)");
+
+                // generator naprawdę nie stawia niczego w tym pasie (skały, ściany, drony, crawlery)
+                var field = new DuneField(t.Terrain, 1, TrackPace.From(t.Progression, t.Terrain.trackLength));
+                var layout = new ObstacleLayoutGenerator(t.Obstacles, t.Encounters, field, t.Obstacles.startClearance,
+                    t.Terrain.DuneZoneEnd, 1, t.Motion.gravity).Generate();
+                float first = float.MaxValue;
+                foreach (var r in layout.Rocks) first = Mathf.Min(first, r.Z - r.RadiusZ);
+                foreach (var d in layout.Drones) first = Mathf.Min(first, d.MinZ);
+                foreach (var c in layout.Crawlers) first = Mathf.Min(first, c.MinZ);
+                Assert.GreaterOrEqual(first, needed - 1e-3f, $"{path}: first obstacle at {first:F0} m");
+            }
+        }
+
         /// <summary>Przy pełnym przechyle koniec skrzydła nie może schodzić pod piasek (wcześniej przy 28° „zatapiał się”).</summary>
         [Test]
         public void TuningAssetsInProject_MaxBank_KeepsTheWingTipsAboveTheSand()

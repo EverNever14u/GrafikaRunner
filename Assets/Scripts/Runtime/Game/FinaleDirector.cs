@@ -37,10 +37,12 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] bool startInMenu;
         [Tooltip("Po rozbiciu wczytaj scenę od nowa (ekran startowy z ostatnim wynikiem, nowa trasa).")]
         [SerializeField] bool returnToMenuAfterCrash;
-        [Tooltip("Ile sekund po rozbiciu wraca ekran startowy.")]
+        [Tooltip("Ile sekund po rozbiciu widać wypadek, zanim ekran zacznie się ściemniać (potem płynnie do ekranu startowego).")]
         [SerializeField] float crashReturnDelay = 1f;
         [SerializeField] StartMenu startMenu;
         [SerializeField] GameHud hud;
+        [Tooltip("Czarna zasłona do płynnego przejścia do ekranu startowego (po rozbiciu i po napisach).")]
+        [SerializeField] ScreenFader fader;
 
         [NonSerialized] readonly FinaleSettings fallbackFinale = new FinaleSettings();
         [NonSerialized] readonly DebugSettings fallbackDebug = new DebugSettings();
@@ -83,6 +85,14 @@ namespace ToTheStars.Runtime.Game
         /// <summary>Co robi przycisk „Wyjdź”: w buildzie zamyka grę, w edytorze kończy Play Mode (testy podstawiają własną akcję).</summary>
         public Action QuitAction { get; set; } = QuitGame;
 
+        public ScreenFader Fader => fader;
+        /// <summary>Wczytanie sceny od nowa (ekran startowy, nowa trasa) — w testach można podmienić.</summary>
+        public Action ReloadAction { get; set; } = ReloadActiveScene;
+        public bool ReturnToMenuAfterCrash { get => returnToMenuAfterCrash; set => returnToMenuAfterCrash = value; }
+        public float CrashReturnDelay { get => crashReturnDelay; set => crashReturnDelay = Mathf.Max(0f, value); }
+
+        static void ReloadActiveScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+
         static void QuitGame()
         {
 #if UNITY_EDITOR
@@ -108,6 +118,7 @@ namespace ToTheStars.Runtime.Game
             if (credits == null && !TryGetComponent(out credits)) credits = gameObject.AddComponent<CreditsRoller>();
             if (startMenu == null && !TryGetComponent(out startMenu)) startMenu = gameObject.AddComponent<StartMenu>();
             if (hud == null && !TryGetComponent(out hud)) hud = gameObject.AddComponent<GameHud>();
+            if (fader == null && !TryGetComponent(out fader)) fader = gameObject.AddComponent<ScreenFader>();
             Store ??= new PlayerPrefsStore();
             Scores = new ScoreKeeper(Store);
             Options = new GameOptions(Store);
@@ -148,10 +159,19 @@ namespace ToTheStars.Runtime.Game
         {
             if (!machine.Crash()) return;
             Scores.Record(RunResult.Crashed(HudModel.Progress(player.State.Z, TrackLength), player.SimulationTime), assist.Used);
-            if (returnToMenuAfterCrash) Invoke(nameof(ReloadScene), crashReturnDelay);
+            if (returnToMenuAfterCrash) Invoke(nameof(ReturnToMenu), crashReturnDelay);
         }
 
-        void ReloadScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        /// <summary>Płynny powrót do ekranu startowego: ściemnienie, za czernią wczytanie sceny, potem rozjaśnienie menu.</summary>
+        void ReturnToMenu()
+        {
+            if (fader == null) { ReloadAction?.Invoke(); return; }
+            fader.FadeOutThen(() =>
+            {
+                ScreenFader.FadeInOnNextLoad = true;
+                ReloadAction?.Invoke();
+            });
+        }
 
         void Update()
         {
@@ -179,7 +199,7 @@ namespace ToTheStars.Runtime.Game
 
             // restart dopiero, gdy pojawi się „Naciśnij dowolny klawisz” (najpierw sam czas)
             if (machine.State == GameState.Finished && restartOnKey && (credits == null || credits.HintShown) && AnyKeyPressed())
-                ReloadScene();
+                ReturnToMenu(); // drugi klawisz w trakcie ściemniania nic nie robi (FadeOutThen tylko raz)
         }
 
         /// <summary>

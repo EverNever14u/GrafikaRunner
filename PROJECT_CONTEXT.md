@@ -1145,6 +1145,29 @@ Uwaga z gry: za łatwo. Zmienione tylko presety (Default i Fast), prędkość be
   (szerszy blok — siatka w projekcie pochodzi ze starszej wersji kodu), więc pliki drona przywrócone bez zmian.
 - Test: `EnemyMeshBuilderTests.Crawler_IsALeglessShell_HoveringAboveTheGround` (nic nie dotyka ziemi, brak nóg poza skorupą).
 
+### Etap 16 — Płynny powrót do ekranu startowego po rozbiciu (TDD) ✅
+- Wcześniej: 1 s po rozbiciu twarde przeładowanie sceny (cięcie prosto do menu).
+- Teraz: wypadek widać przez `crashReturnDelay` (1 s), potem ekran **płynnie ściemnia się** (0.9 s), za czernią wczytuje
+  się scena, a ekran startowy **rozjaśnia się z czerni** (1.3 s). Tak samo powrót po napisach (dowolny klawisz).
+- `ScreenFadeModel` (Core): przezroczystość zasłony od bieżącej do docelowej, smoothstep, bez skoku przy przerwaniu.
+- `ScreenFader` (Runtime, na GameFlow): czarna zasłona `UI → ScreenFade` (ostatnia = na wierzchu), łapie kliknięcia tylko
+  w trakcie przejścia; `FadeInOnNextLoad` (statyczne) przechodzi przez przeładowanie i jest zużywane w `Awake` (bez mignięcia
+  menu). Krok czasu ograniczony do 1/30 s — pierwsza klatka po wczytaniu (teren) trwa długo i inaczej przejście by przeskoczyło.
+  Czasy w Inspectorze (`fadeOutTime`, `fadeInTime`).
+- `FinaleDirector`: `ReturnToMenu` (ściemnienie → `ReloadAction`), w testach `ReloadAction` podmieniane; `Fader`,
+  `ReturnToMenuAfterCrash`, `CrashReturnDelay`. Pierwsze uruchomienie gry — bez przejścia.
+- Scena: zasłona dołożona przez Create Game UI (`GameUiBaker` dokłada tylko brakującą i podpina `fader`).
+- Testy: `ScreenFadeModelTests` (6), `StartMenuTests` (+3: najpierw widać wypadek, stopniowe ściemnienie, przeładowanie raz
+  za czernią; menu po rozbiciu zaczyna od czerni i płynnie się rozjaśnia, potem nie blokuje kliknięć; pierwsze uruchomienie
+  bez przejścia).
+
+### Etap 17 — Spokojny start bez przeszkód (TDD) ✅
+- Wcześniej pierwsze przeszkody stały 50 m za startem (< 2 s jazdy), a od Etapu 14 spokojna pierwsza sekcja też ma skały.
+- `startClearance` w presetach: Default 50 → 200 m (~6–7 s, statek dopiero się rozpędza od 20 m/s), Fast 50 → 220 m.
+  Dotyczy wszystkiego: skał, ścian, dronów i crawlerów (generator zaczyna strefę przeszkód od `startClearance`).
+- Test: `GameTuningTests.TuningAssetsInProject_GiveAQuietStart_WithoutObstacles` (pas ≥ 6 s × prędkość startowa i generator
+  naprawdę nie stawia tam żadnej przeszkody).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.
