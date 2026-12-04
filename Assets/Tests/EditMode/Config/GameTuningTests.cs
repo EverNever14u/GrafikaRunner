@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ToTheStars.Core.CameraRig;
+using ToTheStars.Core.Obstacles;
 using ToTheStars.Core.Player;
 using ToTheStars.Core.Terrain;
 using ToTheStars.Runtime.Config;
@@ -92,6 +93,38 @@ namespace ToTheStars.Tests.EditMode.Config
                 var m = t.Motion;
                 Assert.GreaterOrEqual(m.lateralMaxMultiplier, t.Progression.speedAtEnd / m.lateralReferenceSpeed - 1e-3f,
                     $"{path}: lateral speed keeps up with the top speed");
+            }
+        }
+
+        /// <summary>
+        /// Etap 14: znacznie trudniej — gęsto od startu (nie dopiero na końcu), trudność rośnie wcześniej, mało spokojnych
+        /// sekcji, szybsze crawlery, węższe przerwy w ścianach. Końcówka dalej wyraźnie trudniejsza od początku.
+        /// </summary>
+        [Test]
+        public void TuningAssetsInProject_AreHard_FromTheStart()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(GameTuning)))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var t = AssetDatabase.LoadAssetAtPath<GameTuning>(path);
+                var o = t.Obstacles;
+                var e = t.Encounters;
+
+                Assert.GreaterOrEqual(o.rocksPer10000m2Start, 8f, $"{path}: many rocks from the start");
+                Assert.GreaterOrEqual(e.drones.per100mStart, 3.5f, $"{path}: many drones from the start");
+                Assert.GreaterOrEqual(e.crawlers.per100mStart, 3f, $"{path}: many crawlers from the start");
+                Assert.LessOrEqual(o.difficultyExponent, 1.3f, $"{path}: difficulty grows early, not only at the very end");
+                Assert.LessOrEqual(e.sections.weightsAtStart.calm, 0.2f, $"{path}: few calm sections");
+                Assert.GreaterOrEqual(e.sections.calm.rocks, 0.7f, $"{path}: calm sections are not empty");
+                Assert.LessOrEqual(e.crawlers.periodMax, 3.5f, $"{path}: faster crawlers");
+                Assert.LessOrEqual(e.walls.gapWidth, 10f, $"{path}: narrower wall gaps");
+
+                // końcówka (ostatnie 20%) dalej ≥ 2× gęstsza niż początek (pierwsze 20%)
+                float early = ObstacleSettings.Ramp(0.1f, o.difficultyExponent), late = ObstacleSettings.Ramp(0.9f, o.difficultyExponent);
+                float Ratio(float start, float end) => (start + (end - start) * late) / (start + (end - start) * early);
+                Assert.GreaterOrEqual(Ratio(o.rocksPer10000m2Start, o.rocksPer10000m2End), 2f, $"{path}: rocks ramp");
+                Assert.GreaterOrEqual(Ratio(e.drones.per100mStart, e.drones.per100mEnd), 2f, $"{path}: drones ramp");
+                Assert.GreaterOrEqual(Ratio(e.crawlers.per100mStart, e.crawlers.per100mEnd), 2f, $"{path}: crawlers ramp");
             }
         }
 

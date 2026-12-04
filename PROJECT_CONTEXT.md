@@ -1123,6 +1123,18 @@ ale nieuczciwy segment), końcówka za łatwa. Decyzja: zostajemy przy generator
 - Testy: `GameOptionsTests` (+2), `RecordRulesTests.HasRecord_…`, `StartMenuTests` (+6: przycisk nieaktywny, suwak zapisuje
   i pokazuje %, głośność trafia do muzyki, przełącznik z krótką nazwą i stanem, układ wyśrodkowany, pasek segmentów).
 
+### Etap 14 — Znacznie trudniej (presety, TDD) ✅
+Uwaga z gry: za łatwo. Zmienione tylko presety (Default i Fast), prędkość bez zmian (długość przejazdu i zgranie z muzyką).
+- Gęsto od startu: skały 4 → 8 / 10 000 m² na starcie, 18 → 26 na końcu (Fast 9 → 28); drony 2.2 → 3.5 / 100 m, koniec 6 → 9
+  (Fast 4 → 10), odstęp dronów 14 → 11 m; crawlery 1.8 → 3, koniec 5 → 7.5 (Fast 3.3 → 8), odstęp 22 → 18 m.
+- Rampa trudności `difficultyExponent` 2 → 1.2 — trudność rośnie od początku, nie dopiero w końcówce.
+- Mniej oddechu: wagi sekcji spokojnych 0.4 → 0.15 (koniec 0.1 → 0.05), mieszane na starcie 1.5 → 3; spokojne sekcje mają
+  skały 0.4 → 0.7; pola skał mają więcej ścian (1.5 → 2).
+- Szybsze crawlery: okres 2.5–5 s → 1.8–3.5 s. Węższe przerwy w ścianach: 12 → 10 m (≥ `minPassGap` 8 m, statek 2.2 m).
+- Efekt (5 seedów, Default): ok. 2× więcej skał, ~1.7× dronów i crawlerów, 1.3× ścian; pierwsza trzecia trasy prawie 2× gęstsza.
+- Test: `GameTuningTests.TuningAssetsInProject_AreHard_FromTheStart` (gęstość startowa, rampa, mało spokojnych sekcji,
+  szybsze crawlery, węższe przerwy, końcówka dalej ≥ 2× gęstsza od początku).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

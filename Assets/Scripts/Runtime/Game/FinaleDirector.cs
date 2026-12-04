@@ -225,7 +225,7 @@ namespace ToTheStars.Runtime.Game
         float escapeTime;
         /// <summary>Komunikat pod czasem w napisach: nowy rekord / przejazd z nieśmiertelnością.</summary>
         string finishNote = "";
-        /// <summary>Nieśmiertelność w tym przejeździe (kody O / P) — gdy choć raz włączona, przejazd nie liczy się do rekordu.</summary>
+        /// <summary>Nieśmiertelność w tym przejeździe (kod K) — gdy choć raz włączona, przejazd nie liczy się do rekordu.</summary>
         readonly RunAssist assist = new RunAssist();
         bool cameraReleased;
 

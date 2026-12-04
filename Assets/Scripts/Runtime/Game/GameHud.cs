@@ -21,7 +21,7 @@ namespace ToTheStars.Runtime.Game
         [SerializeField] RectTransform dashFill;
         [SerializeField] TMP_Text dashText;
         [SerializeField] TMP_Text cheatText;
-        [Tooltip("Biały napis pod „Nieśmiertelność”: wynik nie liczy się do rekordu (zostaje po wyłączeniu kodu O).")]
+        [Tooltip("Biały napis pod „Nieśmiertelność”: wynik nie liczy się do rekordu (zostaje po wyłączeniu kodu K).")]
         [SerializeField] TMP_Text recordNoteText;
 
         [Header("Kolor teleportu (gotowy)")]

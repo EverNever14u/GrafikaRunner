@@ -216,6 +216,8 @@ namespace ToTheStars.Runtime.Game
             slider.minValue = 0f;
             slider.maxValue = 1f;
             slider.value = 1f;
+            // Slider rozciąga uchwyt na całą wysokość obszaru (anchor y 0–1) — sizeDelta.y dodawałby się drugi raz (16 zamiast 8)
+            indicator.rectTransform.sizeDelta = new Vector2(indicatorWidth, 0f);
             return slider;
         }
 

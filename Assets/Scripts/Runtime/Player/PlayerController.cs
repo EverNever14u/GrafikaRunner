@@ -97,7 +97,7 @@ namespace ToTheStars.Runtime.Player
             ApplyTransform(1f, snapRotation: true);
         }
 
-        /// <summary>Nieśmiertelność (kod testowy P): przeszkody nie rozbijają statku.</summary>
+        /// <summary>Nieśmiertelność (kod testowy K): przeszkody nie rozbijają statku.</summary>
         public bool Invincible { get; private set; }
 
         public void SetInvincible(bool value) => Invincible = value;
