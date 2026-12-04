@@ -17,8 +17,9 @@ namespace ToTheStars.Runtime.Ship
 
         [Tooltip("Materiał hologramu (shader ToTheStars/Hologram — widoczny także przez przeszkody). Puste = tworzony w locie.")]
         [SerializeField] Material hologramMaterial;
-        [SerializeField] Color clearColor = new Color(0.35f, 0.95f, 1f, 0.38f);
-        [SerializeField] Color blockedColor = new Color(1f, 0.18f, 0.12f, 0.45f);
+        [Tooltip("Turkus = droga wolna. Niska przezroczystość — subtelny duch, nie zasłania toru.")]
+        [SerializeField] Color clearColor = new Color(0.35f, 0.95f, 1f, 0.2f);
+        [SerializeField] Color blockedColor = new Color(1f, 0.18f, 0.12f, 0.26f);
         [Tooltip("Szybkość pojawiania się / znikania [1/s].")]
         [SerializeField] float fadeSpeed = 10f;
         [Tooltip("Jak długo po teleporcie hologramy są ukryte, gdy gracz wciąż trzyma Shift [s].")]
@@ -42,6 +43,8 @@ namespace ToTheStars.Runtime.Ship
         bool IsRed(Hologram h) => h.Blocked || !DashReady;
         /// <summary>Przezroczystość hologramu przy wolnej drodze (do testów i debugowania).</summary>
         public float CurrentAlpha { get; private set; }
+        /// <summary>Przezroczystość czerwonego hologramu (w pełni widocznego).</summary>
+        public float BlockedAlpha => blockedColor.a;
 
         class Hologram
         {

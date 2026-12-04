@@ -51,6 +51,8 @@ namespace ToTheStars.Runtime.Player
 
         /// <summary>Uderzenie w przeszkodę (koniec przejazdu).</summary>
         public event Action<IObstacle> Crashed;
+        /// <summary>Teleport w bok: stan tuż przed i tuż po przeskoku (wywoływane w kroku fizyki, przed ruchem modelu).</summary>
+        public event Action<PlayerState, PlayerState> Teleported;
 
         MotionSettings Motion => tuning?.Current != null ? tuning.Current.Motion : fallbackMotion;
         ObstacleSettings Obstacles => tuning?.Current != null ? tuning.Current.Obstacles : fallbackObstacles;
@@ -173,7 +175,12 @@ namespace ToTheStars.Runtime.Player
             // w miejscu docelowym — statek przeskakuje natychmiast, przeszkody po drodze nie mają znaczenia
             var frameInput = input.Read();
             state = model.ApplyEvents(state, frameInput);
-            if (state.X != previous.X) previous = state;
+            if (state.X != previous.X)
+            {
+                var before = previous;
+                previous = state;
+                Teleported?.Invoke(before, state);
+            }
             state = model.Step(state, frameInput.WithoutEvents(), Time.fixedDeltaTime);
             SimulationTime += Time.fixedDeltaTime;
             CheckObstacles();

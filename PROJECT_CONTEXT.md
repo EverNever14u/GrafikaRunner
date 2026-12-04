@@ -1168,6 +1168,22 @@ Uwaga z gry: za łatwo. Zmienione tylko presety (Default i Fast), prędkość be
 - Test: `GameTuningTests.TuningAssetsInProject_GiveAQuietStart_WithoutObstacles` (pas ≥ 6 s × prędkość startowa i generator
   naprawdę nie stawia tam żadnej przeszkody).
 
+### Etap 18 — Subtelniejsze hologramy, efekt teleportu (TDD) ✅
+- **Hologramy podglądu dasha bardziej przezroczyste**: turkus 0.38 → 0.2, czerwony 0.45 → 0.26 (domyślne w `DashHologram`
+  i punktowo w scenie na PlayerShip).
+- **Efekt teleportu** (`Runtime/Ship/TeleportEffect` na PlayerShip, matematyka w `Core/Player/TeleportFx`):
+  - w miejscu startu zostaje turkusowy **odcisk statku** (ta sama siatka, shader hologramu), rozpływa się w 0.35 s i lekko rośnie;
+  - **iskry**: w miejscu startu rozlatują się na zewnątrz, wzdłuż skoku przelatuje **smuga** (co 0.3 m), w miejscu docelowym
+    iskry **zbiegają się do statku** (dolatują do środka dokładnie, gdy gasną); kolor HDR → bloom; całość ~0.35 s;
+  - `PlayerController.Teleported(przed, po)` — zdarzenie w kroku fizyki, zanim model się przesunie (model stoi jeszcze w starcie).
+- Przełączniki `showStreak` / `showAfterimage` (domyślnie włączone). **W scenie na próbę wyłączone** — same iskry w miejscu
+  startu i celu (test `SparksOnly_BothEnds_NoStreak_NoAfterimage`).
+- Scena: `PlayerShip → TeleportSparks` (system cząsteczek, materiał `EngineTrail` — addytywny miękki punkt) dołożony punktowo;
+  na przyszłość robi to też Setup Visuals (tylko gdy brakuje). Parametry w Inspectorze (`TeleportEffect`).
+- Testy: `TeleportFxTests` (7: zanikanie i wzrost odcisku, smuga od startu do celu, iskry na zewnątrz / do środka,
+  deterministyczne), `TeleportEffectTests` (5 PlayMode: zdarzenie raz z pozycją startu, odcisk w starcie znika, iskry na obu
+  końcach i wzdłuż skoku i szybko gasną, brak efektu przy zwykłym skręcie, hologramy subtelne).
+
 ### Etap 10 — Balans i szlify
 - Strojenie presetów `GameTuning` (zrobione w Etapie 4b): boost, opór, gęstość wydm i przeszkód; testy botów jako zabezpieczenie.
 - Build i weryfikacja.

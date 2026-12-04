@@ -69,6 +69,15 @@ namespace ToTheStars.EditorTools
                 EditorUtility.SetDirty(effects);
             }
 
+            // statek: efekt teleportu (iskry + odcisk) — tylko jeśli go brakuje
+            var teleport = Ensure<TeleportEffect>(player.gameObject);
+            if (teleport.Sparks == null)
+            {
+                var hologram = AssetDatabase.LoadAssetAtPath<Material>($"{Materials}/DashHologram.mat");
+                teleport.BuildDefault(trail, hologram); // iskry: addytywny, miękki punkt HDR (jak smugi silników) → bloom
+                EditorUtility.SetDirty(teleport);
+            }
+
             SetupPostProcessing();
 
             EditorSceneManager.MarkSceneDirty(flow.scene);
